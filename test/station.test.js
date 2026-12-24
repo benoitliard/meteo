@@ -171,14 +171,16 @@ test('accepte une connexion TLS 1.1, comme celle du hub Access', async () => {
     '-keyout', tlsKey, '-out', tlsCert], { stdio: 'ignore' });
   const store = openStore(':memory:');
   const port = await listen(createIngestServer({ ...loadConfig({}), tlsKey, tlsCert }, store, QUIET));
-  const protocol = await new Promise((resolve, reject) => {
+  const [protocol, headers] = await new Promise((resolve, reject) => {
     const req = https.request({
       port, host: '127.0.0.1', method: 'POST', path: `/weatherstation/updateweatherstation?${atlas()}`,
       rejectUnauthorized: false, minVersion: 'TLSv1', maxVersion: 'TLSv1.1', ciphers: 'DEFAULT@SECLEVEL=0',
-    }, (res) => { const p = res.socket.getProtocol(); res.resume().on('end', () => resolve(p)); });
+    }, (res) => { const p = res.socket.getProtocol(); res.resume().on('end', () => resolve([p, res.rawHeaders])); });
     req.on('error', reject).end();
   });
   assert.equal(protocol, 'TLSv1.1');
+  // Le hub distingue les majuscules : même forme que la réponse d'AcuRite.
+  assert.deepEqual(headers.filter((_, i) => i % 2 === 0), ['Date', 'Content-Type', 'Content-Length', 'Connection']);
   assert.equal(store.current().temp_c, 10);
 });
 

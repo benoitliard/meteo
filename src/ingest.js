@@ -76,7 +76,14 @@ async function readBody(req) {
 }
 
 function reply(res, status, body, type = 'application/json') {
-  res.writeHead(status, { 'content-type': type || 'application/json', 'content-length': Buffer.byteLength(body) });
+  // Mêmes en-têtes qu'AcuRite, majuscules comprises : le hub répète sa lecture si la réponse diffère.
+  res.sendDate = false;
+  res.writeHead(status, {
+    Date: new Date().toUTCString(),
+    'Content-Type': type || 'application/json',
+    'Content-Length': Buffer.byteLength(body),
+    Connection: 'keep-alive',
+  });
   res.end(body);
 }
 
