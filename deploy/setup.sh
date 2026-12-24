@@ -4,6 +4,8 @@
 set -euo pipefail
 
 : "${APP_DOMAIN:?}" "${HUB_DOMAIN:?}" "${HUB_ID:?}" "${LATITUDE:?}" "${LONGITUDE:?}"
+# Autres noms du site (séparés par des espaces), redirigés vers APP_DOMAIN.
+REDIRECT_DOMAINS=${REDIRECT_DOMAINS:-}
 export DEBIAN_FRONTEND=noninteractive
 
 echo '== Paquets'
@@ -87,6 +89,12 @@ chmod 755 /etc/letsencrypt/renewal-hooks/deploy/meteo
 CERTBOT=(certbot certonly --webroot -w /var/www/certbot --non-interactive --agree-tos
   --register-unsafely-without-email --keep-until-expiring)
 "${CERTBOT[@]}" --cert-name "$APP_DOMAIN" -d "$APP_DOMAIN"
+# Un ancien nom sans DNS valide ne doit pas empêcher la mise à jour : il est alors ignoré.
+REDIRECTS=()
+for domain in $REDIRECT_DOMAINS; do
+  if "${CERTBOT[@]}" --cert-name "$domain" -d "$domain"; then REDIRECTS+=("$domain")
+  else echo "Redirection ignorée, certificat impossible : $domain" >&2; fi
+done
 # RSA : le vieux TLS du hub pourrait refuser un certificat ECDSA.
 "${CERTBOT[@]}" --cert-name "$HUB_DOMAIN" -d "$HUB_DOMAIN" --key-type rsa
 /etc/letsencrypt/renewal-hooks/deploy/meteo
@@ -126,6 +134,7 @@ cat > /etc/nginx/modules-enabled/99-meteo-stream.conf <<EOF
 stream {
   map \$ssl_preread_server_name \$meteo_backend {
     $APP_DOMAIN 127.0.0.1:8444;
+$(for domain in "${REDIRECTS[@]}"; do echo "    $domain 127.0.0.1:8444;"; done)
     default     127.0.0.1:8445;
   }
   server {
@@ -157,6 +166,18 @@ server {
   }
 }
 EOF
+for domain in "${REDIRECTS[@]}"; do
+  cat >> /etc/nginx/sites-available/meteo-app <<EOF
+server {
+  listen 127.0.0.1:8444 ssl proxy_protocol;
+  server_name $domain;
+  ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  return 301 https://$APP_DOMAIN\$request_uri;
+}
+EOF
+done
 ln -sf /etc/nginx/sites-available/meteo-app /etc/nginx/sites-enabled/meteo-app
 nginx -t -q
 systemctl restart nginx
