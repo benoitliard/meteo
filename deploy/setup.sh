@@ -41,14 +41,7 @@ install -d -o meteo -g meteo -m 700 /var/lib/meteo
 install -d -o root -g meteo -m 750 /etc/meteo
 (cd /opt/meteo && npm ci --omit=dev --no-audit --no-fund --silent)
 
-# Les secrets sont créés une seule fois, sur le serveur.
-if [ ! -f /etc/meteo/env ]; then
-  (umask 077; cat > /etc/meteo/env <<EOF
-APP_PASSWORD=$(openssl rand -hex 8)
-SESSION_SECRET=$(openssl rand -hex 32)
-EOF
-  )
-fi
+rm -f /etc/meteo/env # ancien mot de passe, devenu inutile
 cat > /etc/meteo/config <<EOF
 NODE_ENV=production
 TZ=America/Toronto
@@ -59,7 +52,6 @@ FORWARD_ACURITE=1
 DB_PATH=/var/lib/meteo/meteo.db
 APP_HOST=127.0.0.1
 APP_PORT=8080
-TRUST_PROXY=1
 INGEST_HOST=127.0.0.1
 INGEST_PORT=8443
 INGEST_TLS_CERT=/etc/meteo/hub-cert.pem
@@ -110,7 +102,6 @@ Wants=network-online.target
 User=meteo
 WorkingDirectory=/opt/meteo
 EnvironmentFile=/etc/meteo/config
-EnvironmentFile=/etc/meteo/env
 ExecStart=/usr/bin/node src/server.js
 Restart=always
 RestartSec=5
@@ -140,7 +131,7 @@ stream {
     listen 443;
     listen [::]:443;
     ssl_preread on;
-    proxy_protocol on; # transmet l'adresse du visiteur à l'app
+    proxy_protocol on; # transmet l'adresse du visiteur au journal de Nginx
     proxy_pass \$meteo_backend;
   }
   server { # retire l'en-tête PROXY, que la réception ne connaît pas
@@ -162,8 +153,6 @@ server {
   location / {
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
   }
 }
 EOF

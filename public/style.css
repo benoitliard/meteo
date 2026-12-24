@@ -3,7 +3,6 @@
   --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --muted: #666666;
   --grid: #e7e7e7; --axis: #c2c2c2;
   --blue: #257de0; --orange: #f47230; --aqua: #00b894; --yellow: #f2a600; --green: #008a17; --violet: #6a4ce2;
-  --button: #2370cd;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -71,12 +70,6 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-nu
 th, td { padding: 5px 0; text-align: right; border-bottom: 1px solid var(--grid); }
 th:first-child, td:first-child { text-align: left; font-weight: 400; }
 #updated { margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
-
-#login { max-width: 320px; margin: 18vh auto 0; padding: 0 20px; display: grid; gap: 10px; }
-#login h1 { font-size: 28px; margin-bottom: 8px; }
-#login input, #login button { font: inherit; padding: 12px; border-radius: 10px; }
-#login input { border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
-#login button { border: 0; background: var(--button); color: #fff; font-weight: 600; }
 
 @media (min-width: 720px) {
   #tiles { grid-template-columns: repeat(6, 1fr); }

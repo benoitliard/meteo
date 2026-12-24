@@ -25,7 +25,6 @@ async function load() {
   try {
     const response = await fetch(`api/weather?hours=${wanted}`);
     if (id !== request) return;
-    if (response.status === 401) return showLogin();
     if (!response.ok) throw new Error(response.status);
     const fresh = await response.json();
     if (id !== request) return;
@@ -42,16 +41,7 @@ async function load() {
   render();
 }
 
-function showLogin() {
-  localStorage.removeItem(CACHE);
-  data = null;
-  $('weather').hidden = true;
-  $('login').hidden = false;
-  $('password').focus();
-}
-
 function render() {
-  $('login').hidden = true;
   $('weather').hidden = false;
   renderNotice();
   $('charts').classList.remove('loading');
@@ -176,19 +166,6 @@ function renderCharts(history, period) {
   });
 }
 
-$('login').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  $('login-error').textContent = '';
-  try {
-    const response = await fetch('api/login', { method: 'POST', body: JSON.stringify({ password: $('password').value }) });
-    if (!response.ok) throw new Error((await response.json()).error);
-    $('password').value = '';
-    load();
-  } catch (error) {
-    $('login-error').textContent = error instanceof TypeError ? 'Serveur injoignable.' : error.message;
-  }
-});
-
 $('ranges').addEventListener('change', (event) => {
   hours = Number(event.target.value);
   hovering = false;
@@ -197,9 +174,9 @@ $('ranges').addEventListener('change', (event) => {
 });
 
 new ResizeObserver(() => charts.forEach((chart) => chart.draw())).observe($('charts'));
-setInterval(() => { if (!document.hidden && $('login').hidden) load(); }, REFRESH);
+setInterval(() => { if (!document.hidden) load(); }, REFRESH);
 setInterval(() => { if (!document.hidden && data) renderNotice(); }, 5000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && $('login').hidden) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
 try {
   data = JSON.parse(localStorage.getItem(CACHE)); // affichage immédiat, puis données fraîches

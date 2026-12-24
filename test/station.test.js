@@ -129,7 +129,7 @@ test('regroupe les lectures par tranche de temps et conserve les extrêmes', () 
 });
 
 test('refuse de démarrer en production sans secrets', () => {
-  assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /APP_PASSWORD, SESSION_SECRET, HUB_ID, LATITUDE, LONGITUDE, TZ/);
+  assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /HUB_ID, LATITUDE, LONGITUDE, TZ/);
   assert.equal(loadConfig({}).forward, false);
 });
 
@@ -184,21 +184,11 @@ test('accepte une connexion TLS 1.1, comme celle du hub Access', async () => {
   assert.equal(store.current().temp_c, 10);
 });
 
-test("protège l'API par mot de passe et limite les tentatives", async () => {
-  const config = { ...loadConfig({}), password: 'bon', sessionSecret: 'x' };
-  const base = `http://127.0.0.1:${await listen(createAppServer(config, openStore(':memory:'), QUIET))}`;
-  const login = (password) => fetch(`${base}/api/login`, { method: 'POST', body: JSON.stringify({ password }) });
-
-  assert.equal((await fetch(`${base}/api/weather`)).status, 401);
-  const forged = `session=${Date.now() + 1e6}.${'0'.repeat(64)}`;
-  assert.equal((await fetch(`${base}/api/weather`, { headers: { cookie: forged } })).status, 401);
-  const ok = await login('bon');
-  const cookie = ok.headers.get('set-cookie').split(';')[0];
-  assert.equal((await fetch(`${base}/api/weather`, { headers: { cookie } })).status, 200);
-
-  assert.equal((await fetch(`${base}/api/login`, { method: 'POST', body: '{' })).status, 400);
-  const attempts = await Promise.all(Array.from({ length: 30 }, () => login('mauvais')));
-  assert.equal(attempts.filter((r) => r.status === 401).length, 10);
-  assert.equal((await login('bon')).status, 429);
+test("sert l'app et l'API en lecture seule, sans mot de passe", async () => {
+  const base = `http://127.0.0.1:${await listen(createAppServer(loadConfig({}), openStore(':memory:'), QUIET))}`;
+  assert.equal((await fetch(base)).status, 200);
+  assert.equal((await fetch(`${base}/api/weather`)).status, 200);
+  assert.equal((await fetch(`${base}/api/weather?hours=5`)).status, 400);
+  assert.equal((await fetch(`${base}/api/weather`, { method: 'POST' })).status, 404);
   assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
 });
