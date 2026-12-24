@@ -1,7 +1,8 @@
 // Texte français -> arabe. Un test vérifie que chaque texte de texts.js est ici.
 export const ARABIC = {
   // Page
-  'Ma météo': 'طقسي',
+  'Météo Baie-Saint-Paul : station locale, radar, rivières et marées': 'طقس Baie-Saint-Paul: محطة محلية ورادار وأنهار ومدّ وجزر',
+  'Météo à Baie-Saint-Paul': 'الطقس في Baie-Saint-Paul',
   Sections: 'الأقسام',
   Météo: 'الطقس',
   Radar: 'الرادار',
@@ -21,6 +22,7 @@ export const ARABIC = {
   'Ces mesures viennent d’une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.': 'تأتي هذه القياسات من محطة طقس محلية في Baie-Saint-Paul. ترسل المحطة قياساتها كل 5 دقائق.',
   'La station et les prévisions peuvent donc être un peu différentes.': 'لذلك قد تختلف المحطة قليلًا عن التوقعات.',
   'Installer l’app': 'تثبيت التطبيق',
+  'Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul': 'طُوِّر في Baie-Saint-Paul، من أجل أهل Baie-Saint-Paul',
   'Partager l’app': 'مشاركة التطبيق',
   'Lien copié': 'تم نسخ الرابط',
   Fermer: 'إغلاق',
@@ -122,6 +124,9 @@ export const ARABIC = {
   'Mesures de la station indisponibles pour le moment.': 'قياسات المحطة غير متاحة حاليًا.',
   'En attente de la première lecture du hub.': 'في انتظار أول قراءة من الموزّع.',
   'Aucune lecture depuis {age}. Vérifie le hub et la station.': 'لا توجد قراءة منذ {age}. تحقق من الموزّع والمحطة.',
+  'Station muette depuis {age}. Voici la prévision officielle en attendant.': 'المحطة صامتة منذ {age}. إليك التوقعات الرسمية في هذه الأثناء.',
+  'La station ne répond pas. Voici la prévision officielle en attendant.': 'المحطة لا تستجيب. إليك التوقعات الرسمية في هذه الأثناء.',
+  'Prévision d’Environnement Canada pour {hour}': 'توقعات Environment Canada للساعة {hour}',
   'Station de Baie-Saint-Paul : aucune mesure': 'محطة Baie-Saint-Paul: لا توجد قياسات',
   'Station de Baie-Saint-Paul muette. Ancienne mesure, il y a {age}': 'محطة Baie-Saint-Paul لا ترسل بيانات. قياس قديم، منذ {age}',
   'Station de Baie-Saint-Paul, il y a {age}': 'محطة Baie-Saint-Paul، منذ {age}',

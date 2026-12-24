@@ -42,6 +42,7 @@ const failing = () => full.state.failing || brief.state.failing;
 
 const view = createView([full], render);
 export const warm = warmer(full);
+export const { first } = brief; // le bandeau d'alerte
 export function show(visible) {
   if (visible) wanted = true;
   if (visible === active) { if (visible) reveal(); return; }

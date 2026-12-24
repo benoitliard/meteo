@@ -154,7 +154,7 @@ $(for domain in "${REDIRECTS[@]}"; do echo "    $domain 127.0.0.1:8444;"; done)
 EOF
 cat > /etc/nginx/sites-available/meteo-app <<EOF
 server {
-  listen 127.0.0.1:8444 ssl proxy_protocol;
+  listen 127.0.0.1:8444 ssl http2 proxy_protocol;
   server_name $APP_DOMAIN;
   ssl_certificate /etc/letsencrypt/live/$APP_DOMAIN/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/$APP_DOMAIN/privkey.pem;
@@ -162,6 +162,11 @@ server {
   set_real_ip_from 127.0.0.1;
   real_ip_header proxy_protocol;
   add_header Strict-Transport-Security "max-age=31536000" always;
+  gzip on;
+  gzip_vary on;
+  gzip_comp_level 6;
+  gzip_min_length 1000;
+  gzip_types text/css text/javascript text/plain application/json application/manifest+json application/xml image/svg+xml;
   location / {
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host \$host;
@@ -171,7 +176,7 @@ EOF
 for domain in "${REDIRECTS[@]}"; do
   cat >> /etc/nginx/sites-available/meteo-app <<EOF
 server {
-  listen 127.0.0.1:8444 ssl proxy_protocol;
+  listen 127.0.0.1:8444 ssl http2 proxy_protocol;
   server_name $domain;
   ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;

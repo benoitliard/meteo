@@ -97,6 +97,17 @@ export const FORECAST_LIFE = 18 * 60 * MINUTE;
 export const upcoming = (city, now) => (city && now - city.issued < FORECAST_LIFE
   ? { ...city, hours: city.hours.filter(({ t }) => t > now) } : null);
 
+/**
+ * Prévision de l'heure en cours à Baie-Saint-Paul, ou null. Elle remplace la station muette.
+ * Les « conditions actuelles » du même bulletin ne servent pas : elles viennent de Cap Tourmente, parfois 10 degrés à côté.
+ */
+export function hourNow(city, now) {
+  if (!city || now - city.issued >= FORECAST_LIFE) return null;
+  const near = ({ t }) => Math.abs(t - now);
+  const closest = city.hours.reduce((best, hour) => (!best || near(hour) < near(best) ? hour : best), null);
+  return closest && near(closest) <= 60 * MINUTE ? closest : null;
+}
+
 /** Bulletin maritime de la zone. Vents en nœuds, dans le texte officiel. En hiver, la zone peut n'avoir aucun bulletin. */
 export function parseMarine(text) {
   const { area, lastUpdated, regularForecast, extendedForecast, warnings } = JSON.parse(text).properties;

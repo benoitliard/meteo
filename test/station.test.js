@@ -196,3 +196,24 @@ test("sert l'app et l'API en lecture seule, sans mot de passe", async () => {
   assert.match(version, /^[0-9a-f]{16}$/);
   assert.ok((await (await fetch(base)).text()).includes(`<meta name="version" content="${version}">`));
 });
+
+test('la page peut être trouvée et partagée, pas les données brutes', async () => {
+  const base = `http://127.0.0.1:${await listen(createAppServer(loadConfig({}), openStore(':memory:'), QUIET))}`;
+  const page = await fetch(base);
+  assert.equal(page.headers.get('x-robots-tag'), null);
+  assert.equal((await fetch(`${base}/api/weather`)).headers.get('x-robots-tag'), 'noindex');
+  const html = await page.text();
+  for (const name of ['og:title', 'og:description', 'og:image', 'og:url']) assert.match(html, new RegExp(`property="${name}" content="[^"]+"`));
+  const image = html.match(/og:image" content="https:\/\/[^/]+(\/[^"]+)"/)[1];
+  assert.equal((await fetch(base + image)).headers.get('content-type'), 'image/png');
+  for (const file of ['robots.txt', 'sitemap.xml']) assert.equal((await fetch(`${base}/${file}`)).status, 200);
+});
+
+test('un fichier inchangé n’est pas envoyé de nouveau', async () => {
+  const base = `http://127.0.0.1:${await listen(createAppServer(loadConfig({}), openStore(':memory:'), QUIET))}`;
+  const etag = (await fetch(`${base}/style.css`)).headers.get('etag');
+  const ask = async (value) => (await fetch(`${base}/style.css`, { headers: { 'if-none-match': value } })).status;
+  assert.equal(await ask(etag), 304);
+  assert.equal(await ask(`W/${etag}`), 304);
+  assert.equal(await ask('"autre"'), 200);
+});

@@ -1,6 +1,8 @@
 // Onglet Météo : mesures de la station.
 import { onTick, paint, replace, trouble, waiting, warmer } from './block.js';
 import { el, icon, skyGlyph, skyText } from './chart.js';
+import { city } from './city.js';
+import { hourNow } from './ec.js';
 import { ageText, clock, dayClock, dayLabel, hourText, number } from './format.js';
 import { lang, tr } from './lang.js';
 import { STALE, period, readings as source, spanOf } from './readings.js';
@@ -18,6 +20,7 @@ let broken = false; // une donnée imprévue a interrompu le dessin
 let active = false;
 
 export const warm = warmer(source);
+export const { first } = source;
 export function show(visible) {
   if (visible === active) return;
   active = visible;
@@ -52,9 +55,6 @@ function renderMeasures(data) {
   const { station, day, history } = data;
   const label = tr({ 24: '24 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)]);
 
-  $('temp').textContent = `${number(station.temp_c, 1)}°`;
-  $('temp').classList.toggle('long', $('temp').textContent.length > 5);
-
   const trend = day.pressureTrend;
   $('tiles').replaceChildren(
     tile('wind', tr('Vent'), `${number(station.wind_kmh)} km/h`, [windName(station), tr('rafales {v}', { v: number(station.gust_kmh) })].filter(Boolean).join(', ')),
@@ -75,12 +75,22 @@ const windName = ({ wind_dir: from, wind_kmh: speed }) => (from === null || !spe
 const kpa = (hpa) => (hpa === null ? null : hpa / 10);
 const uvText = (uv) => (uv === null ? '' : tr(uv < 3 ? 'faible' : uv < 6 ? 'modéré' : uv < 8 ? 'élevé' : uv < 11 ? 'très élevé' : 'extrême'));
 
+function showTemp(text) {
+  $('temp').textContent = text;
+  $('temp').classList.toggle('long', text.length > 5);
+}
+
 /** Tout ce qui dépend de l'heure ou de l'état de la lecture. */
 function renderState() {
   const { data, failing, loading } = source.state;
   const now = Date.now() / 1000;
   const station = data?.station;
-  for (const id of ['now', 'say', 'tiles', 'measures', 'charts']) $(id).hidden = !station;
+  // Station muette, injoignable ou vide : la prévision officielle de l'heure la remplace, et le dit.
+  const silent = station ? now - station.lastSeen > STALE : Boolean(failing || data);
+  const relay = silent ? hourNow(city.state.data, now) : null;
+  for (const id of ['now', 'say']) $(id).hidden = !station && !relay;
+  $('tiles').hidden = !station || Boolean(relay);
+  for (const id of ['measures', 'charts']) $(id).hidden = !station;
   paint($('station-state'), () => {
     const messages = [];
     if (data?.demo) messages.push(el('p', {}, tr('Données simulées')));
@@ -89,17 +99,28 @@ function renderState() {
     else if (!data) return [waiting(tr('Lecture de la station…'), 330)];
     else if (!station) messages.push(el('p', {}, tr('En attente de la première lecture du hub.')));
     if (station) {
-      if (now - station.lastSeen > STALE && !failing) messages.push(el('p', {}, tr('Aucune lecture depuis {age}. Vérifie le hub et la station.', { age: ageText(now - station.lastSeen) })));
+      if (silent && !failing && !relay) messages.push(el('p', {}, tr('Aucune lecture depuis {age}. Vérifie le hub et la station.', { age: ageText(now - station.lastSeen) })));
     }
     return messages.length ? [el('div', { class: 'notice' }, ...messages)] : [];
   });
   const low = /low/i.test(station?.battery || '');
   $('updated').hidden = !low;
   $('updated').textContent = low ? tr('Pile faible dans la station.') : '';
+  if (relay) {
+    for (const id of ['now', 'say']) $(id).classList.remove('old');
+    showTemp(`${number(relay.temp)}°`);
+    paint($('sky'), () => (relay.sky ? [skyGlyph(relay.sky)] : []));
+    paint($('say'), () => [relay.condition ? `${relay.condition}. ` : '', el('span', {}, station
+      ? tr('Station muette depuis {age}. Voici la prévision officielle en attendant.', { age: ageText(now - station.lastSeen) })
+      : tr('La station ne répond pas. Voici la prévision officielle en attendant.'))]);
+    $('origin').textContent = tr('Prévision d’Environnement Canada pour {hour}', { hour: hourText(new Date(relay.t * 1000).getHours()) });
+    return;
+  }
   if (!station) {
     $('origin').textContent = tr(failing || data ? 'Station de Baie-Saint-Paul : aucune mesure' : 'Station de Baie-Saint-Paul');
     return;
   }
+  showTemp(`${number(station.temp_c, 1)}°`);
   const age = now - station.lastSeen;
   const old = age > STALE;
   for (const id of ['now', 'say', 'tiles']) $(id).classList.toggle('old', old);
@@ -148,5 +169,6 @@ $('ranges').addEventListener('change', (event) => {
 });
 
 source.subscribe(render);
+city.subscribe(render);
 onTick(render);
 new ResizeObserver(() => record?.draw()).observe($('charts'));

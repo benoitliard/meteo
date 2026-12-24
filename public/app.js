@@ -41,9 +41,14 @@ function missing(name) {
 window.addEventListener('hashchange', () => { scrollTo(0, 0); showTab(); });
 showTab();
 import('./lang.js').then((module) => { tr = module.tr; module.translatePage(); }).catch((error) => console.warn('Langue :', error));
+const firsts = []; // premières réponses attendues en haut de l'onglet Météo
 const loaded = Object.keys(BLOCKS).map((name) => import(`./${name}.js`)
-  .then((module) => { views.set(name, module.show); warmers.set(name, module.warm); show(name); })
+  .then((module) => { views.set(name, module.show); warmers.set(name, module.warm); firsts.push(module.first); show(name); })
   .catch((error) => { console.warn(`Bloc ${name} :`, error); missing(name); }));
+
+// L'onglet Météo se montre d'un coup : un avis arrivé après les mesures les ferait descendre sous les yeux.
+// style.css le montre de toute façon après 1 s.
+Promise.all(loaded).then(() => Promise.all(firsts)).then(() => $('weather').classList.add('ready'));
 
 /** Lit d'avance les autres onglets, une source à la fois, après l'onglet affiché. Une donnée encore fraîche n'est pas relue. */
 let warming = false;

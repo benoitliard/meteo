@@ -1,7 +1,9 @@
 // Texte français -> [anglais, espagnol]. Un test vérifie que chaque texte de l'app est ici.
 export const TEXTS = {
   // Page
-  'Ma météo': ['My weather', 'Mi tiempo'],
+  'Météo Baie-Saint-Paul : station locale, radar, rivières et marées': [
+    'Baie-Saint-Paul weather: local station, radar, rivers and tides', 'El tiempo en Baie-Saint-Paul: estación local, radar, ríos y mareas'],
+  'Météo à Baie-Saint-Paul': ['Weather in Baie-Saint-Paul', 'El tiempo en Baie-Saint-Paul'],
   Sections: ['Sections', 'Secciones'],
   Météo: ['Weather', 'Tiempo'],
   Radar: ['Radar', 'Radar'],
@@ -26,6 +28,8 @@ export const TEXTS = {
   'La station et les prévisions peuvent donc être un peu différentes.': [
     'The station and the forecasts can therefore differ slightly.', 'Por eso, la estación y los pronósticos pueden diferir un poco.'],
   'Installer l’app': ['Install the app', 'Instalar la app'],
+  'Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul': [
+    'Made in Baie-Saint-Paul, for the people of Baie-Saint-Paul', 'Hecho en Baie-Saint-Paul, para la gente de Baie-Saint-Paul'],
   'Partager l’app': ['Share the app', 'Compartir la app'],
   'Lien copié': ['Link copied', 'Enlace copiado'],
   Fermer: ['Close', 'Cerrar'],
@@ -148,6 +152,11 @@ export const TEXTS = {
   'Mesures de la station indisponibles pour le moment.': ['Station readings are unavailable right now.', 'Mediciones de la estación no disponibles por ahora.'],
   'En attente de la première lecture du hub.': ['Waiting for the first reading from the hub.', 'Esperando la primera lectura del concentrador.'],
   'Aucune lecture depuis {age}. Vérifie le hub et la station.': ['No reading for {age}. Check the hub and the station.', 'Sin lecturas desde hace {age}. Revisa el concentrador y la estación.'],
+  'Station muette depuis {age}. Voici la prévision officielle en attendant.': [
+    'The station has been silent for {age}. Here is the official forecast in the meantime.', 'La estación no envía datos desde hace {age}. Mientras tanto, este es el pronóstico oficial.'],
+  'La station ne répond pas. Voici la prévision officielle en attendant.': [
+    'The station is not responding. Here is the official forecast in the meantime.', 'La estación no responde. Mientras tanto, este es el pronóstico oficial.'],
+  'Prévision d’Environnement Canada pour {hour}': ['Environment Canada forecast for {hour}', 'Pronóstico de Environment Canada para las {hour}'],
   'Station de Baie-Saint-Paul : aucune mesure': ['Baie-Saint-Paul station: no reading', 'Estación de Baie-Saint-Paul: sin mediciones'],
   'Station de Baie-Saint-Paul muette. Ancienne mesure, il y a {age}': ['Baie-Saint-Paul station is silent. Old reading, {age} ago', 'Estación de Baie-Saint-Paul sin señal. Medición antigua, hace {age}'],
   'Station de Baie-Saint-Paul, il y a {age}': ['Baie-Saint-Paul station, {age} ago', 'Estación de Baie-Saint-Paul, hace {age}'],

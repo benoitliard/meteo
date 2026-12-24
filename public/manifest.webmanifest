@@ -1,8 +1,8 @@
 {
-  "name": "Ma météo",
+  "name": "Météo Baie-Saint-Paul",
   "short_name": "Météo",
   "lang": "fr",
-  "description": "Météo en direct de ma station",
+  "description": "Station locale, prévisions, radar, rivières et marées à Baie-Saint-Paul",
   "id": "./",
   "start_url": "./",
   "scope": "./",

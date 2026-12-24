@@ -186,3 +186,19 @@ test('convertit les unités des couches et refuse une erreur XML au statut 200',
   assert.equal(url.searchParams.get('time'), '2026-12-24T18:00:00Z');
   assert.equal(url.searchParams.get('dim_reference_time'), '2026-12-24T06:00:00Z');
 });
+
+test('la page demande d’avance la même adresse que l’app pour les avis', async () => {
+  const { ALERTS_URL } = await import('../public/ec.js');
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes(`<link rel="preload" href="${ALERTS_URL.replaceAll('&', '&amp;')}" as="fetch" crossorigin>`));
+});
+
+test('station muette : prend la prévision de l’heure en cours, jamais une vieille', async () => {
+  const { hourNow } = await import('../public/ec.js');
+  const now = 1_798_000_000;
+  const hours = [-1800, 1200, 4800].map((shift) => ({ t: now + shift, temp: shift }));
+  assert.equal(hourNow({ issued: now - 3600, hours }, now).temp, 1200);
+  assert.equal(hourNow({ issued: now - 3600, hours: [hours[2]] }, now), null);
+  assert.equal(hourNow({ issued: now - 19 * 3600, hours }, now), null);
+  assert.equal(hourNow(null, now), null);
+});

@@ -3,14 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ma météo</title>
+<title>Météo Baie-Saint-Paul : station locale, radar, rivières et marées</title>
+<meta name="description" content="La météo de Baie-Saint-Paul en direct : température, pluie et vent d’une station locale, prévisions, radar, niveau des rivières, caméras et marées. Gratuit, sans compte.">
+<link rel="canonical" href="https://meteobsp.org/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Météo Baie-Saint-Paul">
+<meta property="og:locale" content="fr_CA">
+<meta property="og:url" content="https://meteobsp.org/">
+<meta property="og:title" content="Météo Baie-Saint-Paul, en direct">
+<meta property="og:description" content="Station locale, avis officiels, radar, niveau des rivières, caméras et marées. Gratuit, sans compte.">
+<meta property="og:image" content="https://meteobsp.org/partage.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Météo Baie-Saint-Paul : station locale, radar, rivières et marées">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Météo Baie-Saint-Paul","alternateName":"meteobsp.org","url":"https://meteobsp.org/","inLanguage":["fr","en","es","ar"]}</script>
 <meta name="version" content="">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f161c" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Météo">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="icon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="barlow-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -18,6 +34,20 @@
 <link rel="modulepreload" href="lang.js">
 <link rel="modulepreload" href="texts.js">
 <link rel="modulepreload" href="arabic.js">
+<link rel="modulepreload" href="station.js">
+<link rel="modulepreload" href="readings.js">
+<link rel="modulepreload" href="source.js">
+<link rel="modulepreload" href="block.js">
+<link rel="modulepreload" href="api.js">
+<link rel="modulepreload" href="chart.js">
+<link rel="modulepreload" href="format.js">
+<link rel="modulepreload" href="record.js">
+<link rel="modulepreload" href="forecast.js">
+<link rel="modulepreload" href="ec.js">
+<link rel="modulepreload" href="city.js">
+<link rel="modulepreload" href="amounts.js">
+<link rel="preload" href="api/weather?hours=24" as="fetch" crossorigin>
+<link rel="preload" href="https://api.weather.gc.ca/collections/weather-alerts/items?f=json&amp;bbox=-70.52,47.43,-70.50,47.45" as="fetch" crossorigin>
 </head>
 <body>
 <nav id="tabs" aria-label="Sections">
@@ -29,6 +59,7 @@
 </nav>
 <div id="river-alerts" role="status"></div>
 <main id="weather">
+  <h1 class="sr">Météo à Baie-Saint-Paul</h1>
   <div id="ec-alerts" role="status"></div>
   <div id="ec-check"></div>
   <div id="station-state" role="status"><p class="when">Lecture de la station…</p></div>
@@ -134,6 +165,7 @@
   <button id="install" class="github" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Installer l’app</button>
   <button id="share" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span id="share-label" role="status">Partager l’app</span></button>
   <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
+  <p class="made">Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2 12.2 2 8.5A5.5 5.5 0 0 1 12 5.3 5.5 5.5 0 0 1 22 8.5C22 12.2 19 15.5 12 21z"/></svg></p>
 </div>
 <noscript>Cette app a besoin de JavaScript.</noscript>
 <script type="module" src="app.js"></script>

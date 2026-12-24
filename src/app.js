@@ -11,7 +11,7 @@ const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
-  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
 const CAMERA_ROUTES = new Map(CAMERAS.map(({ id }) => [`GET /api/rivers/camera/${id}`, id]));
 const SECURITY_HEADERS = {
@@ -20,7 +20,6 @@ const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'self'; connect-src 'self' https://api.weather.gc.ca https://geo.weather.gc.ca; img-src 'self' https://geo.weather.gc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
-  'x-robots-tag': 'noindex',
 };
 
 export function createAppServer(config, store, log = console, push = null) {
@@ -34,6 +33,8 @@ export function createAppServer(config, store, log = console, push = null) {
   async function handle(req, res) {
     const url = new URL(req.url, 'http://app');
     const route = `${req.method} ${url.pathname}`;
+    // Les moteurs de recherche montrent la page, pas les données brutes ni les photos de la Ville.
+    if (url.pathname.startsWith('/api/')) res.setHeader('x-robots-tag', 'noindex');
     if (route === 'GET /api/weather') {
       const history = store.history(Number(url.searchParams.get('hours') || 24));
       if (!history) return json(res, 400, { error: 'Période non prise en charge.' });
@@ -63,10 +64,18 @@ export function createAppServer(config, store, log = console, push = null) {
 
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (!['GET', 'HEAD'].includes(req.method) || !files.has(name)) return json(res, 404, { error: 'Introuvable.' });
-    res.writeHead(200, { 'content-type': TYPES[extname(name)] || 'application/octet-stream', 'cache-control': 'no-cache' });
-    if (req.method === 'HEAD') return res.end();
-    const content = readFileSync(join(PUBLIC, name));
-    res.end(name === 'index.html' ? content.toString().replace('<meta name="version" content="">', `<meta name="version" content="${version}">`) : content);
+    let content = readFileSync(join(PUBLIC, name));
+    if (name === 'index.html') content = content.toString().replace('<meta name="version" content="">', `<meta name="version" content="${version}">`);
+    // Le navigateur vérifie chaque fichier, mais ne le télécharge de nouveau que s'il a changé.
+    const tag = `"${createHash('sha256').update(content).digest('hex').slice(0, 16)}"`;
+    const headers = { 'cache-control': 'no-cache', etag: tag };
+    // Nginx affaiblit l'empreinte (W/) quand il compresse.
+    if (req.headers['if-none-match']?.split(',').some((known) => known.trim().replace(/^W\//, '') === tag)) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    res.writeHead(200, { ...headers, 'content-type': TYPES[extname(name)] || 'application/octet-stream' });
+    res.end(req.method === 'HEAD' ? undefined : content);
   }
 
   // Un visiteur trop lent ne garde pas sa connexion.

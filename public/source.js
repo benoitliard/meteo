@@ -132,6 +132,12 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
 
   const source = {
     state,
+    /** Tenue dès la première réponse : une donnée, même gardée sur l'appareil, ou un échec. */
+    first: new Promise((resolve) => {
+      const check = () => { if (state.data !== null || state.failing) resolve(); };
+      listeners.add(check);
+      check();
+    }),
     subscribe(listener) { listeners.add(listener); },
     /** Une source inactive ne lit rien. */
     setActive(value) { active = value; schedule(); },

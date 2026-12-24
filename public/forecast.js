@@ -2,7 +2,8 @@
 import { KINDS, amountsAt, createAmounts, keysFor, planHour } from './amounts.js';
 import { createView, paint, retryButton, trouble, waiting, warmer } from './block.js';
 import { el, skyGlyph } from './chart.js';
-import { ALERTS_URL, CITY_URL, activeAlerts, parseAlerts, parseCity, upcoming, verified } from './ec.js';
+import { city } from './city.js';
+import { ALERTS_URL, activeAlerts, parseAlerts, upcoming, verified } from './ec.js';
 import { hourText, number, whenText } from './format.js';
 import { lang, officialText, tr } from './lang.js';
 import { rainSince, readings } from './readings.js';
@@ -14,7 +15,6 @@ const seconds = () => Date.now() / 1000;
 const degrees = (v) => (v === null ? '–' : `${number(v)}°`);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const city = createSource({ key: `ec-previsions-v4-${lang}`, load: get(CITY_URL, parseCity), every: 10 * 60, stamp: (data) => data.issued });
 const alerts = createSource({ key: `ec-avis-v3-${lang}`, load: get(ALERTS_URL, parseAlerts), every: 5 * 60 });
 
 const COLUMN = 58; // px par heure
@@ -34,6 +34,7 @@ function look() {
 $('forecast').addEventListener('scroll', look, true);
 
 export const warm = warmer(city, alerts);
+export const first = Promise.all([city.first, alerts.first]);
 export const show = createView([city, alerts, amounts], () => {
   const now = seconds();
   const shown = activeAlerts(alerts.state.data, now);
