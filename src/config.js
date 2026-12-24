@@ -8,6 +8,7 @@ export function loadConfig(env = process.env) {
     // Jamais actif par défaut hors production : aucune donnée simulée ne part chez AcuRite.
     forward: env.FORWARD_ACURITE ? env.FORWARD_ACURITE === '1' : production,
     forwardUrl: env.FORWARD_URL || 'https://atlasapi.myacurite.com',
+    rivers: env.RIVERS !== '0',
     latitude: coordinate(env.LATITUDE, 90),
     longitude: coordinate(env.LONGITUDE, 180),
     appHost: env.APP_HOST || '127.0.0.1',

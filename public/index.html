@@ -14,8 +14,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="tabs" aria-label="Sections">
+  <a href="#meteo">Météo</a>
+  <a href="#rivieres">Rivières</a>
+</nav>
+<div id="river-alerts" role="status"></div>
 <main id="weather" hidden>
-  <p id="notice" role="status" hidden></p>
+  <p id="notice" class="notice" role="status" hidden></p>
   <header>
     <div>
       <p id="temp"></p>
@@ -33,6 +38,17 @@
   </fieldset>
   <div id="charts"></div>
   <p id="updated"></p>
+</main>
+<main id="rivers" hidden>
+  <p id="rivers-notice" class="notice" role="status" hidden></p>
+  <div id="rivers-summary"></div>
+  <div id="stations"></div>
+  <h2 id="cameras-title" hidden>Caméras</h2>
+  <div id="cameras"></div>
+  <div id="rivers-about">
+    <p><strong>Cette page n’est pas un service d’alerte.</strong> Elle ne remplace pas les avis officiels de la Ville. En cas d’urgence, compose le 911.</p>
+    <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>. Marées : <a href="https://www.marees.gc.ca/fr/stations/3060" rel="noopener">prédictions officielles</a>.</p>
+  </div>
 </main>
 <script type="module" src="app.js"></script>
 </body>

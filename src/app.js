@@ -2,6 +2,7 @@
 import http from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { CAMERAS, riversView } from './rivers.js';
 import { skyCondition } from './sky.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
@@ -9,6 +10,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
+const CAMERA_ROUTES = new Map(CAMERAS.map(({ id }) => [`GET /api/rivers/camera/${id}`, id]));
 const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
@@ -28,6 +30,16 @@ export function createAppServer(config, store, log = console) {
       if (!history) return json(res, 400, { error: 'Période non prise en charge.' });
       const sky = skyCondition(store.recentSky(), Date.now() / 1000, config.latitude, config.longitude);
       return json(res, 200, { demo: config.demo, station: store.current(), sky, day: store.lastDay(), history });
+    }
+    if (route === 'GET /api/rivers' || route === 'GET /api/rivers/brief') {
+      const view = riversView(store, undefined, route.endsWith('/brief'));
+      return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
+    }
+    if (CAMERA_ROUTES.has(route)) {
+      const image = store.image(CAMERA_ROUTES.get(route));
+      if (!image) return json(res, 404, { error: 'Aucune image pour le moment.' });
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=900' });
+      return res.end(image);
     }
 
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);

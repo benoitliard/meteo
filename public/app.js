@@ -1,12 +1,12 @@
 import { createChart, el, icon, skyIcon } from './chart.js';
+import { ageText, number } from './format.js';
+import { showRivers } from './rivers.js';
 
 const REFRESH = 60_000;
 const STALE = 15 * 60; // secondes sans nouvelle lecture avant d'avertir
 const CACHE = 'meteo-v2';
 const LOW_BATTERY = 'Pile faible dans la station.';
 const $ = (id) => document.getElementById(id);
-const number = (v, decimals = 0) => (v === null || v === undefined ? '–'
-  : v.toLocaleString('fr-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
 const DIRECTIONS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
 
 let hours = 24;
@@ -16,6 +16,7 @@ let offline = false;
 let request = 0;
 let hovering = false;
 let shownHours = null;
+let shown = false; // rien à montrer avant la première réponse
 
 const spanOf = (history) => Math.round((history.to - history.from) / 3600);
 
@@ -41,8 +42,21 @@ async function load() {
   render();
 }
 
+const riversTab = () => /^#rivieres(\/|$)/.test(location.hash); // « #rivieres/station » vise une carte
+
+function showTab() {
+  const rivers = riversTab();
+  $('weather').hidden = rivers || !shown;
+  $('rivers').hidden = !rivers;
+  for (const link of document.querySelectorAll('#tabs a')) {
+    if ((link.hash === '#rivieres') === rivers) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+  showRivers(rivers);
+}
+
 function render() {
-  $('weather').hidden = false;
+  shown = true;
+  $('weather').hidden = riversTab();
   renderNotice();
   $('charts').classList.remove('loading');
   for (const id of ['extremes', 'tiles', 'ranges', 'charts']) $(id).hidden = !data?.station;
@@ -105,13 +119,6 @@ function renderNotice() {
   // Inchangé, on n'y touche pas : un lecteur d'écran relirait l'avis toutes les 5 s.
   if ($('notice').textContent === messages.join('')) return;
   $('notice').replaceChildren(...messages.map((text) => el('span', {}, ...(text === LOW_BATTERY ? [icon('battery')] : []), text)));
-}
-
-function ageText(seconds) {
-  if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`;
-  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
-  if (seconds < 129600) return `${Math.round(seconds / 3600)} h`;
-  return `${Math.round(seconds / 86400)} jours`;
 }
 
 /** Barres de pluie : par heure sur 24 h, par jour local au-delà. */
@@ -177,6 +184,9 @@ new ResizeObserver(() => charts.forEach((chart) => chart.draw())).observe($('cha
 setInterval(() => { if (!document.hidden) load(); }, REFRESH);
 setInterval(() => { if (!document.hidden && data) renderNotice(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+window.addEventListener('hashchange', () => { scrollTo(0, 0); showTab(); });
+showTab();
 
 try {
   data = JSON.parse(localStorage.getItem(CACHE)); // affichage immédiat, puis données fraîches

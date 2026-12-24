@@ -52,6 +52,21 @@ export function openStore(path) {
       rssi REAL,
       PRIMARY KEY (sensor, ts, type)
     ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS river_levels (
+      station TEXT NOT NULL,
+      ts INTEGER NOT NULL,
+      level REAL NOT NULL,
+      PRIMARY KEY (station, ts)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS river_page (id INTEGER PRIMARY KEY CHECK (id = 1), stations TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS river_sources (source TEXT PRIMARY KEY, checked INTEGER NOT NULL, ok INTEGER, error TEXT);
+    CREATE TABLE IF NOT EXISTS river_images (
+      camera INTEGER PRIMARY KEY, -- une seule image par caméra : le disque est petit
+      image BLOB NOT NULL,
+      hash TEXT NOT NULL,
+      since INTEGER NOT NULL,     -- première fois que cette image a été reçue
+      renewed INTEGER NOT NULL    -- 1 si elle a remplacé une image différente
+    );
   `);
 
   const columns = ['sensor', 'ts', 'type', ...COLUMNS, 'battery', 'rssi'];
@@ -153,8 +168,48 @@ export function openStore(path) {
     };
   }
 
+  const insertLevel = db.prepare('INSERT OR REPLACE INTO river_levels (station, ts, level) VALUES (?, ?, ?)');
+  const savePage = db.prepare(`
+    INSERT INTO river_page (id, stations) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET stations = excluded.stations`);
+  const page = db.prepare('SELECT stations FROM river_page');
+  const saveRivers = db.transaction((stations) => {
+    savePage.run(JSON.stringify(stations));
+    for (const { id, ts, level } of stations) if (ts !== null && level !== null) insertLevel.run(id, ts, level);
+  });
+  function rivers() {
+    const row = page.get();
+    return row ? { stations: JSON.parse(row.stations) } : null;
+  }
+  const levels = db.prepare('SELECT ts AS t, level FROM river_levels WHERE station = ? AND ts > ? ORDER BY ts');
+  const riverReadings = (station, from) => levels.all(station, from);
+
+  // `ok` garde l'heure du dernier succès quand la source tombe en panne.
+  const saveSource = db.prepare(`
+    INSERT INTO river_sources (source, checked, ok, error) VALUES (@source, @checked, iif(@error IS NULL, @checked, NULL), @error)
+    ON CONFLICT (source) DO UPDATE SET checked = excluded.checked, ok = coalesce(excluded.ok, ok), error = excluded.error`);
+  const sourceResult = (source, checked, error) => saveSource.run({ source, checked, error });
+  const readSource = db.prepare('SELECT ok, error IS NOT NULL AS failing FROM river_sources WHERE source = ?');
+  function source(name) {
+    const row = readSource.get(name);
+    return { ok: row?.ok ?? null, failing: Boolean(row?.failing) };
+  }
+
+  const upsertImage = db.prepare(`
+    INSERT INTO river_images (camera, image, hash, since, renewed) VALUES (?, ?, ?, ?, 0)
+    ON CONFLICT (camera) DO UPDATE SET image = excluded.image, hash = excluded.hash, since = excluded.since, renewed = 1
+    WHERE hash <> excluded.hash`);
+  const saveImage = (camera, data, hash, ts) => upsertImage.run(camera, data, hash, ts);
+  const readInfo = db.prepare('SELECT since, renewed FROM river_images WHERE camera = ?');
+  function imageInfo(camera) {
+    const row = readInfo.get(camera);
+    return { since: row?.since ?? null, renewed: Boolean(row?.renewed) };
+  }
+  const readImage = db.prepare('SELECT image FROM river_images WHERE camera = ?').pluck();
+  const image = (camera) => readImage.get(camera) ?? null;
+
   return {
     save, saveMany, current, history, lastDay, recentSky,
+    saveRivers, rivers, riverReadings, sourceResult, source, saveImage, imageInfo, image,
     close: () => db.close(),
   };
 }

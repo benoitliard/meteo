@@ -21,8 +21,12 @@ const ICONS = {
   wind: ['aqua', 'M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2'],
   humidity: ['green', 'M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97'],
   pressure: ['violet', 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'],
+  river: ['blue', 'M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'],
   uv: ['yellow', 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'],
   lightning: ['yellow', 'M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z'],
+  alert: ['orange', 'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01'],
+  overflow: ['red', 'M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86zM12 8v4M12 16h.01'],
+  unknown: ['muted', 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01'],
   battery: ['orange', 'M22 14v-4M6 14v-4M4 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'],
 };
 
@@ -94,7 +98,7 @@ function timeTicks(from, to, hours, width) {
 }
 
 /**
- * spec : { icon, title, unit, decimals, bars, floor, minSpan, band: [clé min, clé max], series: [{ key, label, color }], rows: [{ t, end?, ... }] }
+ * spec : { icon, title, unit, decimals, bars, floor, minSpan, band: [clé min, clé max], series: [{ key, label, color }], marks: [{ value, color }], rows: [{ t, end?, ... }] }
  * onHover(t | null) est appelé quand le curseur bouge ; la méthode show(t) l'affiche.
  */
 export function createChart(spec, view, onHover) {
@@ -141,6 +145,10 @@ export function createChart(spec, view, onHover) {
     ]);
     for (const [t, label] of timeTicks(view.from, view.to, view.hours, width)) {
       if (x(t) > PAD.left + 14 && x(t) < width - 18) nodes.push(el('text', { x: x(t), y: HEIGHT - 5, 'text-anchor': 'middle' }, label));
+    }
+    // Un repère hors de l'échelle n'est pas tracé : il écraserait la courbe.
+    for (const { value, color } of (spec.marks || []).filter((mark) => mark.value > low && mark.value < high)) {
+      nodes.push(el('line', { class: 'threshold', x1: PAD.left, x2: width - PAD.right, y1: y(value), y2: y(value), style: `stroke: var(--${color})` }));
     }
     if (spec.band) nodes.push(band());
     nodes.push(...(spec.bars ? bars(base) : lines()));

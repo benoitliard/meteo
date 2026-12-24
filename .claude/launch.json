@@ -1,6 +1,8 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "demo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "demo"], "port": 8080 }
+    { "name": "demo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "demo"], "port": 8080 },
+    { "name": "rivieres", "runtimeExecutable": "env", "runtimeArgs": ["APP_PORT=8090", "INGEST_PORT=8453", "npm", "run", "demo"], "port": 8090 },
+    { "name": "alerte", "runtimeExecutable": "env", "runtimeArgs": ["ALERTE=1", "APP_PORT=8090", "INGEST_PORT=8453", "npm", "run", "demo"], "port": 8090 }
   ]
 }

@@ -1,0 +1,205 @@
+// Rivières de Baie-Saint-Paul : niveaux et caméras publiés par la Ville.
+// Le serveur lit la page de la Ville en arrière-plan. L'app ne sert que le dernier résultat gardé en BD :
+// une source lente ou en panne ne retarde ni l'app ni la réception du hub.
+import { createHash } from 'node:crypto';
+
+const SITE = 'https://www.baiesaintpaul.com';
+export const PAGE = `${SITE}/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras`;
+/** Liste fixe : aucune adresse ne vient du client ni de la page. */
+export const CAMERAS = [
+  { id: 3, name: 'Bras Nord-Ouest, caserne' },
+  { id: 7, name: 'Bras Nord-Ouest, chemin Léo-Cauchon' },
+  { id: 1, name: 'Rivière du Gouffre, pont Leclerc' },
+  { id: 2, name: 'Fleuve Saint-Laurent, quai' },
+];
+const cameraUrl = (id) => `${SITE}/blanko/stations/camera/snapshot/${id}`;
+
+const EVERY = 15 * 60_000; // la Ville annonce une image toutes les 15 minutes
+const PAGE_TIMEOUT = 90_000; // la page met de 20 à 40 s à répondre
+const IMAGE_TIMEOUT = 30_000;
+const PAGE_LIMIT = 1_000_000 /* la page fait 210 ko */;
+const IMAGE_LIMIT = 3_000_000;
+const FORGET = 7 * 86400; // une station retirée de la page reste visible une semaine, avec son ancienne heure
+
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: '’', lsquo: '‘', ndash: '–', mdash: '—', laquo: '«', raquo: '»', ccedil: 'ç', Ccedil: 'Ç', oelig: 'œ' };
+const ACCENTS = { acute: '\u0301', grave: '\u0300', circ: '\u0302', uml: '\u0308' };
+
+function text(html = '') {
+  return html.replace(/<[^>]*>/g, ' ')
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, code) => character(parseInt(code, 16)))
+    .replace(/&#(\d{1,7});/g, (_, code) => character(Number(code)))
+    .replace(/&([a-z])(acute|grave|circ|uml);/gi, (_, letter, accent) => (letter + ACCENTS[accent.toLowerCase()]).normalize('NFC'))
+    .replace(/&([a-z]+);/gi, (whole, name) => ENTITIES[name] ?? whole)
+    .replace(/\s+/g, ' ').trim();
+}
+const character = (code) => (code <= 0x10ffff ? String.fromCodePoint(code) : '');
+
+function decimal(value) {
+  const match = /-?\d+(?:[.,]\d+)?/.exec(value ?? '');
+  return match ? Number(match[0].replace(',', '.')) : null;
+}
+
+const QUEBEC = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+});
+
+/** Heure du Québec -> secondes Unix, quel que soit le fuseau du serveur. */
+export function quebecTime(year, month, day, hour = 0, minute = 0) {
+  const wanted = Date.UTC(year, month - 1, day, hour, minute);
+  let guess = wanted;
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(QUEBEC.formatToParts(guess).map(({ type, value }) => [type, Number(value)]));
+    guess += wanted - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  }
+  return guess / 1000;
+}
+
+function measuredAt(value) {
+  const match = /(\d{1,2})(?:er)? (\p{L}+) (\d{4}) à (\d{1,2}) ?[Hh:] ?(\d{2})/u.exec(value);
+  const month = match ? MONTHS.indexOf(match[2].toLowerCase()) + 1 : 0;
+  return month ? quebecTime(Number(match[3]), month, Number(match[1]), Number(match[4]), Number(match[5])) : null;
+}
+
+// Les répétitions sont bornées : une page mal formée ne doit pas bloquer le processus qui reçoit le hub.
+/** Lit les stations dans la page de la Ville. Les seuils sont ceux de la page : aucun n'est écrit dans l'app. */
+export function parseStations(html) {
+  let river = '';
+  return html.split(/(?=<div class="c-rubric-card \|\| js-accordion")/).flatMap((card) => {
+    // Le nom du cours d'eau précède le groupe de stations.
+    const group = river;
+    river = text(/c-section-header__title">([^]{0,4000}?)<\/h2>/.exec(card)?.[1]) || river;
+    const id = /id="accordion-([a-z0-9-]+)"/.exec(card)?.[1];
+    const title = text(/c-rubric-card__title">([^]{0,4000}?)<\/h2>/.exec(card)?.[1]);
+    const rows = card.split(/<div class="water-level-table__row">/).slice(1)
+      .map((row) => [...row.matchAll(/water-level-table__cell\b[^>]{0,500}>([^]{0,4000}?)<\/div>/g)].map((cell) => [text(cell[1]), cell[1]]));
+    if (!id || !title || !rows.length) return [];
+    const tide = id.startsWith('fleuve');
+    // Une rivière à 0,00 m : la sonde ne mesure rien (Saint-Placide avant le 23 décembre 2026, par exemple).
+    const valid = (level) => (level === null || (!tide && level < 0.01) ? null : level);
+
+    const attribute = (name) => decimal(new RegExp(`data-gauge-${name}-value="([^"]{0,50})"`).exec(card)?.[1]);
+    const [current, ...levels] = rows;
+    const daily = /data-chart-datas="([^"]{0,20000})"/.exec(card)?.[1] ?? '';
+    return [{
+      id,
+      river: group,
+      title,
+      place: text(/c-rubric-card__surtitle">([^]{0,4000}?)<\/span>/.exec(card)?.[1])
+        || text(/Emplacement de mesure[^:]{0,100}:([^]{0,4000}?)<\/(?:li|p)>/.exec(card)?.[1]),
+      level: valid(decimal(current[1]?.[0])),
+      ts: measuredAt(current[0]?.[0] ?? ''),
+      min: attribute('min'),
+      max: attribute('max'),
+      // Pour le fleuve, la Ville publie aussi des repères de marée : ce ne sont pas des seuils d'alerte.
+      thresholds: levels.map(([label, value]) => ({
+        label: label?.[0] ?? '', value: decimal(value?.[0]), color: /dot--(green|yellow|orange|red)/.exec(value?.[1])?.[1] ?? null,
+        alert: /^seuil|débordement/i.test(label?.[0] ?? ''),
+      })).filter((level) => level.label && level.value !== null),
+      notes: [...card.matchAll(/water-level__legend-text">([^]{0,4000}?)<\/span>\s*<\/div>/g)]
+        .filter((note) => !note[1].includes('class="dot')).flatMap((note) => text(note[1]).split('*')).map((note) => note.trim()).filter(Boolean),
+      daily: [...daily.matchAll(/(\d{4}-\d\d-\d\d),(-?[\d.]+)/g)].map((point) => ({ day: point[1], level: valid(Number(point[2])) }))
+        .filter((point) => point.level !== null),
+    }];
+  });
+}
+
+async function download(fetcher, url, { timeout, limit, type }) {
+  const response = await fetcher(url, {
+    redirect: 'error', signal: AbortSignal.timeout(timeout), headers: { 'user-agent': 'station-meteo/1.0', accept: type },
+  });
+  const refuse = async (reason) => { await response.body?.cancel(); throw new Error(reason); };
+  if (!response.ok) return refuse(`réponse ${response.status}`);
+  if (!(response.headers.get('content-type') || '').startsWith(type)) return refuse('type de contenu inattendu');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > limit) throw new Error('réponse trop grosse');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+export function createRivers(store, { fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
+  async function attempt(source, work) {
+    try {
+      await work();
+      store.sourceResult(source, clock(), null);
+    } catch (error) {
+      log.error(`Rivières (${source}) :`, error.message);
+      store.sourceResult(source, clock(), error.message);
+    }
+  }
+
+  async function refreshLevels() {
+    const html = (await download(fetcher, PAGE, { timeout: PAGE_TIMEOUT, limit: PAGE_LIMIT, type: 'text/html' })).toString('utf8');
+    const stations = parseStations(html);
+    if (!stations.some((s) => s.level !== null && s.ts !== null)) throw new Error('aucun niveau lisible dans la page');
+    const now = clock();
+    for (const station of stations) if (station.ts > now + 3600) station.ts = null; // heure impossible
+    const known = new Set(stations.map((s) => s.id));
+    const missing = store.rivers()?.stations.filter((s) => !known.has(s.id) && s.ts > now - FORGET) ?? [];
+    store.saveRivers([...stations, ...missing]);
+  }
+
+  async function refreshCamera({ id }) {
+    const image = await download(fetcher, cameraUrl(id), { timeout: IMAGE_TIMEOUT, limit: IMAGE_LIMIT, type: 'image/jpeg' });
+    if (image.readUIntBE(0, 3) !== 0xffd8ff) throw new Error("l'image n'est pas un JPEG");
+    // La Ville date chaque copie de l'instant où on la demande, même si la caméra est figée.
+    // Seul un contenu différent prouve qu'une nouvelle image est arrivée.
+    store.saveImage(id, image, createHash('sha256').update(image).digest('hex'), clock());
+  }
+
+  const refresh = () => Promise.all([
+    attempt('levels', refreshLevels),
+    ...CAMERAS.map((camera) => attempt(`camera-${camera.id}`, () => refreshCamera(camera))),
+  ]);
+
+  let timer;
+  let stopped = false;
+  async function loop() {
+    await refresh().catch((error) => log.error('Rivières :', error));
+    if (!stopped) timer = setTimeout(loop, EVERY); // après la réponse : jamais deux lectures à la fois
+  }
+  return {
+    refresh,
+    start: () => { timer = setTimeout(loop, 2000); },
+    stop: () => { stopped = true; clearTimeout(timer); },
+  };
+}
+
+const RELEASE = 0.05; // m : un palier atteint n'est quitté qu'à 5 cm sous son seuil, pour éviter le clignotement
+
+/** Palier officiel atteint (0 = aucun), en rejouant les mesures dans l'ordre. */
+export function currentTier(readings, thresholds) {
+  const values = thresholds.filter((t) => t.alert).map((t) => t.value);
+  let tier = 0;
+  for (const { level } of readings) {
+    while (tier < values.length && level >= values[tier]) tier++;
+    while (tier > 0 && level < values[tier - 1] - RELEASE) tier--;
+  }
+  return tier;
+}
+
+/** Mesure d'environ 3 h avant la dernière, pour la tendance. */
+function earlier(readings, ts) {
+  const distance = (r) => Math.abs(r.t - (ts - 3 * 3600));
+  return readings.filter((r) => r.t <= ts - 3600 && r.t >= ts - 6 * 3600).sort((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+
+/** Réponse de l'API : tout vient de la BD. `brief` suffit au bandeau d'alerte de l'onglet météo. */
+export function riversView(store, now = Math.floor(Date.now() / 1000), brief = false) {
+  const stations = (store.rivers()?.stations ?? []).map(({ daily, ...station }) => {
+    const readings = store.riverReadings(station.id, now - 7 * 86400);
+    return {
+      ...station,
+      tier: station.level === null ? 0 : currentTier(readings, station.thresholds),
+      before: station.ts === null ? null : earlier(readings, station.ts),
+      ...(brief ? {} : { daily, readings }),
+    };
+  });
+  const view = { now, levels: store.source('levels'), stations };
+  if (brief) return view;
+  return { ...view, cameras: CAMERAS.map(({ id, name }) => ({ id, name, ...store.source(`camera-${id}`), ...store.imageInfo(id) })) };
+}
