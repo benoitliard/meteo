@@ -20,7 +20,7 @@ function subscription(name, host = 'fcm.googleapis.com') {
   return { endpoint: `https://${host}/send/${name}`, keys: { p256dh: ecdh.generateKeys('base64url'), auth: randomBytes(16).toString('base64url') } };
 }
 
-function setup() {
+function setup(retries = [1]) {
   const state = { now: NOW, status: () => 201 };
   const sent = [];
   const send = async (target, payload, options) => {
@@ -32,7 +32,7 @@ function setup() {
     sent.push([name, JSON.parse(payload)]);
   };
   const store = openStore(':memory:');
-  const push = createPush(store, SITE, { send, log: QUIET, retries: [1], clock: () => state.now });
+  const push = createPush(store, SITE, { send, log: QUIET, retries, clock: () => state.now });
   return { state, sent, store, push };
 }
 
@@ -108,6 +108,20 @@ test('oublie les abonnements disparus et réessaie après une panne', async () =
   await push.check([station()]);
   assert.deepEqual(sent.map(([name]) => name).sort(), ['ana', 'panne']);
   assert.deepEqual(store.subscribers().map((s) => s.endpoint.split('/').at(-1)).sort(), ['ana', 'panne', 'refus']);
+});
+
+test("un nouvel essai n'envoie pas une alerte dépassée", async () => {
+  const { state, sent, push } = setup([30, 1]);
+  await push.subscribe(subscription('ana'));
+  sent.length = 0;
+  state.status = () => 503;
+  const first = push.check([station({ tier: 1, level: 3.8 })]);
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  state.status = () => 201;
+  await push.check([station({ tier: 3, level: 5.1 })]);
+  // Le minuteur du premier essai ne retient pas le processus : on l'attend ici.
+  await Promise.all([first, new Promise((resolve) => { setTimeout(resolve, 60); })]);
+  assert.deepEqual(sent.map(([, m]) => m.title), ['Seuil de mobilisation atteint']);
 });
 
 test('garde les mêmes clés après un redémarrage', () => {

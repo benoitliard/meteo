@@ -10,7 +10,7 @@ const LIMIT = 5000; // abonnés
 const PER_MINUTE = 60; // nouveaux abonnements, tous visiteurs confondus
 const PARALLEL = 20;
 const QUIET = 6 * 3600; // s : un palier déjà signalé ne l'est pas de nouveau avant ce délai
-const RETRIES = [5_000, 60_000]; // ms
+const RETRIES = [5, 60, 300, 900, 1800, 3600].map((s) => s * 1000); // près de 2 h : une panne ne doit pas faire perdre l'alerte
 
 export function validSubscription(value) {
   const { endpoint, keys } = value ?? {};
@@ -48,6 +48,7 @@ export function createPush(store, subject, { send = sendNotification, log = cons
   const keys = store.pushKeys(() => generateVAPIDKeys());
   let recent = [];
   let pending = 0;
+  const latest = new Map(); // station -> dernière alerte : un nouvel essai n'envoie jamais une alerte dépassée
 
   /** Rend 'sent', 'gone' (abonnement disparu), 'refused' ou 'failed' (panne passagère). */
   async function deliver(subscription, message, topic) {
@@ -86,6 +87,7 @@ export function createPush(store, subject, { send = sendNotification, log = cons
 
   async function broadcast(message) {
     const topic = createHash('sha256').update(message.tag).digest('base64url').slice(0, 32);
+    latest.set(message.tag, message);
     let waiting = store.subscribers();
     for (let round = 0; ; round++) {
       const failed = [];
@@ -102,6 +104,7 @@ export function createPush(store, subject, { send = sendNotification, log = cons
       if (round >= retries.length) { log.error(`Notifications : ${failed.length} envois abandonnés.`); return; }
       waiting = failed;
       await new Promise((resolve) => { setTimeout(resolve, retries[round]).unref(); });
+      if (latest.get(message.tag) !== message) return;
     }
   }
 

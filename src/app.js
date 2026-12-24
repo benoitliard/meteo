@@ -56,7 +56,8 @@ export function createAppServer(config, store, log = console, push = null) {
     res.end(req.method === 'HEAD' ? undefined : readFileSync(join(PUBLIC, name)));
   }
 
-  return http.createServer((req, res) => {
+  // Un visiteur trop lent ne garde pas sa connexion.
+  return http.createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, (req, res) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     handle(req, res).catch((error) => {
       log.error('App :', error);
