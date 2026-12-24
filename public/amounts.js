@@ -7,6 +7,7 @@ const HOUR = 3600;
 const RUN = 6 * HOUR; // un calcul du modèle toutes les 6 h
 const DELAY = 4 * HOUR; // temps de publication d'un calcul
 const TOGETHER = 3; // lectures en même temps
+const SEEN = 0.1; // part du total officiel que le modèle doit voir pour le répartir
 const GEOMET = 'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetFeatureInfo';
 // genre -> [couche, facteur vers l'unité affichée, unité]. Unités lues dans les titres des couches : m, m et mm.
 export const KINDS = {
@@ -88,7 +89,8 @@ export function amountsAt(hour, plan, values, failing) {
   const weights = hours.map((t) => values[keyOf(kind, t)]);
   if (weights.includes(undefined) && !failing) return null;
   const sum = weights.reduce((a, b) => a + (b ?? 0), 0);
-  const known = weights.every(Number.isFinite) && sum > 0;
+  // Un modèle qui ne voit presque rien ne dit pas quand : une trace mettrait tout le total sur une seule heure.
+  const known = weights.every(Number.isFinite) && sum >= value * SEEN;
   return [{ kind, value: known ? (value * values[keyOf(kind, hour.t)]) / sum : value / hours.length, even: !known }];
 }
 

@@ -187,6 +187,15 @@ test('convertit les unités des couches et refuse une erreur XML au statut 200',
   assert.equal(url.searchParams.get('dim_reference_time'), '2026-12-24T06:00:00Z');
 });
 
+test('une trace de neige dans le modèle ne met pas tout le total sur une seule heure', () => {
+  const from = at('2026-12-25T12:00:00Z');
+  const hours = Array.from({ length: 5 }, (_, i) => from + i * 3600);
+  const plan = { total: { kind: 'snow', value: 1, spans: [{ from, to: from + 5 * 3600 }] } };
+  const split = (weights) => hours.map((t) => amountsAt({ t }, plan, Object.fromEntries(hours.map((hour, i) => [`snow ${hour}`, weights[i]])), false)[0]);
+  assert.deepEqual(split([0, 0, 0, 0, 0.001]).map(({ value, even }) => [value, even]), hours.map(() => [0.2, true]));
+  assert.deepEqual(split([0, 0, 0.1, 0.1, 0.2]).map(({ value }) => value), [0, 0, 0.25, 0.25, 0.5]);
+});
+
 test('la page demande d’avance la même adresse que l’app pour les avis', async () => {
   const { ALERTS_URL } = await import('../public/ec.js');
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');

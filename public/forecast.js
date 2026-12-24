@@ -135,7 +135,7 @@ function amountNote(plans, parts) {
   const all = parts.flat().filter(Boolean);
   const notes = [];
   if (plans.some((plan) => plan?.total)) {
-    notes.push(tr(all.some(({ even }) => even) ? 'Total : bulletin officiel. Modèle illisible pour le moment : répartition égale par heure.'
+    notes.push(tr(all.some(({ even }) => even) ? 'Total : bulletin officiel. Répartition par heure : selon le modèle, ou égale quand il ne la précise pas.'
       : 'Total : bulletin officiel. Répartition par heure : estimation selon le modèle.'));
   }
   if (all.some(({ model, value }) => model && value >= 0.1)) notes.push(tr('« ~ » : modèle seul, sans total officiel.'));

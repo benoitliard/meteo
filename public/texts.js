@@ -27,6 +27,10 @@ export const TEXTS = {
     'Estas mediciones vienen de una estación meteorológica local en Baie-Saint-Paul. Envía sus mediciones cada 5 minutos.'],
   'La station et les prévisions peuvent donc être un peu différentes.': [
     'The station and the forecasts can therefore differ slightly.', 'Por eso, la estación y los pronósticos pueden diferir un poco.'],
+  'Installe l’app sur ton téléphone': ['Install the app on your phone', 'Instala la app en tu teléfono'],
+  'Elle s’ouvre d’un toucher, depuis ton écran d’accueil.': ['It opens with one tap, from your home screen.', 'Se abre con un toque, desde tu pantalla de inicio.'],
+  'Touche Partager, puis « Sur l’écran d’accueil ».': ['Tap Share, then “Add to Home Screen”.', 'Toca Compartir y luego «Agregar a inicio».'],
+  Installer: ['Install', 'Instalar'],
   'Installer l’app': ['Install the app', 'Instalar la app'],
   'Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul': [
     'Made in Baie-Saint-Paul, for the people of Baie-Saint-Paul', 'Hecho en Baie-Saint-Paul, para la gente de Baie-Saint-Paul'],
@@ -217,8 +221,8 @@ export const TEXTS = {
   '{amount} de pluie': ['{amount} of rain', '{amount} de lluvia'],
   '{amount} de neige': ['{amount} of snow', '{amount} de nieve'],
   'Déjà tombé à la station depuis {hour} : {v} mm': ['Already fallen at the station since {hour}: {v} mm', 'Ya caído en la estación desde las {hour}: {v} mm'],
-  'Total : bulletin officiel. Modèle illisible pour le moment : répartition égale par heure.': [
-    'Total: official forecast. Model unavailable right now: spread evenly by hour.', 'Total: boletín oficial. Modelo no disponible por ahora: reparto igual por hora.'],
+  'Total : bulletin officiel. Répartition par heure : selon le modèle, ou égale quand il ne la précise pas.': [
+    'Total: official forecast. Hourly split: based on the model, or even when the model does not show it.', 'Total: boletín oficial. Reparto por hora: según el modelo, o igual cuando este no lo precisa.'],
   'Total : bulletin officiel. Répartition par heure : estimation selon le modèle.': [
     'Total: official forecast. Hourly split: estimate based on the model.', 'Total: boletín oficial. Reparto por hora: estimación según el modelo.'],
   '« ~ » : modèle seul, sans total officiel.': ['“~”: model only, no official total.', '«~»: solo el modelo, sin total oficial.'],

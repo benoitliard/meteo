@@ -22,6 +22,7 @@ const LEGEND = [
 ];
 
 const images = new Map(); // « zoom heure » -> <img> chargée ; en mémoire seulement
+const pending = new Map(); // même clé -> lecture en cours
 let zoom = 0; // rang dans VIEWS
 let zoomFailed = false;
 let shown = null; // heure de l'image affichée
@@ -40,12 +41,15 @@ const times = createSource({
     // Les images sorties de l'heure affichable quittent la mémoire.
     for (const key of images.keys()) if (!list.includes(timeOf(key))) images.delete(key);
     if (!timer && (follow || !images.has(keyOf(zoom, shown)))) shown = ready().at(-1) ?? null;
+    fetchOthers();
     return list;
   },
 });
 
 const view = createView([times], update);
-export const warm = warmer(times); // la dernière image seulement : la source interdit les rafales
+const warmTimes = warmer(times);
+/** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
+export const warm = async () => { await warmTimes(); await fetchOthers(); };
 export function show(visible) {
   if (visible) ui ??= build();
   else halt();
@@ -73,6 +77,7 @@ function build() {
   const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': tr('Heure de l’image') });
   button.addEventListener('click', toggle);
   slider.addEventListener('input', () => { stop(); shown = ready()[slider.value] ?? shown; update(); });
+  slider.addEventListener('change', fetchOthers);
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Radar')), time, status,
     el('div', { class: 'map-box' }, map, spinner, el('div', { class: 'zoom' }, closer, wider)),
     el('div', { class: 'controls' }, button, slider),
@@ -99,18 +104,34 @@ const ready = () => [...images.keys()].filter((key) => key.startsWith(`${zoom} `
 function fetchImage(t, level, signal) {
   const key = keyOf(level, t);
   if (images.has(key)) return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  if (pending.has(key)) return pending.get(key);
+  const reading = new Promise((resolve, reject) => {
     const image = el('img', { alt: '' });
     image.addEventListener('load', () => { images.set(key, image); resolve(); });
     image.addEventListener('error', () => reject(new Error('image illisible')));
     signal.addEventListener('abort', () => { image.removeAttribute('src'); reject(signal.reason); });
     image.src = radarUrl(t, VIEWS[level].bbox);
-  });
+  }).finally(() => pending.delete(key));
+  pending.set(key, reading);
+  return reading;
+}
+
+/** Lit d'avance l'image affichée aux autres zooms, une à la fois, du plus proche au plus loin. Un échec ne se voit pas : le bouton la redemandera. */
+let others = null;
+function fetchOthers() {
+  others ??= (async () => {
+    const levels = [...VIEWS.keys()].sort((a, b) => Math.abs(a - zoom) - Math.abs(b - zoom));
+    for (const level of levels) {
+      if (shown === null || document.hidden || navigator.connection?.saveData) continue;
+      try { await fetchImage(shown, level, AbortSignal.timeout(20_000)); } catch { /* voir plus haut */ }
+    }
+  })().finally(() => { others = null; });
+  return others;
 }
 
 async function toggle() {
   if (loading) return;
-  if (timer) { stop(); return update(); }
+  if (timer) { stop(); fetchOthers(); return update(); }
   const mine = new AbortController();
   loading = mine;
   update();
@@ -124,7 +145,7 @@ async function toggle() {
     update();
   }
   if (loading === mine) loading = null;
-  if (!mine.signal.aborted && images.size > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  if (!mine.signal.aborted && ready().length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
   update();
 }
 
@@ -144,6 +165,7 @@ async function changeZoom(step) {
   clearTimeout(late);
   if (loading === mine) loading = null;
   update();
+  fetchOthers();
 }
 
 function play() {

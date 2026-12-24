@@ -81,14 +81,33 @@ for (const panel of document.querySelectorAll('[popover]')) {
   });
 }
 
-// Chrome choisit seul quand il propose l'installation, et souvent ne le fait pas : le menu garde un bouton.
-// L'événement arrive seulement si l'app peut être installée et ne l'est pas déjà.
+// Installation : une invitation sur téléphone, puis un bouton dans le menu.
+// L'événement de Chrome arrive seulement si l'app peut être installée et ne l'est pas déjà.
+const INVITE_EVERY = 20_000; // ms avant l'invitation, puis entre deux essais
+const INVITE_AGAIN = 30 * 86400e3; // ms de silence après l'invitation
+const invite = $('invite');
+// L'iPhone n'a pas d'événement : l'invitation explique le geste. Les navigateurs de Facebook et d'Instagram ne savent pas installer.
+const iphone = /iPhone|iPad/.test(navigator.userAgent) && !/FBAN|FBAV|Instagram/.test(navigator.userAgent) && !navigator.standalone;
 let installer = null;
 const offerInstall = (event) => { installer = event; $('install').hidden = !event; };
-window.addEventListener('beforeinstallprompt', offerInstall);
-window.addEventListener('appinstalled', () => offerInstall(null));
-$('install').addEventListener('click', () => {
+window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); offerInstall(event); }); // une seule invitation : la nôtre
+window.addEventListener('appinstalled', () => { offerInstall(null); invite.hidden = true; });
+
+const inviting = setInterval(() => {
+  if (document.hidden || !(installer || iphone) || !matchMedia('(pointer: coarse)').matches || document.querySelector(':popover-open, dialog[open]')) return;
+  clearInterval(inviting);
+  try {
+    if (Date.now() - Number(localStorage.getItem('invitation')) < INVITE_AGAIN) return;
+    localStorage.setItem('invitation', Date.now());
+  } catch { return; } // sans mémoire, elle reviendrait à chaque visite
+  $('invite-tap').hidden = $('invite-install').hidden = !installer;
+  $('invite-iphone').hidden = Boolean(installer);
+  invite.hidden = false;
+}, INVITE_EVERY);
+$('invite-close').addEventListener('click', () => { invite.hidden = true; });
+for (const id of ['install', 'invite-install']) $(id).addEventListener('click', () => {
   const event = installer;
+  invite.hidden = true;
   offerInstall(null); // une demande ne sert qu'une fois ; Chrome en envoie une autre après un refus
   event?.prompt()?.catch((error) => console.warn('Installation :', error));
 });
