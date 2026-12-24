@@ -78,6 +78,9 @@ export const TEXTS = {
   'Ton navigateur lit les données d’Environnement Canada directement à la source, qui voit donc ton adresse IP.': [
     'Your browser reads Environment Canada’s data directly from the source, which therefore sees your IP address.',
     'Tu navegador lee los datos de Environment Canada directamente en la fuente, que por lo tanto ve tu dirección IP.'],
+  'Le serveur de l’app note les visites pour des statistiques : heure, appareil, site d’origine, adresse IP et lieu approximatif. Il efface les adresses complètes après environ deux semaines. Ces données ne sont partagées avec personne.': [
+    'The app’s server records visits for statistics: time, device, referring site, IP address and approximate location. It deletes full addresses after about two weeks. This data is not shared with anyone.',
+    'El servidor de la app registra las visitas para estadísticas: hora, dispositivo, sitio de origen, dirección IP y lugar aproximado. Borra las direcciones completas después de unas dos semanas. Estos datos no se comparten con nadie.'],
   'Carte, police et icônes': ['Map, font and icons', 'Mapa, tipografía e iconos'],
   'Rivage : Natural Earth, domaine public. Police : Barlow,': ['Shoreline: Natural Earth, public domain. Font: Barlow,', 'Costa: Natural Earth, dominio público. Tipografía: Barlow,'],
   'licence OFL': ['OFL licence', 'licencia OFL'],

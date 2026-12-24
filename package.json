@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "demo": "node scripts/demo.js",
+    "stats": "deploy/stats.sh",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

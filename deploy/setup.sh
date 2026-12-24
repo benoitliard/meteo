@@ -14,7 +14,7 @@ echo '== Paquets'
 if command -v cloud-init >/dev/null; then cloud-init status --wait >/dev/null || true; fi
 echo 'DPkg::Lock::Timeout "300";' > /etc/apt/apt.conf.d/90meteo-lock
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl gnupg nginx libnginx-mod-stream certbot sqlite3 ufw >/dev/null
+apt-get install -y -qq ca-certificates curl gnupg nginx libnginx-mod-stream certbot sqlite3 ufw goaccess >/dev/null
 if ! node --version 2>/dev/null | grep -q '^v24\.'; then
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/nodesource.gpg
   echo 'deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main' \
@@ -192,6 +192,43 @@ set -e
 sqlite3 /var/lib/meteo/meteo.db ".timeout 10000" ".backup /var/backups/meteo/meteo-$(date +%u).db"
 EOF
 chmod 755 /etc/cron.daily/meteo-backup
+
+echo '== Statistiques de visites'
+# Compte temporaire sans privilège : il lit le journal de Nginx (groupe adm) et n'écrit que son rapport.
+cat > /etc/systemd/system/meteo-stats.service <<'EOF'
+[Unit]
+Description=Statistiques de visites (GoAccess)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/meteo/deploy/stats-report.sh
+DynamicUser=yes
+SupplementaryGroups=adm
+StateDirectory=meteo-stats
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Nice=10
+MemoryMax=300M
+TimeoutStartSec=15min
+EOF
+cat > /etc/systemd/system/meteo-stats.timer <<'EOF'
+[Unit]
+Description=Statistiques de visites, chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 01:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now meteo-stats.timer
 
 for _ in $(seq 20); do
   if curl -fsS -o /dev/null http://127.0.0.1:8080/ 2>/dev/null; then
