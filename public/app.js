@@ -81,27 +81,34 @@ for (const panel of document.querySelectorAll('[popover]')) {
   });
 }
 
+// Un navigateur d'avant 2023 refuse « :popover-open » et lance une erreur ; le menu y reste dans la page.
+const OPEN = CSS.supports('selector(:popover-open)') ? ':popover-open, dialog[open]' : 'dialog[open]';
+const busy = () => document.querySelector(OPEN) !== null;
+
 // Installation : une invitation sur téléphone, puis un bouton dans le menu.
 // L'événement de Chrome arrive seulement si l'app peut être installée et ne l'est pas déjà.
 const INVITE_EVERY = 20_000; // ms avant l'invitation, puis entre deux essais
 const INVITE_AGAIN = 30 * 86400e3; // ms de silence après l'invitation
 const invite = $('invite');
-// L'iPhone n'a pas d'événement : l'invitation explique le geste. Les navigateurs de Facebook et d'Instagram ne savent pas installer.
-const iphone = /iPhone|iPad/.test(navigator.userAgent) && !/FBAN|FBAV|Instagram/.test(navigator.userAgent) && !navigator.standalone;
+// Les navigateurs de Facebook et d'Instagram ne savent pas installer : l'invitation dit d'ouvrir la page dans le vrai navigateur.
+const inApp = /FBAN|FBAV|Instagram/.test(navigator.userAgent);
+// L'iPhone n'a pas d'événement : l'invitation explique le geste.
+const iphone = /iPhone|iPad/.test(navigator.userAgent) && !inApp && !navigator.standalone;
 let installer = null;
 const offerInstall = (event) => { installer = event; $('install').hidden = !event; };
 window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); offerInstall(event); }); // une seule invitation : la nôtre
 window.addEventListener('appinstalled', () => { offerInstall(null); invite.hidden = true; });
 
 const inviting = setInterval(() => {
-  if (document.hidden || !(installer || iphone) || !matchMedia('(pointer: coarse)').matches || document.querySelector(':popover-open, dialog[open]')) return;
+  if (document.hidden || !(installer || iphone || inApp) || !matchMedia('(pointer: coarse)').matches || busy()) return;
   clearInterval(inviting);
   try {
     if (Date.now() - Number(localStorage.getItem('invitation')) < INVITE_AGAIN) return;
     localStorage.setItem('invitation', Date.now());
   } catch { return; } // sans mémoire, elle reviendrait à chaque visite
   $('invite-tap').hidden = $('invite-install').hidden = !installer;
-  $('invite-iphone').hidden = Boolean(installer);
+  $('invite-iphone').hidden = Boolean(installer) || inApp;
+  $('invite-in-app').hidden = Boolean(installer) || !inApp;
   invite.hidden = false;
 }, INVITE_EVERY);
 $('invite-close').addEventListener('click', () => { invite.hidden = true; });
@@ -127,38 +134,47 @@ $('share').addEventListener('click', async () => {
   setTimeout(() => { label.textContent = tr('Partager l’app'); }, 5000);
 });
 
-// Une app gardée en arrière-plan, ou ouverte sur sa copie, a un ancien code : à l'ouverture et à chaque retour,
-// elle se recharge si le serveur a une autre version. Si la personne l'utilise déjà, elle se recharge en quittant l'écran.
+// Une app gardée en arrière-plan, ou ouverte sur sa copie, a un ancien code. Elle se recharge si le serveur a une autre version.
+// Elle vérifie à l'ouverture, à chaque retour, au retour du réseau, puis chaque minute : au réveil, un téléphone est souvent
+// quelques secondes sans réseau. Si la personne l'utilise, elle attend une pause ou la sortie de l'écran.
 const CHECK = 60 * 1000; // ms entre deux vérifications
+const SOON = 5000; // ms : écart minimal quand la personne revient
 const LATE = 3000; // ms : plus tard, la personne utilise déjà l'app
+const IDLE = 60 * 1000; // ms sans toucher : une pause
 const version = document.querySelector('meta[name="version"]')?.content;
 let checked = -Infinity;
-let touched = false; // la personne a touché l'app depuis son retour
-let stale = false; // une autre version attend
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
-const busy = () => document.querySelector(':popover-open, dialog[open]');
-async function checkVersion(opening) {
-  if (!version || Date.now() - checked < CHECK) return;
+let touched = -Infinity; // dernier toucher depuis le retour
+let waiting = null; // version qui attend
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = Date.now(); }, { capture: true, passive: true });
+function update(leaving = false) {
+  if (!waiting || busy() || (!leaving && (document.hidden || Date.now() - touched < IDLE))) return;
+  try {
+    // Sur un réseau lent, la page rechargée peut encore venir de la copie : un seul essai par minute.
+    const [tried, at] = JSON.parse(sessionStorage.getItem('mise-à-jour') ?? '[]');
+    if (tried === waiting && Date.now() - at < CHECK) return;
+    sessionStorage.setItem('mise-à-jour', JSON.stringify([waiting, Date.now()]));
+  } catch { return; } // sans mémoire, elle pourrait se recharger sans fin
+  location.reload();
+}
+async function checkVersion(gap) {
+  if (!version || document.hidden || Date.now() - checked < gap) return;
   try {
     const response = await fetch('api/version', { signal: AbortSignal.timeout(LATE) });
     if (!response.ok) return;
     const { version: latest } = await response.json();
     checked = Date.now();
-    if (!latest || latest === version) return;
-    // Sur un réseau lent, la page rechargée peut encore venir de la copie : jamais deux fois de suite.
-    if (opening && sessionStorage.getItem('rechargée') === latest) return;
-    sessionStorage.setItem('rechargée', latest);
-    if (touched || document.hidden || busy()) stale = true;
-    else location.reload();
-  } catch { /* hors connexion : prochain retour */ }
+    waiting = latest && latest !== version ? latest : null;
+    update();
+  } catch { /* hors connexion : prochaine vérification */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    if (stale && !busy()) location.reload();
-    return;
-  }
-  touched = false;
-  checkVersion(false);
+  if (document.hidden) return update(true);
+  touched = -Infinity;
+  if (Date.now() - checked < SOON) return;
+  checked = -Infinity; // sans réseau au réveil, l'essai recommence toutes les 15 s
+  checkVersion(0);
 });
-checkVersion(true);
+addEventListener('online', () => checkVersion(SOON));
+setInterval(() => { update(); checkVersion(CHECK - SOON); }, CHECK / 4);
+checkVersion(0);
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // l'app marche aussi sans lui

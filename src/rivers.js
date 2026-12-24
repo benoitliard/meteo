@@ -47,15 +47,33 @@ const QUEBEC = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
 });
 
+const quebecParts = (ms) => Object.fromEntries(QUEBEC.formatToParts(ms).map(({ type, value }) => [type, Number(value)]));
+
 /** Heure du Québec -> secondes Unix, quel que soit le fuseau du serveur. */
 export function quebecTime(year, month, day, hour = 0, minute = 0) {
   const wanted = Date.UTC(year, month - 1, day, hour, minute);
   let guess = wanted;
   for (let i = 0; i < 2; i++) {
-    const p = Object.fromEntries(QUEBEC.formatToParts(guess).map(({ type, value }) => [type, Number(value)]));
+    const p = quebecParts(guess);
     guess += wanted - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
   }
   return guess / 1000;
+}
+
+const AHEAD = 10 * 60; // s : avance permise à l'horloge de la Ville
+
+/**
+ * La Ville écrit ses heures sur 12 h, sans dire matin ou soir : « 02H19 » peut être 14 h 19.
+ * L'heure retenue est la plus récente qui n'est pas future au moment de la lecture. Mais une heure déjà vue garde
+ * son sens (`known`) : une sonde arrêtée à 2 h 19 ne redevient pas fraîche à 14 h 19.
+ */
+export function measuredTime(shown, readAt, known = null) {
+  if (shown === null) return null;
+  const { year, month, day, hour, minute } = quebecParts(shown * 1000);
+  if (hour === 0 || hour > 12) return shown;
+  const times = [hour % 12, (hour % 12) + 12].map((h) => quebecTime(year, month, day, h, minute));
+  if (times.includes(known)) return known;
+  return times.findLast((time) => time <= readAt + AHEAD) ?? shown;
 }
 
 function measuredAt(value) {
@@ -173,9 +191,14 @@ export function createRivers(store, { worker = '', onLevels = async () => {}, fe
     const { stations, fetchedAt } = await readLevels();
     if (!stations.some((s) => s.level !== null && s.ts !== null)) throw new Error('aucun niveau lisible dans la page');
     const now = clock();
-    for (const station of stations) if (station.ts > now + 3600) station.ts = null; // heure impossible
+    const previous = store.rivers()?.stations ?? [];
+    const readAt = Date.parse(fetchedAt) / 1000 || now;
+    for (const station of stations) {
+      station.ts = measuredTime(station.ts, readAt, previous.find((s) => s.id === station.id)?.ts);
+      if (station.ts > now + 3600) station.ts = null; // heure impossible
+    }
     const known = new Set(stations.map((s) => s.id));
-    const missing = store.rivers()?.stations.filter((s) => !known.has(s.id) && s.ts > now - FORGET) ?? [];
+    const missing = previous.filter((s) => !known.has(s.id) && s.ts > now - FORGET);
     store.saveRivers([...stations, ...missing]);
     // Sans attendre : l'envoi des notifications ne retarde pas la prochaine lecture.
     onLevels(riversView(store, now, true).stations).catch((error) => log.error('Notifications :', error));

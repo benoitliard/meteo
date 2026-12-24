@@ -8,7 +8,7 @@ import { overview, riverState } from '../public/alert.js';
 import { createAppServer } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { openStore } from '../src/db.js';
-import { CAMERAS, PAGE, createRivers, currentTier, parseStations, quebecTime, riversView } from '../src/rivers.js';
+import { CAMERAS, PAGE, createRivers, currentTier, measuredTime, parseStations, quebecTime, riversView } from '../src/rivers.js';
 
 const HTML = readFileSync(join(import.meta.dirname, 'fixtures', 'stations.html'), 'utf8');
 const NOW = quebecTime(2026, 12, 24, 7, 40);
@@ -35,6 +35,26 @@ function setup(answers = {}) {
 test("convertit l'heure du Québec, été comme hiver", () => {
   assert.equal(quebecTime(2026, 12, 24, 4, 47), Date.parse('2026-12-24T09:47:00Z') / 1000);
   assert.equal(quebecTime(2026, 7, 1, 23, 30), Date.parse('2026-07-02T03:30:00Z') / 1000);
+});
+
+test("la Ville écrit ses heures sur 12 h : l'après-midi est reconnu, une sonde arrêtée ne rajeunit pas", async () => {
+  const at = (hour, minute = 0, day = 24) => quebecTime(2026, 12, day, hour, minute);
+  assert.equal(measuredTime(at(2, 19), at(14, 25)), at(14, 19));
+  assert.equal(measuredTime(at(2, 19), at(2, 25)), at(2, 19));
+  assert.equal(measuredTime(at(2, 19), at(14, 25), at(2, 19)), at(2, 19)); // déjà vue le matin
+  assert.equal(measuredTime(at(2, 19), at(15), at(14, 19)), at(14, 19));
+  assert.equal(measuredTime(at(12, 5), at(12, 10)), at(12, 5));
+  assert.equal(measuredTime(at(12, 5, 25), at(0, 10, 25)), at(0, 5, 25)); // minuit écrit « 12H05 »
+  assert.equal(measuredTime(at(11, 50), at(0, 5, 25)), at(23, 50)); // la veille au soir
+  assert.equal(measuredTime(at(14, 19), at(14, 25)), at(14, 19)); // si la Ville passe un jour sur 24 h
+  assert.equal(measuredTime(null, at(14, 25)), null);
+
+  const shown = (label) => () => page(HTML.replaceAll(/à \d{1,2}H\d{2}/g, `à ${label}`));
+  const { state, rivers, view } = setup();
+  const read = async (label, now) => { Object.assign(state, { page: shown(label), now }); await rivers.refresh(); return view().stations[0].ts; };
+  assert.equal(await read('12H57', at(13, 1)), at(12, 57));
+  assert.equal(await read('01H25', at(13, 30)), at(13, 25));
+  assert.equal(await read('01H25', at(16, 30)), at(13, 25)); // arrêtée : elle vieillit
 });
 
 test('lit les six stations et les seuils de la page enregistrée', () => {

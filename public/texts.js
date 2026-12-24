@@ -30,6 +30,7 @@ export const TEXTS = {
   'Installe l’app sur ton téléphone': ['Install the app on your phone', 'Instala la app en tu teléfono'],
   'Elle s’ouvre d’un toucher, depuis ton écran d’accueil.': ['It opens with one tap, from your home screen.', 'Se abre con un toque, desde tu pantalla de inicio.'],
   'Touche Partager, puis « Sur l’écran d’accueil ».': ['Tap Share, then “Add to Home Screen”.', 'Toca Compartir y luego «Agregar a inicio».'],
+  'Touche le menu ⋯, puis ouvre la page dans Safari ou Chrome.': ['Tap the ⋯ menu, then open the page in Safari or Chrome.', 'Toca el menú ⋯ y abre la página en Safari o Chrome.'],
   Installer: ['Install', 'Instalar'],
   'Installer l’app': ['Install the app', 'Instalar la app'],
   'Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul': [
