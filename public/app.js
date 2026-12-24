@@ -1,5 +1,6 @@
 import { createChart, el, icon, skyIcon } from './chart.js';
 import { ageText, number } from './format.js';
+import { showForecast } from './forecast.js';
 import { showRivers } from './rivers.js';
 import { showTides } from './tides.js';
 
@@ -54,6 +55,7 @@ function showTab() {
   for (const link of document.querySelectorAll('#tabs a')) {
     if (link.hash === tab) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
+  showForecast(tab === '#meteo');
   showRivers(tab === '#rivieres');
   showTides(tab === '#marees');
 }

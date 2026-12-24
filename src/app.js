@@ -13,7 +13,8 @@ const TYPES = {
 };
 const CAMERA_ROUTES = new Map(CAMERAS.map(({ id }) => [`GET /api/rivers/camera/${id}`, id]));
 const SECURITY_HEADERS = {
-  'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  // Le navigateur du visiteur lit lui-même Environnement Canada : seule source externe permise.
+  'content-security-policy': "default-src 'self'; connect-src 'self' https://api.weather.gc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'x-robots-tag': 'noindex',

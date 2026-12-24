@@ -21,9 +21,11 @@
 </nav>
 <div id="river-alerts" role="status"></div>
 <main id="weather" hidden>
+  <div id="ec-alerts" role="status"></div>
   <p id="notice" class="notice" role="status" hidden></p>
   <header>
     <div>
+      <p class="origin">Mesuré ici</p>
       <p id="temp"></p>
       <p id="feels"></p>
     </div>
@@ -31,6 +33,8 @@
   </header>
   <dl id="extremes"></dl>
   <dl id="tiles"></dl>
+  <section id="forecast"></section>
+  <h2 class="part">Mesures de la station</h2>
   <fieldset id="ranges">
     <legend class="sr">Période des graphiques</legend>
     <label><input type="radio" name="hours" value="24" checked><span>24 h</span></label>
@@ -39,6 +43,9 @@
   </fieldset>
   <div id="charts"></div>
   <p id="updated"></p>
+  <div class="about">
+    <p>Prévisions et avis : <a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur les lit directement à la source, qui voit donc ton adresse IP.</p>
+  </div>
 </main>
 <main id="rivers" hidden>
   <p id="rivers-notice" class="notice" role="status" hidden></p>

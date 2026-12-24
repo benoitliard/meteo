@@ -145,6 +145,37 @@ th:first-child, td:first-child { text-align: left; font-weight: 400; }
 .next dt, .next .detail { font-size: 14px; }
 .next dd { font-size: 24px; font-weight: 600; line-height: 1.25; }
 .next dd.detail { font-weight: 400; color: var(--muted); }
+#ec-alerts { display: grid; gap: 8px; }
+#ec-alerts:not(:empty) { margin-bottom: 12px; }
+.official { display: block; }
+.official summary { display: flex; gap: 10px; margin: 0; padding: 0; font-size: inherit; color: var(--ink); list-style: none; }
+.official summary::-webkit-details-marker { display: none; }
+.official summary > span > * { display: block; }
+.official[open] u { display: none; }
+.official .text { margin: 10px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.origin { font-size: 14px; color: var(--muted); }
+.part { margin: 24px 4px 10px; font-size: 20px; }
+#forecast { margin: 16px 0; padding: 14px; border-radius: 14px; background: var(--surface); }
+#forecast h2 { font-size: 20px; line-height: 1.25; }
+.hours { display: flex; gap: 4px; margin: 12px -14px 4px; padding: 0 14px 6px; overflow-x: auto; list-style: none; }
+.hours li { position: relative; flex: 0 0 54px; text-align: center; }
+.hours li > * { display: block; }
+.hours .icon { width: 28px; height: 28px; margin: 4px auto; }
+.hours .hour, .hours .chance { font-size: 13px; color: var(--muted); }
+.hours:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.days details { border-top: 1px solid var(--grid); }
+.days summary { display: grid; grid-template-columns: 86px 26px 1fr auto; gap: 8px; align-items: center; min-height: 48px; margin: 0; padding: 6px 0; color: var(--ink); list-style: none; }
+.days summary::-webkit-details-marker { display: none; }
+.days .icon { width: 26px; height: 26px; margin: 0; }
+.days .name { font-weight: 600; }
+.days .short { color: var(--muted); line-height: 1.25; }
+.days .temps { text-align: right; line-height: 1.2; }
+.days .temps > * { display: block; }
+.days .temps b { font-size: 17px; }
+.days .temps span { font-size: 13px; color: var(--muted); }
+.days p { padding-bottom: 10px; font-size: 14px; }
+.about { margin-top: 16px; padding: 0 4px; font-size: 14px; color: var(--muted); }
+.about a { color: inherit; }
 #tides-about { margin-top: 20px; padding: 0 4px; font-size: 14px; color: var(--muted); }
 #tides-about p + p { margin-top: 8px; }
 

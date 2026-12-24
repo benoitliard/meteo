@@ -43,21 +43,28 @@ const SKY = {
   cloudy: ['Nuageux', ['muted', 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9']],
   rain: ['Pluie', ['muted', CLOUD], ['blue', 'M16 14v6M8 14v6M12 16v6']],
   snow: ['Neige ou verglas', ['muted', CLOUD], ['blue', 'M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01']],
+  mix: ['Pluie et neige', ['muted', CLOUD], ['blue', 'M8 14v6M16 14v6M12 17h.01M12 21h.01']],
+  fog: ['Brouillard', ['muted', `${CLOUD}M16 17H7M17 21H9`]],
+  windy: ['Venteux', ICONS.wind],
+  partlyNight: ['Passages nuageux', ['muted', 'M13 16a3 3 0 0 1 0 6H7a5 5 0 1 1 4.9-6z'],
+    ['violet', 'M18.376 14.512a6 6 0 0 0 3.461-4.127c.148-.625-.659-.97-1.248-.714a4 4 0 0 1-5.259-5.26c.255-.589-.09-1.395-.716-1.248a6 6 0 0 0-4.594 5.36']],
   storm: ['Orage à proximité', ['muted', 'M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973'], ['yellow', 'M13 12l-3 5h4l-3 5']],
   night: ['Nuit', ['violet', 'M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401']],
   sunrise: ['Soleil levant', ['orange', `${HORIZON}M12 3v6M9 6l3-3 3 3`], ['muted', 'M22 21H2']],
   sunset: ['Soleil couchant', ['orange', `${HORIZON}M12 9V3M15 6l-3 3-3-3`], ['muted', 'M22 21H2']],
 };
 
+/** Icône du ciel seule : le texte voisin porte l'information. */
+export function skyGlyph(name) {
+  const paths = SKY[name]?.slice(1) ?? [];
+  return el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+    ...paths.map(([color, d]) => el('path', { d, style: `stroke: var(--${color})` })));
+}
+
 /** Grande icône du ciel et son texte ; rien si l'état est inconnu. */
 export function skyIcon(name) {
   if (!SKY[name]) return [];
-  const [label, ...paths] = SKY[name];
-  return [
-    el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
-      ...paths.map(([color, d]) => el('path', { d, style: `stroke: var(--${color})` }))),
-    el('p', {}, label),
-  ];
+  return [skyGlyph(name), el('p', {}, SKY[name][0])];
 }
 
 /** Icône décorative : le texte voisin porte toujours l'information. */
