@@ -1,5 +1,7 @@
 // Données d'Environnement Canada, lues par le navigateur : le serveur ne peut pas joindre cette source.
 // Sans DOM : importé aussi par les tests.
+import { parsePrecipitation } from './amounts.js';
+
 const API = 'https://api.weather.gc.ca/collections';
 export const CITY_URL = `${API}/citypageweather-realtime/items/qc-165?f=json`; // Baie-Saint-Paul
 export const ALERTS_URL = `${API}/weather-alerts/items?f=json&bbox=-70.52,47.43,-70.50,47.45`;
@@ -48,6 +50,7 @@ export function parseCity(text) {
   return {
     issued,
     days,
+    precipitation: forecastGroup.forecasts.filter(Boolean).map((forecast) => parsePrecipitation(forecast, issued)).filter(Boolean),
     hours: (hourlyForecastGroup?.hourlyForecasts ?? []).filter(Boolean).map((hour) => ({
       t: seconds(hour.timestamp),
       temp: finite(fr(hour.temperature?.value)),

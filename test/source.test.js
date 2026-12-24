@@ -6,6 +6,7 @@ import http from 'node:http';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { watching } from '../public/alert.js';
+import { createAmounts } from '../public/amounts.js';
 import { parseRivers, parseTides, parseWeather } from '../public/api.js';
 import { parseAlerts, parseCity, parseMarine, parseTimes } from '../public/ec.js';
 import { createSource, get } from '../public/source.js';
@@ -263,4 +264,71 @@ test('serveur : chaque panne externe est notée, sans erreur non gérée', async
     assert.ok((await (await fetch(`${app}/api/tides`)).json()).stations.every((station) => station.failing), failure);
     assert.equal((await send()).status, 200, failure);
   }
+});
+
+test('quantités par heure : 3 lectures à la fois, rien de lu deux fois, puis reprise après une panne', async () => {
+  const { options, advance } = world();
+  const issued = START;
+  let keys = Array.from({ length: 12 }, (_, i) => `rain ${START + i * 3600}`);
+  const asked = [];
+  let open = 0;
+  let most = 0;
+  let broken = false;
+  const fetcher = async (url) => {
+    asked.push(new URL(url).searchParams.get('time'));
+    most = Math.max(most, ++open);
+    await Promise.resolve();
+    open -= 1;
+    return broken && asked.length > 14 ? new Response('<html>') : new Response('{"features":[{"properties":{"value":0.001}}]}');
+  };
+  const source = createAmounts(() => ({ issued, groups: [keys] }), options, fetcher);
+  source.setActive(true);
+  await advance(1);
+  assert.equal(asked.length, 12);
+  assert.equal(most, 3);
+  assert.equal(source.valuesFor(issued)[keys[0]], 1);
+  assert.deepEqual(source.valuesFor(issued + 1), {}); // un autre bulletin ne réutilise pas ces parts
+  source.want();
+  await advance(1);
+  assert.equal(asked.length, 12);
+  broken = true;
+  keys = Array.from({ length: 18 }, (_, i) => `rain ${START + i * 3600}`);
+  source.want();
+  await advance(1);
+  assert.equal(source.state.failing, true);
+  const tries = asked.length;
+  source.want(); // le défilement ne contourne pas l'attente après un échec
+  await advance(5);
+  assert.equal(asked.length, tries);
+  broken = false;
+  await advance(20);
+  assert.equal(source.state.failing, false);
+  assert.equal(Object.keys(source.valuesFor(issued)).length, 18);
+  assert.equal(new Set(asked).size, 18);
+});
+
+test('quantités par heure : un calcul pas encore publié laisse la place au précédent', async () => {
+  const { options, advance } = world();
+  const runs = new Set();
+  const source = createAmounts(() => ({ issued: START, groups: [[`snow ${START}`, `snow ${START + 3600}`]] }), options, async (url) => {
+    const run = new URL(url).searchParams.get('dim_reference_time');
+    runs.add(run);
+    return new Response(run === [...runs][0] ? '<ServiceException code="NoMatch"/>' : '{"features":[{"properties":{"value":0.01}}]}');
+  });
+  source.setActive(true);
+  await advance(1);
+  assert.equal(runs.size, 2);
+  assert.deepEqual(source.valuesFor(START), { [`snow ${START}`]: 1, [`snow ${START + 3600}`]: 1 });
+});
+
+test('quantités par heure : la période visible s’affiche avant la suivante', async () => {
+  const { options, advance } = world();
+  const group = (from) => Array.from({ length: 4 }, (_, i) => `rain ${START + (from + i) * 3600}`);
+  const seen = [];
+  const source = createAmounts(() => ({ issued: START, groups: [group(0), group(0), group(4)] }), options,
+    async () => new Response('{"features":[{"properties":{"value":0.001}}]}'));
+  source.subscribe(() => { seen.push(Object.keys(source.valuesFor(START)).length); source.want(); });
+  source.setActive(true);
+  await advance(1);
+  assert.deepEqual([...new Set(seen)], [0, 4, 8]);
 });

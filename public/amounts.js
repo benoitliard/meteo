@@ -1,0 +1,167 @@
+// Quantités de pluie et de neige par heure : le total officiel, réparti selon le modèle HRDPS-WEonG.
+// Sans DOM : importé aussi par les tests.
+import { createSource, get } from './source.js';
+
+const HOUR = 3600;
+const RUN = 6 * HOUR; // un calcul du modèle toutes les 6 h
+const DELAY = 4 * HOUR; // temps de publication d'un calcul
+const TOGETHER = 3; // lectures en même temps
+const GEOMET = 'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetFeatureInfo';
+// genre -> [couche, facteur vers l'unité affichée, unité]. Unités lues dans les titres des couches : m, m et mm.
+export const KINDS = {
+  rain: ['LiquidPrecipCondAmt', 1000, 'mm'],
+  snow: ['SolidSnowCondAmt', 100, 'cm'],
+  freezing: ['FreezingPrecipCondAmt', 1, 'mm'],
+};
+const TYPES = { pluie: ['rain'], neige: ['snow'], 'pluie et neige': ['rain', 'snow'], 'pluie verglaçante': ['freezing'] };
+const fr = (value) => value?.fr ?? null;
+
+/**
+ * Périodes de précipitations du bulletin. Leurs heures comptent depuis 0 h UTC du jour d'émission
+ * (déduit de plus de 100 bulletins : la première période commence à l'heure d'émission). Fin non comprise.
+ */
+export function parsePrecipitation(forecast, issued) {
+  const midnight = Math.floor(issued / 86400) * 86400;
+  const { precipPeriods, accumulation, textSummary } = forecast.precipitation ?? {};
+  const spans = (Array.isArray(precipPeriods) ? precipPeriods : [])
+    .map((span) => ({ from: midnight + fr(span?.start) * HOUR, to: midnight + fr(span?.end) * HOUR, kinds: TYPES[fr(span?.value)] ?? [] }))
+    .filter(({ from, to }) => to > from && to > issued);
+  if (!spans.length) return null;
+  const kind = { mm: 'rain', cm: 'snow' }[fr(accumulation?.amount?.units)];
+  const value = fr(accumulation?.amount?.value);
+  const exact = spans.filter(({ kinds }) => kinds.length === 1 && kinds[0] === kind);
+  const shared = exact.length ? exact : spans.filter(({ kinds }) => kinds.includes(kind));
+  const total = kind && value > 0 && shared.length ? { kind, value, spans: shared, text: totalText(fr(textSummary), kind, value) } : null;
+  return { name: fr(forecast.period?.textForecastName), spans, total };
+}
+
+/** La fourchette officielle. Une phrase plus nuancée est gardée telle quelle. */
+function totalText(summary, kind, value) {
+  const range = summary?.match(/^\S+(?: de (?:pluie|neige))?(?: prévue)? de (\d+(?:,\d+)?(?: à \d+(?:,\d+)?)? (?:mm|cm))\.?$/)?.[1];
+  if (summary && !range) return summary;
+  return `${range ?? `${String(value).replace('.', ',')} ${KINDS[kind][2]}`} de ${kind === 'rain' ? 'pluie' : 'neige'}`;
+}
+
+/** Ce qu'il faut savoir d'une heure : sa part d'un total officiel, ou la valeur du modèle seule. */
+export function planHour(hour, forecasts) {
+  const inside = ({ from, to }) => hour.t >= from && hour.t < to;
+  const forecast = forecasts.find(({ spans }) => spans.some(inside));
+  if (forecast?.total?.spans.some(inside)) return { total: forecast.total };
+  const kinds = forecast?.spans.find(inside).kinds ?? [];
+  if (kinds.length) return { kinds };
+  return forecast || hour.chance >= 50 ? { kinds: guess(hour) } : null;
+}
+
+function guess({ condition, temp }) {
+  const text = condition ?? '';
+  if (/verglaç/i.test(text)) return ['freezing'];
+  const [snow, rain] = [/neige/i.test(text), /pluie|bruine|orage|averses(?! de neige)/i.test(text)];
+  if ((snow && rain) || Math.abs(temp) <= 1 || !(snow || rain)) return ['rain', 'snow'];
+  return snow ? ['snow'] : ['rain'];
+}
+
+const hoursOf = (total) => total.spans.flatMap(({ from, to }) => Array.from({ length: Math.ceil((to - from) / HOUR) }, (_, i) => from + i * HOUR));
+const keyOf = (kind, t) => `${kind} ${t}`;
+/** Valeurs du modèle à lire pour une heure. Une part exige toute la période : la somme reste celle du bulletin. */
+export function keysFor(hour, plan) {
+  if (!plan) return [];
+  return plan.total ? hoursOf(plan.total).map((t) => keyOf(plan.total.kind, t)) : plan.kinds.map((kind) => keyOf(kind, hour.t));
+}
+
+/**
+ * Quantités d'une heure : [{ kind, value, model }]. value null : inconnue. null : en attente.
+ * Les heures passées gardent leur part : le total n'est jamais recalculé en cours de période.
+ */
+export function amountsAt(hour, plan, values, failing) {
+  if (!plan) return [];
+  if (!plan.total) {
+    const read = plan.kinds.map((kind) => ({ kind, value: values[keyOf(kind, hour.t)], model: true }));
+    if (read.some(({ value }) => value === undefined) && !failing) return null;
+    return read.map((amount) => ({ ...amount, value: amount.value ?? null }));
+  }
+  const { kind, value } = plan.total;
+  const hours = hoursOf(plan.total);
+  const weights = hours.map((t) => values[keyOf(kind, t)]);
+  if (weights.includes(undefined) && !failing) return null;
+  const sum = weights.reduce((a, b) => a + (b ?? 0), 0);
+  const known = weights.every(Number.isFinite) && sum > 0;
+  return [{ kind, value: known ? (value * values[keyOf(kind, hour.t)]) / sum : value / hours.length, even: !known }];
+}
+
+/** Calcul du modèle utilisé pour tout le bulletin : les parts ne bougent pas entre deux bulletins. */
+export const runOf = (issued) => Math.floor((issued - DELAY) / RUN) * RUN;
+const iso = (t) => new Date(t * 1000).toISOString().replace('.000', '');
+
+/** L'heure du modèle est la fin de l'heure couverte : un calcul de 6 h commence par la valeur de 7 h. */
+export function amountUrl(key, run) {
+  const [kind, t] = key.split(' ');
+  const layer = `HRDPS-WEonG_2.5km_${KINDS[kind][0]}`;
+  return `${GEOMET}&layers=${layer}&query_layers=${layer}&crs=EPSG:4326&bbox=47.39,-70.56,47.49,-70.46&width=11&height=11&i=5&j=5`
+    + `&info_format=application/json&time=${iso(Number(t) + HOUR)}&dim_reference_time=${iso(run)}`;
+}
+
+class OutOfRange extends Error {}
+/** Valeur dans l'unité affichée. Une erreur arrive en XML avec un statut 200. */
+export function parseAmount(text, key) {
+  if (text.includes('code="NoMatch"')) throw new OutOfRange('heure ou calcul absent');
+  const value = JSON.parse(text).features[0].properties.value;
+  if (!Number.isFinite(value) || value < 0) throw new Error('valeur inattendue');
+  return value * KINDS[key.split(' ')[0]][1];
+}
+
+/** `wanted()` rend { issued, groups } : les clés de chaque heure visible. Une période complète s'affiche avant la suivante. */
+export function createAmounts(wanted, options = {}, fetcher = undefined) {
+  const read = (key, run, signal) => get(amountUrl(key, run), (text) => parseAmount(text, key), fetcher)(signal);
+  const missing = ({ issued, groups }) => {
+    const known = source.valuesFor(issued);
+    const keys = new Set();
+    for (const group of groups) {
+      if (keys.size >= TOGETHER) break;
+      for (const key of group) if (!(key in known)) keys.add(key);
+    }
+    return [...keys];
+  };
+  let partial = null; // gardé même si la suite échoue : rien n'est lu deux fois
+
+  const source = createSource({
+    key: 'ec-quantites-v1', every: RUN, timeout: 60,
+    async load(signal) {
+      const want = wanted();
+      if (!want) return source.state.data ?? { issued: null, values: {} };
+      const { issued } = want;
+      const known = source.state.data?.issued === issued ? source.state.data : null;
+      if (partial?.issued !== issued) partial = { issued, run: known?.run ?? runOf(issued), values: { ...known?.values } };
+      const mine = partial;
+      const queue = missing(want).filter((key) => !(key in mine.values));
+      if (queue.length && !Object.keys(mine.values).length) {
+        // La première lecture dit si le calcul visé est déjà publié.
+        try {
+          mine.values[queue[0]] = await read(queue[0], mine.run, signal);
+          queue.shift();
+        } catch (error) {
+          if (!(error instanceof OutOfRange)) throw error;
+          mine.run -= RUN;
+        }
+      }
+      let failure = null;
+      await Promise.all(Array.from({ length: TOGETHER }, async () => {
+        while (queue.length && !failure) {
+          const key = queue.shift();
+          try { mine.values[key] = await read(key, mine.run, signal); } catch (error) {
+            if (error instanceof OutOfRange) mine.values[key] = null; else failure = error;
+          }
+        }
+      }));
+      if (failure) throw failure;
+      return { issued, run: mine.run, values: { ...mine.values } };
+    },
+  }, options);
+
+  /** À appeler quand les heures visibles changent. Après un échec, l'essai espacé de la source décide. */
+  source.want = () => {
+    const want = wanted();
+    if (want && !source.state.loading && !source.state.failing && missing(want).length) source.reload();
+  };
+  source.valuesFor = (issued) => (source.state.data?.issued === issued ? source.state.data.values : {});
+  return source;
+}

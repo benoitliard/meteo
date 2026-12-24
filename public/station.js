@@ -1,29 +1,19 @@
 // Onglet Météo : mesures de la station.
-import { parseWeather } from './api.js';
 import { onTick, paint, replace, trouble, waiting } from './block.js';
 import { createChart, el, icon, skyIcon } from './chart.js';
 import { ageText, number, whenText } from './format.js';
-import { createSource, get } from './source.js';
+import { STALE, period, readings as source, spanOf } from './readings.js';
 
-const STALE = 15 * 60; // secondes sans nouvelle lecture avant d'avertir
 const LOW_BATTERY = 'Pile faible dans la station.';
 const $ = (id) => document.getElementById(id);
 const DIRECTIONS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
 
-let hours = 24;
 let charts = [];
 let hovering = false;
 let shownHours = null;
 let drawn = null; // réponse déjà dessinée
 let broken = false; // une donnée imprévue a interrompu le dessin
 let active = false;
-
-const spanOf = (history) => Math.round((history.to - history.from) / 3600);
-const source = createSource({
-  key: 'meteo-v3', every: 60, stamp: (data) => data.history?.to ?? null,
-  load: get(() => `api/weather?hours=${hours}`, parseWeather),
-  keep: (data) => data.station !== null && spanOf(data.history) === 24,
-});
 
 export function show(visible) {
   if (visible === active) return;
@@ -37,8 +27,8 @@ function render() {
   const { data, failing, loading } = source.state;
   if (failing && data?.station && !loading) {
     // La période affichée reste celle des données disponibles.
-    hours = spanOf(data.history);
-    const choice = document.querySelector(`#ranges input[value="${hours}"]`);
+    period.hours = spanOf(data.history);
+    const choice = document.querySelector(`#ranges input[value="${period.hours}"]`);
     if (choice) choice.checked = true;
   }
   if (!loading) $('charts').classList.remove('loading');
@@ -57,7 +47,7 @@ function render() {
 
 function renderMeasures(data) {
   const { station, day, history } = data;
-  const period = { 24: '24 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)];
+  const label = { 24: '24 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)];
 
   $('temp').textContent = `${number(station.temp_c, 1)}°`;
   $('feels').textContent = station.feels_c === null ? '' : `Ressenti ${number(station.feels_c, 1)}°`;
@@ -76,7 +66,7 @@ function renderMeasures(data) {
     tile('lightning', 'Foudre', number(day.strikeTotal), day.strikeTotal === 1 ? 'éclair, 24 h' : 'éclairs, 24 h'));
 
   // Pendant la lecture d'un graphique, on ne le redessine pas sous le doigt.
-  if (!hovering || shownHours !== spanOf(history)) renderCharts(history, period);
+  if (!hovering || shownHours !== spanOf(history)) renderCharts(history, label);
 }
 
 function tile(iconName, label, value, detail) {
@@ -173,7 +163,7 @@ function renderCharts(history, period) {
 }
 
 $('ranges').addEventListener('change', (event) => {
-  hours = Number(event.target.value);
+  period.hours = Number(event.target.value);
   hovering = false;
   $('charts').classList.add('loading');
   source.reload();

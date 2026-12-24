@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { amountUrl, amountsAt, keysFor, parseAmount, parsePrecipitation, planHour, runOf } from '../public/amounts.js';
 import {
   ALERT_CHECK, FORECAST_LIFE, MARINE_CHECK, activeAlerts, marineForecast, parseAlerts, parseCity, parseMarine, parseTimes,
   radarUrl, skyOf, upcoming, verified,
@@ -126,4 +127,62 @@ test('le service worker laisse passer les autres sites : les images radar ne s�
   let answered = false;
   listeners.fetch({ request: { method: 'GET', url: radarUrl(NOW, '0,0,1,1') }, respondWith: () => { answered = true; } });
   assert.equal(answered, false);
+});
+
+const RAIN = parseCity(fixture('ec-city.json'));
+const planAt = (iso, city = RAIN) => planHour({ t: at(iso), chance: 100, temp: 5, condition: 'Pluie' }, city.precipitation);
+
+test('cale les heures du bulletin sur 0 h UTC du jour d’émission', () => {
+  const [day, night, friday] = RAIN.precipitation;
+  assert.deepEqual(day.spans.map(({ from, to, kinds }) => [from, to, ...kinds]), [
+    [at('2026-12-24T10:00:00Z'), at('2026-12-24T12:00:00Z'), 'freezing'], [at('2026-12-24T12:00:00Z'), at('2026-12-24T23:00:00Z'), 'rain']]);
+  assert.equal(night.total.spans[0].from, at('2026-12-24T23:00:00Z'));
+  assert.deepEqual([friday.total.kind, friday.total.spans[0].from, friday.total.spans[0].to], ['snow', at('2026-12-25T12:00:00Z'), at('2026-12-25T17:00:00Z')]);
+  assert.deepEqual([day, night, friday].map(({ total }) => total.text), ['20 à 30 mm de pluie', '20 à 30 mm de pluie', '1 cm de neige']);
+});
+
+test('garde telle quelle une phrase officielle plus nuancée', () => {
+  const total = (fr) => parsePrecipitation({ precipitation: { textSummary: { fr },
+    precipPeriods: [{ start: { fr: 12 }, end: { fr: 14 }, value: { fr: 'neige' } }], accumulation: { amount: { units: { fr: 'cm' }, value: { fr: 5 } } } } }, NOW).total.text;
+  assert.equal(total('Accumulation de neige de 5 à 10 cm.'), '5 à 10 cm de neige');
+  assert.equal(total('Accumulation de 5 à 10 cm sauf 15 cm près de Trail.'), 'Accumulation de 5 à 10 cm sauf 15 cm près de Trail.');
+  assert.equal(total(undefined), '5 cm de neige');
+});
+
+test('répartit exactement le total officiel, et les heures passées gardent leur part', () => {
+  const plan = planAt('2026-12-24T18:00:00Z');
+  const keys = keysFor({}, plan);
+  assert.equal(keys.length, 11);
+  const values = Object.fromEntries(keys.map((key, i) => [key, i + 1]));
+  const share = (key, table = values, failing = false) => amountsAt({ t: Number(key.split(' ')[1]) }, plan, table, failing)?.[0];
+  assert.ok(Math.abs(keys.reduce((sum, key) => sum + share(key).value, 0) - 25) < 1e-9);
+  assert.ok(Math.abs(share(keys[10]).value / share(keys[0]).value - 11) < 1e-9);
+  const { [keys[3]]: _, ...partial } = values;
+  assert.equal(share(keys[0], partial), undefined); // en attente : pas de part fausse
+  // Modèle illisible ou nul partout : parts égales, signalées.
+  assert.deepEqual(share(keys[0], partial, true), { kind: 'rain', value: 25 / 11, even: true });
+  assert.equal(share(keys[0], Object.fromEntries(keys.map((key) => [key, 0]))).value, 25 / 11);
+});
+
+test('sans total officiel : valeur du modèle seule, et inconnue plutôt que zéro', () => {
+  const t = at('2026-12-24T11:00:00Z');
+  const plan = planAt('2026-12-24T11:00:00Z');
+  assert.deepEqual(plan, { kinds: ['freezing'] });
+  assert.deepEqual(amountsAt({ t }, plan, { [`freezing ${t}`]: 0.7 }, false), [{ kind: 'freezing', value: 0.7, model: true }]);
+  assert.equal(amountsAt({ t }, plan, {}, false), null);
+  assert.equal(amountsAt({ t }, plan, {}, true)[0].value, null);
+  assert.equal(planHour({ t, chance: 0, temp: 4, condition: 'Ensoleillé' }, []), null);
+  assert.deepEqual(planHour({ t, chance: 60, temp: 0, condition: 'Averses de neige' }, []), { kinds: ['rain', 'snow'] });
+  assert.deepEqual(planHour({ t, chance: 60, temp: -6, condition: 'Averses de neige' }, []), { kinds: ['snow'] });
+});
+
+test('convertit les unités des couches et refuse une erreur XML au statut 200', () => {
+  const answer = (value) => JSON.stringify({ features: [{ properties: { value } }] });
+  assert.ok(Math.abs(parseAmount(answer(0.0053462973), 'rain 0') - 5.3462973) < 1e-9);
+  assert.ok(Math.abs(parseAmount(answer(0.02), 'snow 0') - 2) < 1e-9);
+  assert.equal(parseAmount(answer(0.73), 'freezing 0'), 0.73);
+  for (const bad of ['<ServiceExceptionReport/>', '{"features":[]}', answer(null), answer(-9999)]) assert.throws(() => parseAmount(bad, 'rain 0'));
+  const url = new URL(amountUrl(`rain ${at('2026-12-24T17:00:00Z')}`, runOf(RAIN.issued)));
+  assert.equal(url.searchParams.get('time'), '2026-12-24T18:00:00Z');
+  assert.equal(url.searchParams.get('dim_reference_time'), '2026-12-24T06:00:00Z');
 });

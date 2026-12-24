@@ -67,11 +67,11 @@ export function onTick(update) {
   document.addEventListener('visibilitychange', safe);
 }
 
-/** Relie des sources à un rendu. La fonction rendue montre ou cache la vue. */
-export function createView(sources, render) {
+/** Relie des sources à un rendu. `also` : sources lues par un autre bloc. La fonction rendue montre ou cache la vue. */
+export function createView(sources, render, also = []) {
   let visible = false;
   const draw = () => { if (visible) render(); };
-  sources.forEach((source) => source.subscribe(draw));
+  [...sources, ...also].forEach((source) => source.subscribe(draw));
   onTick(draw);
   return (value) => {
     if (value === visible) return;

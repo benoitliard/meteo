@@ -1,6 +1,6 @@
 // Garde une copie de l'app pour l'ouvrir hors connexion. Le réseau reste prioritaire.
 const CACHE = 'app-v4';
-const FILES = ['./', 'style.css', 'app.js', 'source.js', 'block.js', 'api.js', 'station.js', 'chart.js', 'format.js', 'alert.js', 'rivers.js', 'push.js', 'tides.js', 'tide.js', 'ec.js', 'forecast.js', 'marine.js', 'radar.js', 'map.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
+const FILES = ['./', 'style.css', 'app.js', 'source.js', 'block.js', 'api.js', 'station.js', 'chart.js', 'format.js', 'alert.js', 'rivers.js', 'push.js', 'tides.js', 'tide.js', 'ec.js', 'amounts.js', 'readings.js', 'forecast.js', 'marine.js', 'radar.js', 'map.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
 
 const SLOW = 3000; // ms
 const saved = async (request) => { try { return await (await caches.open(CACHE)).match(request); } catch { return undefined; } };
