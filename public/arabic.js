@@ -24,6 +24,7 @@ export const ARABIC = {
   'Installe l’app sur ton téléphone': 'ثبّت التطبيق على هاتفك',
   'Elle s’ouvre d’un toucher, depuis ton écran d’accueil.': 'يُفتح بلمسة واحدة من الشاشة الرئيسية.',
   'Touche Partager, puis « Sur l’écran d’accueil ».': 'اضغط على «مشاركة»، ثم «إضافة إلى الشاشة الرئيسية».',
+  'Touche le menu ⋯, puis ouvre la page dans Safari ou Chrome.': 'اضغط على القائمة ⋯ ثم افتح الصفحة في Safari أو Chrome.',
   Installer: 'تثبيت',
   'Installer l’app': 'تثبيت التطبيق',
   'Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul': 'طُوِّر في Baie-Saint-Paul، من أجل أهل Baie-Saint-Paul',
