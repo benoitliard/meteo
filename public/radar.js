@@ -10,10 +10,12 @@ import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
 import { createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
+const FADE = 250; // ms entre deux images
 const PAUSE = 1500; // ms sur la dernière image
 const OLD = 30 * 60; // s
 const $ = (id) => document.getElementById(id);
 const seconds = () => Date.now() / 1000;
+const still = matchMedia('(prefers-reduced-motion: reduce)'); // la personne refuse les animations
 // Couleurs de la légende officielle, de faible à abondante.
 const LEGEND = [
   ['Pluie', ['#9afd9a', '#00cb00', '#008000'], 'faible à abondante'],
@@ -198,7 +200,7 @@ async function toggle() {
     update();
   }
   if (loading === mine) loading = null;
-  if (!mine.signal.aborted && ready().length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  if (!mine.signal.aborted && ready().length > 1 && !still.matches) play();
   update();
 }
 
@@ -273,6 +275,13 @@ function setLayer(id, key, image, box) {
   map.setLayer(id, image(), box);
 }
 
+/** Pendant l'animation, une image se fond dans la suivante. Ailleurs, elle change d'un coup. */
+function setRadar(key, image) {
+  if (!map || map.radar === key) return;
+  map.radar = key;
+  map.setRadar(image, boxOf(VIEWS[zoom]), timer ? FADE : 0);
+}
+
 function updateRadar() {
   const now = seconds();
   const list = ready();
@@ -280,7 +289,7 @@ function updateRadar() {
   const { failing } = times.state;
   const image = images.get(keyOf(zoom, shown));
   setLayer('wind', null, () => null);
-  setLayer('radar', image ? keyOf(zoom, shown) : null, () => image, boxOf(VIEWS[zoom]));
+  setRadar(image ? keyOf(zoom, shown) : null, image);
   map?.particles.show(null);
   map?.pin.remove();
   ui.time.textContent = shown === null ? (failing ? '–' : '\u00a0') : whenText(shown, now, true);
@@ -292,7 +301,7 @@ function updateRadar() {
     return [el('p', { class: `when${old || zoomFailed ? ' warn' : ''}` }, zoomFailed ? tr('{age}. Radar injoignable.', { age }) : age || '\u00a0')];
   });
   setBusy(Boolean(loading) || (shown === null && !failing), tr('Chargement du radar…'));
-  ui.button.textContent = timer ? tr('Pause') : tr(complete ? 'Animer' : 'Voir la dernière heure');
+  ui.button.textContent = timer ? tr('Pause') : tr(complete || !still.matches ? 'Animer' : 'Voir la dernière heure');
   ui.button.disabled = Boolean(loading) || shown === null;
   setSlider(list, shown, tr('Heure de l’image'));
 }
@@ -310,7 +319,7 @@ function updateWind() {
   const { failing } = wind.source.state;
   const view = wind.shown();
   const list = wind.times();
-  setLayer('radar', null, () => null);
+  setRadar(null);
   setLayer('wind', view ? `${view.run} ${view.t}` : null, () => (view ? windImage(view.grid) : null), WIND_BOX);
   map?.particles.show(view?.grid ?? null);
 

@@ -39,6 +39,17 @@ export function parseRivers(text) {
   };
 }
 
+export function parseWater(text) {
+  const view = JSON.parse(text);
+  if (!view?.current || !view.measured || !Number.isFinite(view.now)) throw new Error('réponse inattendue');
+  const row = (size) => (point) => Array.isArray(point) && point.length === size && point.every(Number.isFinite);
+  return {
+    now: view.now,
+    current: { points: list(view.current.points).filter(row(3)), failing: Boolean(view.current.failing) },
+    measured: { point: row(2)(view.measured.point) ? view.measured.point : null, failing: Boolean(view.measured.failing) },
+  };
+}
+
 export function parseTides(text) {
   const view = JSON.parse(text);
   return {

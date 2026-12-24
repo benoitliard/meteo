@@ -5,6 +5,7 @@ import { tr } from './lang.js';
 import { WIND_BOX } from './wind.js';
 
 const MAX_ZOOM = 9.5; // plus près, le rivage et les données deviennent grossiers
+const RADAR_OPACITY = 0.75;
 const FONT = 'Barlow, sans-serif';
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -23,7 +24,8 @@ function style() {
     { id: 'land', type: 'fill', source: 'land', filter: only('land') },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
-    { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.75, 'raster-fade-duration': 0 } },
+    { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
+    { id: 'radar-next', type: 'raster', source: 'radar-next', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'river', type: 'line', source: 'land', filter: only('river'), minzoom: 6.5, paint: { 'line-width': 0.7, 'line-opacity': 0.6 } },
     { id: 'border', type: 'line', source: 'land', filter: only('border'), paint: { 'line-width': 1, 'line-dasharray': [4, 3] } },
     { id: 'shore', type: 'line', source: 'land', filter: ['in', ['get', 'kind'], ['literal', ['land', 'lake']]], paint: { 'line-width': 1 } },
@@ -43,6 +45,7 @@ function style() {
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       radar: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
+      'radar-next': { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
     },
     layers,
   };
@@ -64,6 +67,7 @@ export async function createMap(container) {
     for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, css(name));
   });
 
+  let [front, back] = ['radar', 'radar-next'];
   return {
     map,
     Marker,
@@ -71,6 +75,17 @@ export async function createMap(container) {
     setLayer(id, image, box) {
       if (image) map.getSource(id).updateImage({ image, coordinates: cornersOf(box) });
       map.setLayoutProperty(id, 'visibility', image ? 'visible' : 'none');
+    },
+    /** Montre une image radar. `fade` : durée en ms du passage de l'ancienne à la nouvelle. */
+    setRadar(image, box, fade = 0) {
+      if (!image) { for (const id of [front, back]) map.setLayoutProperty(id, 'visibility', 'none'); return; }
+      [front, back] = [back, front];
+      map.getSource(front).updateImage({ image, coordinates: cornersOf(box) });
+      for (const [id, opacity] of [[front, RADAR_OPACITY], [back, 0]]) {
+        map.setPaintProperty(id, 'raster-opacity-transition', { duration: fade, delay: 0 });
+        map.setPaintProperty(id, 'raster-opacity', opacity);
+      }
+      map.setLayoutProperty(front, 'visibility', 'visible');
     },
     /** [ouest, sud, est, nord] visible */
     view: () => map.getBounds().toArray().flat(),
