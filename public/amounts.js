@@ -1,4 +1,5 @@
-// Quantités de pluie et de neige par heure : le total officiel, réparti selon le modèle HRDPS-WEonG.
+// Quantités de pluie et de neige. Par heure : le total officiel, réparti selon le modèle HRDPS-WEonG.
+// Par jour : le total officiel, sinon la médiane de l'ensemble GEPS.
 // Sans DOM : importé aussi par les tests.
 import { lang, labelOf, locale, officialOf, tr } from './lang.js';
 import { createSource, get } from './source.js';
@@ -169,5 +170,102 @@ export function createAmounts(wanted, options = {}, fetcher = undefined) {
     if (want && !source.state.loading && !source.state.failing && missing(want).length) source.reload();
   };
   source.valuesFor = (issued) => (source.state.data?.issued === issued ? source.state.data.values : {});
+  return source;
+}
+
+const DAY = 24 * HOUR;
+/** Journée du bulletin, jour et nuit : de 12 h UTC à 12 h UTC, environ de 7 h à 7 h. */
+export function dayWindow(issued, index) {
+  const from = Math.floor((issued - 9 * HOUR) / DAY) * DAY + 12 * HOUR + index * DAY;
+  return { from, to: from + DAY };
+}
+
+/** Ce que le bulletin dit d'une période : probabilité écrite, types annoncés, total. */
+export function officialPart(forecast, issued) {
+  const text = fr(forecast.textSummary) ?? '';
+  const chance = Math.max(0, ...[...text.matchAll(/(\d+) pour cent de probabilité/g)].map(([, percent]) => Number(percent)));
+  const sky = (fr(forecast.abbreviatedForecast?.textSummary) ?? '').replace(/pluie verglaçante/gi, '');
+  const { kind, value } = parsePrecipitation(forecast, issued)?.total ?? {};
+  return {
+    chance: chance || null,
+    kinds: [/pluie|bruine|orage|averses(?! de neige)/i.test(sky) && 'rain', /neige/i.test(sky) && 'snow'].filter(Boolean),
+    total: kind ? { kind, value } : null,
+  };
+}
+
+/**
+ * Une barre par jour : { from, chance, amounts: [{ kind, value }] }. `model` : valeur de l'ensemble, pas du bulletin.
+ * Le bulletin passe d'abord. value null : inconnue, jamais zéro. undefined : en attente.
+ */
+export function planDays({ issued, days, hours }, values = {}) {
+  return days.map(({ day, night }, index) => {
+    const { from, to } = dayWindow(issued, index);
+    const parts = [day, night].filter(Boolean);
+    const inside = hours.filter(({ t, chance }) => t >= from && t < to && chance !== null);
+    const hourly = Math.max(0, ...inside.map(({ chance }) => chance));
+    // Des heures incomplètes ne disent pas que le reste du jour est sec.
+    const whole = inside.length > 0 && inside.at(-1).t >= to - HOUR;
+    const written = Math.max(0, ...parts.map(({ chance }) => chance ?? 0), whole || hourly >= 50 ? hourly : 0);
+    const chance = written || whole ? { value: written } : { value: values[`chance ${to}`], model: true };
+
+    const kinds = [...new Set(parts.flatMap((part) => part.kinds ?? []))];
+    const totals = parts.map(({ total }) => total).filter(Boolean);
+    if (totals.length) {
+      const amounts = ['rain', 'snow'].filter((kind) => kinds.includes(kind) || totals.some((total) => total.kind === kind)).map((kind) => {
+        const mine = totals.filter((total) => total.kind === kind);
+        return { kind, value: mine.length ? mine.reduce((sum, { value }) => sum + value, 0) : null };
+      });
+      return { from, to, chance, amounts };
+    }
+    // L'ensemble donne l'eau, sans le type : le bulletin le dit, sinon la température. 1 mm d'eau fait environ 1 cm de neige.
+    const temp = (day ?? night).temp;
+    const kind = kinds.length === 1 ? kinds[0] : temp !== null && temp <= 1 ? 'snow' : 'rain';
+    return { from, to, chance, amounts: [{ kind, value: values[`amount ${to}`], model: true }] };
+  });
+}
+
+const ENSEMBLE = { chance: 'GEPS.DIAG.24_PRMM.ERGE1', amount: 'GEPS.DIAG.24_PRMM.ERC50' }; // au moins 1 mm en 24 h ; médiane
+export function outlookUrl(key) {
+  const [name, t] = key.split(' ');
+  return `${GEOMET}&layers=${ENSEMBLE[name]}&query_layers=${ENSEMBLE[name]}&crs=EPSG:4326&bbox=47.39,-70.56,47.49,-70.46&width=11&height=11&i=5&j=5`
+    + `&info_format=application/json&time=${iso(Number(t))}`;
+}
+const parseOutlook = (text) => {
+  if (text.includes('code="NoMatch"')) return null;
+  const value = JSON.parse(text).features[0].properties.value;
+  if (!Number.isFinite(value) || value < 0) throw new Error('valeur inattendue');
+  return value;
+};
+
+/** `wanted()` rend le bulletin affiché, ou null. Seules les valeurs que le bulletin ne donne pas sont lues.
+ * La source est lente : `onValue` est appelé à chaque valeur reçue. */
+export function createOutlook(wanted, onValue = () => {}, options = {}, fetcher = undefined) {
+  let partial = {}; // gardé après un échec : rien n'est lu deux fois
+  const needed = (city) => planDays(city).flatMap(({ to, chance, amounts }) => [
+    ...(chance.model ? [`chance ${to}`] : []), ...(amounts.some(({ model }) => model) ? [`amount ${to}`] : [])]);
+  const source = createSource({
+    key: 'ec-jours-v1', every: RUN, timeout: 60,
+    async load(signal) {
+      const city = wanted();
+      const mine = partial;
+      const queue = city ? needed(city).filter((key) => !(key in mine)) : [];
+      const reader = async () => {
+        while (queue.length) {
+          const key = queue.shift();
+          try { mine[key] = await get(outlookUrl(key), parseOutlook, fetcher)(signal); } catch (error) { queue.length = 0; throw error; }
+          onValue();
+        }
+      };
+      await Promise.all(Array.from({ length: TOGETHER }, reader));
+      partial = {};
+      return mine;
+    },
+  }, options);
+  source.values = () => ({ ...source.state.data, ...partial });
+  /** À appeler quand le bulletin change. Après un échec, l'essai espacé de la source décide. */
+  source.want = () => {
+    const city = wanted();
+    if (city && !source.state.loading && !source.state.failing && needed(city).some((key) => !(key in (source.state.data ?? {})))) source.reload();
+  };
   return source;
 }

@@ -226,6 +226,14 @@ export const TEXTS = {
   'Total : bulletin officiel. Répartition par heure : estimation selon le modèle.': [
     'Total: official forecast. Hourly split: estimate based on the model.', 'Total: boletín oficial. Reparto por hora: estimación según el modelo.'],
   '« ~ » : modèle seul, sans total officiel.': ['“~”: model only, no official total.', '«~»: solo el modelo, sin total oficial.'],
+  ' de probabilité de précipitations': [' chance of precipitation', ' de probabilidad de precipitación'],
+  'Prochains jours : pluie, neige et probabilité de précipitations': ['Next days: rain, snow and chance of precipitation', 'Próximos días: lluvia, nieve y probabilidad de precipitación'],
+  'pluie (mm)': ['rain (mm)', 'lluvia (mm)'],
+  'neige (cm)': ['snow (cm)', 'nieve (cm)'],
+  '% : probabilité de précipitations': ['%: chance of precipitation', '%: probabilidad de precipitación'],
+  'Quantités du bulletin officiel : milieu de la fourchette, jour et nuit.': ['Official forecast amounts: middle of the range, day and night.', 'Cantidades del boletín oficial: punto medio del rango, día y noche.'],
+  '« ~ » : ensemble de modèles. Quantité médiane, et probabilité d’au moins 1 mm en 24 h.': ['“~”: set of model runs. Median amount, and chance of at least 1 mm in 24 h.', '«~»: conjunto de modelos. Cantidad mediana y probabilidad de al menos 1 mm en 24 h.'],
+  '« – » : valeur inconnue.': ['“–”: unknown value.', '«–»: valor desconocido.'],
   'nuit ': ['night ', 'noche '],
   '{name} : ': ['{name}: ', '{name}: '],
 

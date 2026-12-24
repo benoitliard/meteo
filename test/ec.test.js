@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { amountUrl, amountsAt, keysFor, parseAmount, parsePrecipitation, planHour, runOf } from '../public/amounts.js';
+import { amountUrl, amountsAt, createOutlook, dayWindow, keysFor, outlookUrl, planDays, parseAmount, parsePrecipitation, planHour, runOf } from '../public/amounts.js';
 import {
   ALERT_CHECK, FORECAST_LIFE, MARINE_CHECK, activeAlerts, marineForecast, parseAlerts, parseCity, parseMarine, parseTimes,
   radarUrl, skyOf, upcoming, verified,
@@ -185,6 +185,47 @@ test('convertit les unités des couches et refuse une erreur XML au statut 200',
   const url = new URL(amountUrl(`rain ${at('2026-12-24T17:00:00Z')}`, runOf(RAIN.issued)));
   assert.equal(url.searchParams.get('time'), '2026-12-24T18:00:00Z');
   assert.equal(url.searchParams.get('dim_reference_time'), '2026-12-24T06:00:00Z');
+});
+
+test('par jour : le bulletin d’abord, puis l’ensemble, et inconnu plutôt que zéro', () => {
+  const end = (day) => at(`2026-12-${day}T12:00:00Z`);
+  const days = planDays(RAIN, { [`chance ${end(28)}`]: 0, [`amount ${end(28)}`]: 0.05, [`chance ${end(29)}`]: 40, [`amount ${end(29)}`]: 0.35, [`chance ${end(30)}`]: null });
+  assert.equal(days.length, 7);
+  assert.deepEqual(days[0], { from: end(24), to: end(25), chance: { value: 100 }, amounts: [{ kind: 'rain', value: 50 }] });
+  assert.deepEqual(days[1].amounts, [{ kind: 'rain', value: null }, { kind: 'snow', value: 1 }]);
+  assert.deepEqual([days[3].chance, days[3].amounts], [{ value: 0, model: true }, [{ kind: 'rain', value: 0.05, model: true }]]);
+  assert.deepEqual([days[4].chance, days[4].amounts], [{ value: 40, model: true }, [{ kind: 'snow', value: 0.35, model: true }]]);
+  assert.equal(days[5].chance.value, null);
+  assert.equal(days[5].amounts[0].value, undefined); // en attente
+  assert.deepEqual(days[6].chance, { value: 60 }); // écrite dans le bulletin
+});
+
+test('la journée reste la même du bulletin de 5 h à celui de la soirée', () => {
+  for (const issued of ['2026-12-24T09:30:00Z', '2026-12-24T21:00:00Z', '2026-12-25T02:00:00Z']) {
+    assert.equal(dayWindow(at(issued), 0).from, at('2026-12-24T12:00:00Z'), issued);
+  }
+  assert.equal(new URL(outlookUrl(`amount ${at('2026-12-29T12:00:00Z')}`)).searchParams.get('time'), '2026-12-29T12:00:00Z');
+});
+
+test('ne demande à l’ensemble que ce que le bulletin ne dit pas', async () => {
+  const asked = [];
+  let seen = 0;
+  let broken = true;
+  const source = createOutlook(() => RAIN, () => { seen += 1; }, { storage: null }, async (url) => {
+    if (broken && asked.length === 6) return new Response('<html>');
+    asked.push(url);
+    return new Response(asked.length === 1 ? '<ServiceException code="NoMatch"/>' : '{"features":[{"properties":{"value":2}}]}');
+  });
+  await source.warm(); // panne en route : les valeurs reçues restent
+  assert.equal(source.state.data, null);
+  assert.equal(Object.keys(source.values()).length, seen);
+  broken = false;
+  await source.warm();
+  assert.equal(seen, 9);
+  assert.equal(asked.length, 9); // cinq quantités, quatre probabilités
+  assert.deepEqual(new Set(Object.values(source.state.data)), new Set([null, 2]));
+  source.want();
+  assert.equal(asked.length, 9);
 });
 
 test('une trace de neige dans le modèle ne met pas tout le total sur une seule heure', () => {

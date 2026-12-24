@@ -1,10 +1,10 @@
 // Prévisions et avis officiels d'Environnement Canada, dans l'onglet Météo. Deux sources, deux blocs.
-import { KINDS, amountsAt, createAmounts, keysFor, planHour } from './amounts.js';
+import { KINDS, amountsAt, createAmounts, createOutlook, keysFor, planDays, planHour } from './amounts.js';
 import { createView, paint, retryButton, trouble, waiting, warmer } from './block.js';
 import { el, skyGlyph } from './chart.js';
 import { city } from './city.js';
 import { ALERTS_URL, activeAlerts, parseAlerts, upcoming, verified } from './ec.js';
-import { hourText, number, whenText } from './format.js';
+import { hourText, number, weekday, whenText } from './format.js';
 import { lang, officialText, tr } from './lang.js';
 import { rainSince, readings } from './readings.js';
 import { createSource, get } from './source.js';
@@ -25,6 +25,8 @@ const amounts = createAmounts(() => {
   const hours = forecast.hours.slice(0, reach);
   return { issued: forecast.issued, groups: hours.map((hour) => keysFor(hour, planHour(hour, forecast.precipitation ?? []))) };
 });
+const outlook = createOutlook(() => upcoming(city.state.data, seconds()), () => drawForecast());
+const drawForecast = () => paint($('forecast'), () => forecastCard(upcoming(city.state.data, seconds()), seconds()));
 function look() {
   const box = document.querySelector('.hours');
   if (!box?.clientWidth) return;
@@ -35,13 +37,14 @@ $('forecast').addEventListener('scroll', look, true);
 
 export const warm = warmer(city, alerts);
 export const first = Promise.all([city.first, alerts.first]);
-export const show = createView([city, alerts, amounts], () => {
+export const show = createView([city, alerts, amounts, outlook], () => {
   const now = seconds();
   const shown = activeAlerts(alerts.state.data, now);
   paint($('ec-alerts'), () => shown.map((alert) => alertCard(alert, now)));
   paint($('ec-check'), () => checkLine(shown.length, now));
-  paint($('forecast'), () => forecastCard(upcoming(city.state.data, now), now));
+  drawForecast();
   look();
+  outlook.want();
 }, [readings]);
 
 /** « Aucun avis » n'est dit qu'après une vérification récente. Sinon, l'app dit qu'elle ne sait pas. */
@@ -89,7 +92,8 @@ function forecastCard(forecast, now) {
     el('span', { class: 'sr' }, condition ?? ''),
     el('b', {}, degrees(temp)),
     ...amountCell(parts[i], top),
-    el('span', { class: 'chance' }, chance && !plans[i]?.total ? `${number(chance)} %` : '')));
+    el('span', { class: 'chance' }, chance === null ? '' : `${number(chance)} %`,
+      el('span', { class: 'sr' }, tr(' de probabilité de précipitations')))));
   return [
     head(tr('Prochaines heures'), el('p', { class: 'when' }, tr('émises {when}', { when: whenText(forecast.issued, now) }))),
     ...(failing ? [trouble(city, 'previsions', tr('Source injoignable.'))] : []),
@@ -97,6 +101,7 @@ function forecastCard(forecast, now) {
     ...(hours.length ? [el('ul', { class: 'hours', tabindex: 0, 'data-keep': 'heures', 'aria-label': tr('Prochaines heures : température et précipitations') }, ...hours)] : []),
     ...amountNote(plans, parts),
     head(tr('Prochains jours')),
+    ...dayChart(forecast),
     el('div', { class: 'days' }, ...forecast.days.map(dayRow)),
   ];
 }
@@ -140,6 +145,30 @@ function amountNote(plans, parts) {
   }
   if (all.some(({ model, value }) => model && value >= 0.1)) notes.push(tr('« ~ » : modèle seul, sans total officiel.'));
   return notes.length ? [el('p', { class: 'when note' }, notes.join(' '))] : [];
+}
+
+/** Pluie, neige et probabilité de chaque jour. « ~ » : ensemble de modèles. « – » : quantité non publiée. */
+function dayChart(forecast) {
+  const days = planDays(forecast, outlook.values());
+  const waits = !outlook.state.failing;
+  const top = { mm: 10, cm: 5 };
+  for (const { kind, value } of days.flatMap(({ amounts }) => amounts)) if (value) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value);
+  const text = ({ value, model }, format) => (value === undefined && waits ? '…' : value === null || value === undefined ? '–' : `${model ? '~' : ''}${format(value)}`);
+  const size = (value) => (value >= 10 ? number(value) : value < 0.1 ? '0' : number(value, value % 1 ? 1 : 0));
+  const all = days.flatMap(({ chance, amounts }) => [chance, ...amounts]);
+  return [
+    el('ul', { class: 'outlook', 'aria-label': tr('Prochains jours : pluie, neige et probabilité de précipitations') }, ...days.map(({ from, chance, amounts }) => el('li', {},
+      el('span', { class: 'hour' }, weekday(from)),
+      el('span', { class: 'chance' }, text(chance, number), ' %', el('span', { class: 'sr' }, tr(' de probabilité de précipitations'))),
+      el('span', { class: 'bars' }, ...amounts.map(({ kind, value }) => el('i', { class: kind, style: `height: ${value >= 0.1 ? Math.max(2, (value / top[KINDS[kind][2]]) * 56).toFixed(1) : 0}px` }))),
+      ...amounts.map((amount) => el('span', { class: 'amount' }, text(amount, size), ' ', el('small', {}, KINDS[amount.kind][2]), el('span', { class: 'sr' }, FULL[amount.kind])))))),
+    el('p', { class: 'when note keys' }, el('span', {}, el('i', { class: 'rain' }), tr('pluie (mm)')), ' ', el('span', {}, el('i', { class: 'snow' }), tr('neige (cm)')), ' ', el('span', {}, tr('% : probabilité de précipitations'))),
+    el('p', { class: 'when note' }, [
+      days.some(({ amounts }) => amounts.some(({ value, model }) => value && !model)) && tr('Quantités du bulletin officiel : milieu de la fourchette, jour et nuit.'),
+      all.some(({ model }) => model) && tr('« ~ » : ensemble de modèles. Quantité médiane, et probabilité d’au moins 1 mm en 24 h.'),
+      all.some(({ value }) => value === null || (value === undefined && !waits)) && tr('« – » : valeur inconnue.'),
+    ].filter(Boolean).join(' ')),
+  ];
 }
 
 function dayRow({ day, night }) {

@@ -1,6 +1,6 @@
 // Données d'Environnement Canada, lues par le navigateur : le serveur ne peut pas joindre cette source.
 // Sans DOM : importé aussi par les tests.
-import { parsePrecipitation } from './amounts.js';
+import { officialPart, parsePrecipitation } from './amounts.js';
 import { labelOf, official, officialOf, tr } from './lang.js';
 
 const API = 'https://api.weather.gc.ca/collections';
@@ -40,6 +40,7 @@ export function parseCity(text) {
       sky: skyOf(forecast.abbreviatedForecast?.icon?.value),
       short: labelOf(forecast.abbreviatedForecast?.textSummary),
       text: officialOf(forecast.textSummary),
+      ...officialPart(forecast, issued),
     };
     if (!name || !part.text) continue;
     const night = /soir|nuit/i.test(name);
