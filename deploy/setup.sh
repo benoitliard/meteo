@@ -153,6 +153,9 @@ $(for domain in "${REDIRECTS[@]}"; do echo "    $domain 127.0.0.1:8444;"; done)
 }
 EOF
 cat > /etc/nginx/sites-available/meteo-app <<EOF
+# Limite par adresse. Une première visite demande environ 80 fichiers d'un coup : la réserve de 300
+# laisse passer plusieurs visiteurs derrière la même adresse. Au-delà, réponse 429.
+limit_req_zone \$binary_remote_addr zone=visiteurs:10m rate=20r/s;
 server {
   listen 127.0.0.1:8444 ssl http2 proxy_protocol;
   server_name $APP_DOMAIN;
@@ -167,6 +170,8 @@ server {
   gzip_comp_level 6;
   gzip_min_length 1000;
   gzip_types text/css text/javascript text/plain application/json application/manifest+json application/xml image/svg+xml;
+  limit_req zone=visiteurs burst=300 nodelay;
+  limit_req_status 429;
   location / {
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host \$host;
