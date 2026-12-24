@@ -22,6 +22,8 @@ const ICONS = {
   humidity: ['green', 'M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97'],
   pressure: ['violet', 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'],
   river: ['blue', 'M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'],
+  rising: ['blue', 'M12 19V5M5 12l7-7 7 7'],
+  falling: ['blue', 'M12 5v14M19 12l-7 7-7-7'],
   uv: ['yellow', 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'],
   lightning: ['yellow', 'M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z'],
   alert: ['orange', 'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01'],
@@ -85,6 +87,14 @@ function timeTicks(from, to, hours, width) {
       if (date / 1000 > from && date.getHours() % (width < 420 ? 6 : 3) === 0) ticks.push([date / 1000, `${date.getHours()} h`]);
       date.setHours(date.getHours() + 1);
     }
+  } else if (hours === 48) {
+    const day = new Intl.DateTimeFormat('fr-CA', { weekday: 'short' });
+    date.setMinutes(0, 0, 0);
+    while (date / 1000 <= to) {
+      const hour = date.getHours();
+      if (date / 1000 > from && hour % (width < 420 ? 12 : 6) === 0) ticks.push([date / 1000, hour ? `${hour} h` : day.format(date)]);
+      date.setHours(hour + 1);
+    }
   } else {
     date.setHours(0, 0, 0, 0);
     const every = hours === 168 ? 1 : width < 640 ? 7 : 3;
@@ -98,7 +108,7 @@ function timeTicks(from, to, hours, width) {
 }
 
 /**
- * spec : { icon, title, unit, decimals, bars, floor, minSpan, band: [clé min, clé max], series: [{ key, label, color }], marks: [{ value, color }], rows: [{ t, end?, ... }] }
+ * spec : { icon, title, unit, decimals, bars, floor, minSpan, band: [clé min, clé max], series: [{ key, label, color }], marks: [{ value, color }], now: heure à repérer, rows: [{ t, end?, ... }] }
  * onHover(t | null) est appelé quand le curseur bouge ; la méthode show(t) l'affiche.
  */
 export function createChart(spec, view, onHover) {
@@ -153,6 +163,11 @@ export function createChart(spec, view, onHover) {
     if (spec.band) nodes.push(band());
     nodes.push(...(spec.bars ? bars(base) : lines()));
     if (spec.band) nodes.push(...extremes());
+    if (spec.now) {
+      const at = x(spec.now);
+      nodes.push(el('line', { class: 'cross', x1: at, x2: at, y1: PAD.top, y2: base }),
+        el('text', { x: Math.max(PAD.left + 34, at), y: PAD.top - 5, 'text-anchor': 'middle' }, 'maintenant'));
+    }
     cursor = el('g', { visibility: 'hidden' });
     svg.replaceChildren(...nodes, cursor);
     if (index !== null) select(index);

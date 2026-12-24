@@ -104,7 +104,7 @@ export function parseStations(html) {
   });
 }
 
-async function download(fetcher, url, { timeout, limit, type }) {
+export async function download(fetcher, url, { timeout, limit, type }) {
   const response = await fetcher(url, {
     redirect: 'error', signal: AbortSignal.timeout(timeout), headers: { 'user-agent': 'station-meteo/1.0', accept: type },
   });

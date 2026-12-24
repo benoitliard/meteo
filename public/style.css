@@ -100,7 +100,7 @@ th:first-child, td:first-child { text-align: left; font-weight: 400; }
 #push button.quiet { padding: 0; font-weight: 400; font-size: 14px; background: none; color: var(--muted); text-decoration: underline; }
 #push button:disabled { opacity: .5; }
 #push button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-#stations, #cameras { display: grid; gap: 10px; align-items: start; }
+#stations, #cameras, #tide-stations { display: grid; gap: 10px; align-items: start; }
 .station, #cameras figure { min-width: 0; background: var(--surface); border-radius: 14px; }
 .station { padding: 14px; }
 .station h2 { font-size: 17px; line-height: 1.25; }
@@ -130,15 +130,23 @@ th:first-child, td:first-child { text-align: left; font-weight: 400; }
 #cameras figcaption { padding: 10px 14px 12px; }
 #rivers-about { margin-top: 20px; padding: 0 4px; font-size: 14px; color: var(--muted); }
 #rivers-about p + p { margin-top: 8px; }
-#rivers-about a { color: inherit; }
+#rivers-about a, #tides-about a { color: inherit; }
 
 @media (min-width: 720px) {
-  #stations, #cameras { grid-template-columns: 1fr 1fr; }
+  #stations, #cameras, #tide-stations { grid-template-columns: 1fr 1fr; }
   #tiles { grid-template-columns: repeat(6, 1fr); }
   #charts { grid-template-columns: 1fr 1fr; }
   #charts .chart:first-child { grid-column: 1 / -1; }
   #ranges { max-width: 360px; }
 }
+
+.direction { margin-top: 8px; font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; }
+.next { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.next dt, .next .detail { font-size: 14px; }
+.next dd { font-size: 24px; font-weight: 600; line-height: 1.25; }
+.next dd.detail { font-weight: 400; color: var(--muted); }
+#tides-about { margin-top: 20px; padding: 0 4px; font-size: 14px; color: var(--muted); }
+#tides-about p + p { margin-top: 8px; }
 
 footer { padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); text-align: center; }
 footer a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--muted); text-decoration: none; }

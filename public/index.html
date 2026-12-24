@@ -17,6 +17,7 @@
 <nav id="tabs" aria-label="Sections">
   <a href="#meteo">Météo</a>
   <a href="#rivieres">Rivières</a>
+  <a href="#marees">Marées</a>
 </nav>
 <div id="river-alerts" role="status"></div>
 <main id="weather" hidden>
@@ -48,7 +49,21 @@
   <div id="cameras"></div>
   <div id="rivers-about">
     <p><strong>Cette page n’est pas un service d’alerte.</strong> Elle ne remplace pas les avis officiels de la Ville. En cas d’urgence, compose le 911.</p>
-    <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>. Marées : <a href="https://www.marees.gc.ca/fr/stations/3060" rel="noopener">prédictions officielles</a>.</p>
+    <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>.</p>
+  </div>
+</main>
+<main id="tides" hidden>
+  <h1 class="sr">Marées</h1>
+  <p id="tides-notice" class="notice" role="status" hidden></p>
+  <div id="tide-stations"></div>
+  <div id="tides-about">
+    <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
+    <p>Une prédiction ne tient pas compte de la météo. Le vent et la pression peuvent changer la hauteur réelle.</p>
+    <p>Hauteurs au-dessus du zéro des cartes. Ne les compare pas aux niveaux ni aux seuils de l’onglet Rivières.</p>
+    <p>Ce produit a été conçu par <a href="https://github.com/benoitliard" rel="noopener">benoitliard</a> à partir de données dont la propriété intellectuelle appartient au Service hydrographique du Canada (ministère des Pêches et des Océans).</p>
+    <p>Les droits d’auteur sur les données sont et demeurent la propriété de Sa Majesté le Roi du chef du Canada et ne doivent pas être vendus, concédés sous licence, loués, cédés ou donnés à un tiers.</p>
+    <p>L’incorporation de ces données dans ce produit ne constitue aucunement une approbation du produit par le Service hydrographique du Canada, le ministère des Pêches et des Océans ou Sa Majesté le Roi du chef du Canada.</p>
+    <p><a href="https://www.marees.gc.ca/fr/accord-de-licence" rel="noopener">Accord de licence</a></p>
   </div>
 </main>
 <footer>

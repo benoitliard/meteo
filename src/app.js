@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { CAMERAS, riversView } from './rivers.js';
 import { skyCondition } from './sky.js';
+import { tidesView } from './tides.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = {
@@ -35,6 +36,7 @@ export function createAppServer(config, store, log = console, push = null) {
       const view = riversView(store, undefined, route.endsWith('/brief'));
       return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
     }
+    if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });
     if (push && (route === 'POST /api/push/subscribe' || route === 'POST /api/push/unsubscribe')) {
       const body = await readJson(req);

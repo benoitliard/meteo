@@ -60,6 +60,7 @@ export function openStore(path) {
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS river_page (id INTEGER PRIMARY KEY CHECK (id = 1), stations TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS river_sources (source TEXT PRIMARY KEY, checked INTEGER NOT NULL, ok INTEGER, error TEXT);
+    CREATE TABLE IF NOT EXISTS tides (source TEXT PRIMARY KEY, points TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS push_keys (id INTEGER PRIMARY KEY CHECK (id = 1), keys TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS push_subscribers (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, since INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS river_notified (
@@ -212,6 +213,9 @@ export function openStore(path) {
   const readImage = db.prepare('SELECT image FROM river_images WHERE camera = ?').pluck();
   const image = (camera) => readImage.get(camera) ?? null;
 
+  const writeTide = db.prepare('INSERT OR REPLACE INTO tides (source, points) VALUES (?, ?)');
+  const readTide = db.prepare('SELECT points FROM tides WHERE source = ?').pluck();
+
   const readKeys = db.prepare('SELECT keys FROM push_keys').pluck();
   const insertKeys = db.prepare('INSERT OR IGNORE INTO push_keys (id, keys) VALUES (1, ?)');
   function pushKeys(create) {
@@ -230,6 +234,8 @@ export function openStore(path) {
   const writeNotified = db.prepare('INSERT OR REPLACE INTO river_notified (station, tier, sent_tier, sent_at) VALUES (?, ?, ?, ?)');
 
   return {
+    saveTide: (source, points) => writeTide.run(source, JSON.stringify(points)),
+    tide: (source) => JSON.parse(readTide.get(source) ?? '[]'),
     pushKeys, addSubscriber,
     hasSubscriber: (endpoint) => findSubscriber.get(endpoint) === 1,
     removeSubscriber: (endpoint) => deleteSubscriber.run(endpoint),

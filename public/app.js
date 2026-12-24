@@ -1,6 +1,7 @@
 import { createChart, el, icon, skyIcon } from './chart.js';
 import { ageText, number } from './format.js';
 import { showRivers } from './rivers.js';
+import { showTides } from './tides.js';
 
 const REFRESH = 60_000;
 const STALE = 15 * 60; // secondes sans nouvelle lecture avant d'avertir
@@ -42,21 +43,24 @@ async function load() {
   render();
 }
 
-const riversTab = () => /^#rivieres(\/|$)/.test(location.hash); // « #rivieres/station » vise une carte
+// « #rivieres/station » vise une carte
+const currentTab = () => (/^#rivieres(\/|$)/.test(location.hash) ? '#rivieres' : location.hash === '#marees' ? '#marees' : '#meteo');
 
 function showTab() {
-  const rivers = riversTab();
-  $('weather').hidden = rivers || !shown;
-  $('rivers').hidden = !rivers;
+  const tab = currentTab();
+  $('weather').hidden = tab !== '#meteo' || !shown;
+  $('rivers').hidden = tab !== '#rivieres';
+  $('tides').hidden = tab !== '#marees';
   for (const link of document.querySelectorAll('#tabs a')) {
-    if ((link.hash === '#rivieres') === rivers) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    if (link.hash === tab) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
-  showRivers(rivers);
+  showRivers(tab === '#rivieres');
+  showTides(tab === '#marees');
 }
 
 function render() {
   shown = true;
-  $('weather').hidden = riversTab();
+  $('weather').hidden = currentTab() !== '#meteo';
   renderNotice();
   $('charts').classList.remove('loading');
   for (const id of ['extremes', 'tiles', 'ranges', 'charts']) $(id).hidden = !data?.station;

@@ -1,6 +1,6 @@
 // Garde une copie de l'app pour l'ouvrir hors connexion. Le réseau reste prioritaire.
-const CACHE = 'app-v3';
-const FILES = ['./', 'style.css', 'app.js', 'chart.js', 'format.js', 'alert.js', 'rivers.js', 'push.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
+const CACHE = 'app-v4';
+const FILES = ['./', 'style.css', 'app.js', 'chart.js', 'format.js', 'alert.js', 'rivers.js', 'push.js', 'tides.js', 'tide.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
