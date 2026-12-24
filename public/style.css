@@ -76,6 +76,22 @@ th, td { padding: 5px 0; text-align: right; border-bottom: 1px solid var(--grid)
 th:first-child, td:first-child { text-align: left; font-weight: 400; }
 #updated { margin-top: 16px; text-align: center; font-size: 14px; color: var(--muted); }
 
+/* États d'un bloc */
+.waiting { display: grid; place-content: center; }
+.trouble { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
+.trouble p { flex: 1 1 170px; }
+.trouble + .when { margin-top: 8px; }
+.trouble a, .notice a { color: inherit; }
+.retry { min-height: 44px; padding: 0 16px; border: 1px solid var(--axis); border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; background: none; color: var(--ink); cursor: pointer; }
+.retry[aria-disabled] { opacity: .6; }
+.retry:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.old { opacity: .7; }
+#ec-check { padding: 0 4px; }
+#ec-check:not(:empty), #tides-notice:not(:empty) { margin-bottom: 10px; }
+#cameras .picture { display: grid; align-content: start; min-height: 120px; }
+#cameras .picture > p { padding: 14px 14px 0; }
+#cameras .picture > .retry { justify-self: start; margin: 8px 14px 0; }
+
 #river-alerts { display: grid; gap: 8px; max-width: 1040px; margin: 0 auto; padding: 0 16px; }
 #river-alerts:not(:empty) { padding-top: 12px; }
 .alert { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 2px solid; background: var(--surface); color: var(--ink); text-decoration: none; line-height: 1.3; }

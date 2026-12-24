@@ -1,62 +1,48 @@
 // Marées, dans l'onglet Fleuve : prédictions et mesures du Service hydrographique du Canada.
+import { parseTides } from './api.js';
+import { createView, paint, replace, trouble, waiting } from './block.js';
 import { createChart, el, icon } from './chart.js';
 import { ageText, number } from './format.js';
+import { createSource, get } from './source.js';
 import { dayWord, tideState } from './tide.js';
 
-const REFRESH = 60_000;
 const HOUR = 3600;
-const CACHE = 'marees-v1';
 const $ = (id) => document.getElementById(id);
 const metres = (v) => `${number(v, 1)} m`;
 const seconds = () => Date.now() / 1000;
 const clock = new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayClock = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-let active = false;
-let data = null;
-let offline = false;
+const source = createSource({ key: 'marees-v2', load: get('api/tides', parseTides), every: 60, stamp: (data) => data.now ?? null });
 let hovering = false;
 let charts = [];
+let drawn = null; // données dessinées
+let drawnAt = 0;
 
-export function showTides(visible) {
-  if (visible === active) return;
-  active = visible;
-  hovering = false;
-  if (!visible) return;
-  if (!data) {
-    try { data = JSON.parse(localStorage.getItem(CACHE)); } catch { localStorage.removeItem(CACHE); }
-  }
-  render();
-  load();
-}
-
-async function load() {
-  try {
-    const response = await fetch('api/tides');
-    if (!response.ok) throw new Error(response.status);
-    data = await response.json();
-    offline = false;
-    localStorage.setItem(CACHE, JSON.stringify(data));
-  } catch {
-    offline = true;
-  }
-  if (active) render();
-}
-
-function render() {
-  const notice = $('tides-notice');
-  const text = offline ? `Serveur injoignable.${data ? ' Dernières données connues.' : ''}` : '';
-  notice.hidden = !text;
-  if (notice.textContent !== text) notice.textContent = text;
-  if (!data || hovering) return; // pas de nouveau dessin sous le doigt
-  const open = charts.map((chart) => chart.card.querySelector('details')?.open);
+export const show = createView([source], () => {
+  const { data, failing } = source.state;
+  paint($('tides-notice'), () => (failing
+    ? [trouble(source, 'marees', data ? 'Serveur injoignable. Dernières données connues.' : 'Marées indisponibles pour le moment.')] : []));
+  const box = $('tide-stations');
+  if (!data) return paint(box, () => (failing ? [] : [waiting('Lecture des marées…', 420)]));
+  if (!data.stations.length) return paint(box, () => [el('p', { class: 'when' }, 'Aucune donnée de marée pour le moment.')]);
+  // Pas de nouveau dessin sous le doigt. Les heures et la hauteur avancent chaque minute, même sans réseau.
+  if ((hovering && drawn) || (data === drawn && seconds() - drawnAt < 60)) return;
+  drawn = data;
+  drawnAt = seconds();
   charts = [];
-  $('tide-stations').replaceChildren(...data.stations.map(card));
-  charts.forEach((chart, i) => {
-    chart.draw();
-    const details = chart.card.querySelector('details');
-    if (open[i] && details) details.open = true;
-  });
+  replace(box, data.stations.map(safeCard));
+  charts.forEach((chart) => chart.draw());
+});
+
+/** Une station imprévue n'abîme que sa carte. */
+function safeCard(station) {
+  try {
+    return card(station);
+  } catch (error) {
+    console.warn('Affichage :', error);
+    return el('section', { class: 'station tide' }, el('h3', {}, station.name ?? 'Station'), el('p', { class: 'when warn' }, 'Cette station ne peut pas être affichée pour le moment.'));
+  }
 }
 
 function card(station) {
@@ -74,7 +60,7 @@ function card(station) {
 
 function summary(station, { rising, height, next }, now) {
   if (rising === null) {
-    return [el('p', { class: 'when warn' }, station.failing ? 'Prédictions illisibles pour le moment.' : 'Première lecture des prédictions en cours.')];
+    return [el('p', { class: 'when warn' }, station.failing || source.state.failing || station.predicted.length ? 'Prédictions indisponibles pour le moment.' : 'Première lecture des prédictions en cours.')];
   }
   return [
     el('p', { class: 'direction' }, icon(rising ? 'rising' : 'falling'), rising ? 'La marée monte' : 'La marée baisse'),
@@ -107,12 +93,10 @@ function chartOf(station, now) {
     .map(([t, v]) => ({ t, end: t, predicted: v, measured: levels.get(t) ?? null, label: dayClock.format(t * 1000) }));
   const series = [{ key: 'predicted', label: 'Prédiction', color: 'orange' }];
   if (station.observed) series.push({ key: 'measured', label: 'Mesure', color: 'blue' });
-  const chart = createChart({ icon: 'river', title: '48 heures', unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: 'Prédiction' },
+  const chart = createChart({ id: `maree-${station.id}`, icon: 'river', title: '48 heures', unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: 'Prédiction' },
     { from, to, step: 900, hours: 48 }, (t) => { hovering = t !== null; chart.show(t); });
   charts.push(chart);
   return chart.card;
 }
 
 new ResizeObserver(() => charts.forEach((chart) => chart.draw())).observe($('tide-stations'));
-setInterval(() => { if (active && !document.hidden) load(); }, REFRESH);
-document.addEventListener('visibilitychange', () => { if (active && !document.hidden) load(); });

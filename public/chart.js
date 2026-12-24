@@ -130,7 +130,8 @@ export function createChart(spec, view, onHover) {
     return { card, draw() {}, show() {} };
   }
 
-  const svg = el('svg', { role: 'img', tabindex: 0, 'aria-label': `${spec.title}. Flèches gauche et droite pour lire les valeurs.` });
+  const id = spec.id ?? spec.title;
+  const svg = el('svg', { role: 'img', tabindex: 0, 'data-keep': `courbe ${id}`, 'aria-label': `${spec.title}. Flèches gauche et droite pour lire les valeurs.` });
   card.append(svg, table(spec, rows, view, format));
   let width = 0;
   let cursor;
@@ -298,7 +299,7 @@ export function createChart(spec, view, onHover) {
 }
 
 function table(spec, rows, view, format) {
-  const details = el('details', {}, el('summary', {}, 'Voir le tableau'));
+  const details = el('details', { 'data-keep': `tableau ${spec.id ?? spec.title}` }, el('summary', {}, 'Voir le tableau'));
   details.addEventListener('toggle', () => {
     if (!details.open || details.children.length > 1) return;
     details.append(el('div', { class: 'table', tabindex: 0 }, el('table', {},

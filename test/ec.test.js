@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  FORECAST_LIFE, MARINE_CHECK, activeAlerts, createReader, marineState, parseAlerts, parseCity, parseMarine, parseTimes,
-  radarUrl, skyOf, upcoming,
+  ALERT_CHECK, FORECAST_LIFE, MARINE_CHECK, activeAlerts, marineForecast, parseAlerts, parseCity, parseMarine, parseTimes,
+  radarUrl, skyOf, upcoming, verified,
 } from '../public/ec.js';
 import { createAppServer } from '../src/app.js';
 
@@ -69,34 +69,6 @@ test('un code d’icône inconnu ne donne aucune icône', () => {
   assert.equal(skyOf(undefined), null);
 });
 
-test('garde la dernière réponse pendant une panne et espace les lectures', async () => {
-  const saved = new Map();
-  const storage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
-  let now = NOW;
-  let calls = 0;
-  let answer = () => new Response('[1]');
-  const options = { storage, clock: () => now, fetcher: async () => { calls += 1; return answer(); } };
-  const reader = createReader('x', 'https://api.weather.gc.ca/', JSON.parse, 600, options);
-  assert.equal(await reader.refresh(), true);
-  now += 599;
-  assert.equal(await reader.refresh(), false);
-  answer = () => new Response('', { status: 503 });
-  now += 1;
-  await reader.refresh();
-  assert.deepEqual(reader.state, { at: NOW, data: [1], failing: true });
-  now += 60;
-  await reader.refresh();
-  assert.equal(calls, 2);
-  answer = () => new Response('[2]');
-  now += 60;
-  await reader.refresh();
-  assert.deepEqual([reader.state.data, reader.state.failing], [[2], false]);
-  // Page rouverte : la copie sert tout de suite, sans nouvelle lecture.
-  const again = createReader('x', 'https://api.weather.gc.ca/', JSON.parse, 600, options);
-  assert.equal(await again.refresh(), false);
-  assert.deepEqual(again.state.data, [2]);
-});
-
 test('lit le bulletin maritime de la zone, sans inventer de vagues', () => {
   const marine = parseMarine(fixture('ec-marine.json'));
   assert.equal(marine.zone, "Beauport à L'Isle-aux-Coudres");
@@ -107,12 +79,33 @@ test('lit le bulletin maritime de la zone, sans inventer de vagues', () => {
   assert.equal('waves' in marine, false);
 });
 
-test("n'affirme plus un avertissement maritime sans lecture récente", () => {
+test("ne confond jamais « aucun avis » et « impossible de vérifier »", () => {
+  assert.equal(verified({ at: NOW, failing: false }, NOW + 60), true);
+  assert.equal(verified({ at: NOW, failing: false }, NOW + ALERT_CHECK), false);
+  assert.equal(verified({ at: NOW, failing: true }, NOW + 60), false);
+  assert.equal(verified({ at: null, failing: false }, NOW), false);
+  assert.equal(verified({ at: NOW, failing: false }, NOW + ALERT_CHECK, MARINE_CHECK), true);
+  // Liste d'avertissements vide : aucun. Liste absente : inconnu.
+  const marine = JSON.parse(fixture('ec-marine.json'));
+  marine.properties.warnings = { locations: [] };
+  assert.deepEqual(parseMarine(JSON.stringify(marine)).warnings, []);
+  delete marine.properties.warnings;
+  assert.equal(parseMarine(JSON.stringify(marine)).warnings, null);
+  assert.deepEqual(parseAlerts('{"features":[]}'), []);
+  assert.throws(() => parseAlerts('{"features":null}'));
+});
+
+test('montre un avis incomplet plutôt que de le taire', () => {
+  const [alert] = activeAlerts(parseAlerts('{"features":[{"id":1,"properties":{"alert_name_fr":null,"expiration_datetime":null}}]}'), NOW);
+  assert.equal(alert.name, 'avis officiel');
+});
+
+test('un bulletin maritime vieux ou absent en hiver ne paraît pas actuel', () => {
   const data = parseMarine(fixture('ec-marine.json'));
-  assert.equal(marineState({ data, at: NOW }, NOW + 60).verified, true);
-  assert.equal(marineState({ data, at: NOW }, NOW + MARINE_CHECK).verified, false);
-  assert.equal(marineState({ data, at: NOW }, data.issued + 86401), null);
-  assert.equal(marineState({ data: null, at: null }, NOW), null);
+  assert.equal(marineForecast(data, data.issued + 3600), data);
+  assert.equal(marineForecast(data, data.issued + 86401), null);
+  const winter = parseMarine('{"properties":{"lastUpdated":"2026-12-24T08:00:00Z","regularForecast":{"locations":[]},"warnings":{"locations":[]}}}');
+  assert.deepEqual([winter.wind, winter.note, winter.next], [null, null, []]);
 });
 
 test('ne demande au radar que les heures qu’il offre', () => {

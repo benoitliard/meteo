@@ -8,8 +8,6 @@ const GEOMET = 'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0';
 const LAYER = 'Radar_1km_SfcPrecipType'; // type et force des précipitations au sol
 export const TIMES_URL = `${GEOMET}&request=GetCapabilities&layer=${LAYER}`;
 const MINUTE = 60;
-const RETRY = 2 * MINUTE;
-const TIMEOUT = 20_000;
 
 const seconds = (iso) => {
   const t = Date.parse(iso) / 1000;
@@ -17,45 +15,6 @@ const seconds = (iso) => {
 };
 const fr = (value) => value?.fr ?? null;
 const finite = (value) => (Number.isFinite(value) ? value : null);
-
-/**
- * Dernière réponse valide d'une source, gardée sur l'appareil. refresh() ne relit pas avant `maxAge` secondes.
- * state : { at: heure de lecture, data, failing }
- */
-export function createReader(key, url, parse, maxAge, {
-  fetcher = (...args) => fetch(...args), storage = globalThis.localStorage, clock = () => Date.now() / 1000,
-} = {}) {
-  const state = { at: null, data: null, failing: false };
-  let tried = -Infinity;
-  let busy = false;
-  try {
-    const saved = JSON.parse(storage?.getItem(key) ?? 'null');
-    if (saved) {
-      Object.assign(state, saved);
-      tried = saved.at;
-    }
-  } catch { /* copie illisible : on relit la source */ }
-
-  async function refresh() {
-    const age = clock() - tried;
-    if (busy || (age >= 0 && age < (state.failing ? RETRY : maxAge))) return false;
-    busy = true;
-    tried = clock();
-    try {
-      const response = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT), credentials: 'omit' });
-      if (!response.ok) throw new Error(response.status);
-      const data = parse(await response.text());
-      Object.assign(state, { at: clock(), data, failing: false });
-      try { storage?.setItem(key, JSON.stringify({ at: state.at, data })); } catch { /* stockage plein ou refusé */ }
-    } catch {
-      state.failing = true;
-    } finally {
-      busy = false;
-    }
-    return true;
-  }
-  return { state, refresh };
-}
 
 // Codes d'icône d'Environnement Canada -> icônes de l'app.
 const SKY = Object.entries({
@@ -67,9 +26,11 @@ export const skyOf = (code) => SKY.find(([, codes]) => codes.includes(code))?.[0
 
 export function parseCity(text) {
   const { forecastGroup, hourlyForecastGroup } = JSON.parse(text).properties;
+  const issued = seconds(fr(forecastGroup.timestamp));
+  if (issued === null) throw new Error("heure d'émission absente");
   const days = [];
-  for (const forecast of forecastGroup.forecasts) {
-    const name = fr(forecast.period.textForecastName);
+  for (const forecast of forecastGroup.forecasts.filter(Boolean)) {
+    const name = fr(forecast.period?.textForecastName);
     const part = {
       name,
       temp: finite(fr(forecast.temperatures?.temperature?.[0]?.value)),
@@ -85,9 +46,9 @@ export function parseCity(text) {
   }
   if (!days.length) throw new Error('aucune prévision');
   return {
-    issued: seconds(fr(forecastGroup.timestamp)),
+    issued,
     days,
-    hours: (hourlyForecastGroup?.hourlyForecasts ?? []).map((hour) => ({
+    hours: (hourlyForecastGroup?.hourlyForecasts ?? []).filter(Boolean).map((hour) => ({
       t: seconds(hour.timestamp),
       temp: finite(fr(hour.temperature?.value)),
       sky: skyOf(hour.iconCode?.value),
@@ -97,11 +58,14 @@ export function parseCity(text) {
   };
 }
 
-/** Avis officiels. La licence interdit d'en changer le contenu : le texte est gardé tel quel. */
+/**
+ * Avis officiels. La licence interdit d'en changer le contenu : le texte est gardé tel quel.
+ * Un avis incomplet reste montré : le taire ferait croire qu'il n'y en a pas.
+ */
 export function parseAlerts(text) {
   return JSON.parse(text).features.map(({ id, properties: p }) => ({
-    id,
-    name: p.alert_name_fr,
+    id: String(id ?? p.alert_code),
+    name: p.alert_name_fr || p.alert_short_name_fr || 'avis officiel',
     text: p.alert_text_fr,
     color: p.risk_colour_en,
     colorName: p.risk_colour_fr,
@@ -109,46 +73,52 @@ export function parseAlerts(text) {
     issued: seconds(p.publication_datetime),
     expires: seconds(p.expiration_datetime),
     ended: p.status_en === 'ended',
-  })).filter(({ name, text: body }) => name && body);
+  }));
 }
 
 const SEVERITY = ['red', 'orange', 'yellow'];
 const rank = ({ color }) => (SEVERITY.includes(color) ? SEVERITY.indexOf(color) : SEVERITY.length);
 /** Avis en vigueur, du plus grave au moins grave. */
 export const activeAlerts = (alerts, now) => (alerts ?? [])
-  .filter((alert) => !alert.ended && alert.expires > now).sort((a, b) => rank(a) - rank(b));
+  .filter((alert) => !alert.ended && (alert.expires === null || alert.expires > now)).sort((a, b) => rank(a) - rank(b));
+
+/** Au-delà, ni un avis ni son absence n'est sûr. */
+export const ALERT_CHECK = 15 * MINUTE;
+export const verified = ({ at, failing }, now, life = ALERT_CHECK) => at !== null && !failing && now - at < life;
 
 /** Un vieux bulletin dirait « aujourd'hui » pour un autre jour : il n'est plus montré. */
 export const FORECAST_LIFE = 18 * 60 * MINUTE;
 export const upcoming = (city, now) => (city && now - city.issued < FORECAST_LIFE
   ? { ...city, hours: city.hours.filter(({ t }) => t > now) } : null);
 
-/** Bulletin maritime de la zone. Vents en nœuds, dans le texte officiel. */
+/** Bulletin maritime de la zone. Vents en nœuds, dans le texte officiel. En hiver, la zone peut n'avoir aucun bulletin. */
 export function parseMarine(text) {
-  const { area, regularForecast, extendedForecast, warnings } = JSON.parse(text).properties;
-  const now = regularForecast.locations[0].weatherCondition;
-  if (!fr(now.wind)) throw new Error('aucun bulletin');
+  const { area, lastUpdated, regularForecast, extendedForecast, warnings } = JSON.parse(text).properties;
+  if (!Array.isArray(regularForecast?.locations)) throw new Error('réponse inattendue');
+  const place = regularForecast.locations[0];
+  const now = place?.weatherCondition;
   return {
-    zone: fr(area.value),
-    issued: seconds(regularForecast.issuedDatetimeUTC),
-    period: fr(now.periodOfCoverage),
-    wind: fr(now.wind),
-    weather: fr(now.weatherVisibility),
-    air: fr(now.airTemperature),
+    zone: fr(area?.value) ?? "Beauport à L'Isle-aux-Coudres",
+    issued: seconds(regularForecast.issuedDatetimeUTC) ?? seconds(lastUpdated),
+    note: fr(place?.statusStatement),
+    period: fr(now?.periodOfCoverage),
+    wind: fr(now?.wind),
+    weather: fr(now?.weatherVisibility),
+    air: fr(now?.airTemperature),
     next: (extendedForecast?.locations?.[0]?.weatherCondition?.forecastPeriods ?? [])
-      .map(({ name, value }) => ({ name: fr(name), text: fr(value) })).filter((period) => period.name && period.text),
-    warnings: (warnings?.locations ?? []).flatMap(({ events }) => events ?? [])
-      .map(({ name, status }) => ({ name: fr(name), status: fr(status) }))
-      .filter(({ name, status }) => name && !/termin|annul/i.test(status ?? '')),
+      .map((period) => ({ name: fr(period?.name), text: fr(period?.value) })).filter((period) => period.name && period.text),
+    // Liste vide : aucun avertissement. Liste absente (null) : on ne sait pas.
+    warnings: Array.isArray(warnings?.locations) ? warnings.locations.flatMap((location) => location?.events ?? []).filter(Boolean)
+      .map(({ name, status }) => ({ name: fr(name) ?? 'Avertissement maritime', status: fr(status) }))
+      .filter(({ status }) => !/termin|annul/i.test(status ?? '')) : null,
   };
 }
 
-/** Les avertissements maritimes n'ont pas d'heure de fin : sans lecture récente, on ne les affirme plus. */
+/** Un bulletin de plus de 24 h n'est plus montré. */
+export const marineForecast = (data, now) => (data && data.issued !== null && now - data.issued < 24 * 60 * MINUTE ? data : null);
+
+/** Au-delà d'une heure, un avertissement maritime n'est plus affirmé. */
 export const MARINE_CHECK = 60 * MINUTE;
-export function marineState({ data, at }, now) {
-  if (!data || now - data.issued > 24 * 60 * MINUTE) return null;
-  return { ...data, verified: now - at < MARINE_CHECK };
-}
 
 export const FRAMES = 10; // environ une heure, par pas de 6 min
 

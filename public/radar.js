@@ -1,10 +1,11 @@
 // Radar météo d'Environnement Canada : la dernière image, puis une heure d'animation à la demande.
+import { createView, paint, trouble } from './block.js';
 import { el } from './chart.js';
-import { TIMES_URL, createReader, parseTimes, radarUrl } from './ec.js';
+import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
 import { ageText, whenText } from './format.js';
 import { BBOX, LAKES, LAND, PLACES } from './map.js';
+import { createSource, get } from './source.js';
 
-const TICK = 60_000;
 const STEP = 500; // ms par image
 const PAUSE = 1500; // ms sur la dernière image
 const OLD = 30 * 60; // s
@@ -19,22 +20,34 @@ const LEGEND = [
   ['Grêle', ['#fec007'], 'grêle et pluie'],
 ];
 
-const times = createReader('ec-radar-v1', TIMES_URL, parseTimes, 6 * 60);
 const images = new Map(); // heure -> <img> chargée ; en mémoire seulement
-let active = false;
 let shown = null; // heure de l'image affichée
-let failed = false;
 let timer = null; // animation en cours
-let loading = false;
+let loading = null; // AbortController du chargement de l'heure
 let ui = null;
 
-export function showRadar(visible) {
-  if (visible === active) return;
-  active = visible;
-  if (!visible) return stop();
-  ui ??= build();
-  load();
+const readTimes = get(TIMES_URL, parseTimes);
+// La lecture réussit seulement si la dernière image arrive aussi. Pas de copie sur l'appareil.
+const times = createSource({
+  every: 6 * 60, timeout: 40,
+  async load(signal) {
+    const list = await readTimes(signal);
+    const follow = shown === null || shown === ready().at(-1);
+    await fetchImage(list.at(-1), signal);
+    // Les images sorties de l'heure affichable quittent la mémoire.
+    for (const t of images.keys()) if (!list.includes(t)) images.delete(t);
+    if (!timer && (follow || !images.has(shown))) shown = ready().at(-1);
+    return list;
+  },
+});
+
+const view = createView([times], update);
+export function show(visible) {
+  if (visible) ui ??= build();
+  else halt();
+  view(visible);
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
 
 function build() {
   const layer = () => el('svg', { viewBox: '0 0 700 700', 'aria-hidden': 'true' });
@@ -48,11 +61,11 @@ function build() {
   const picture = el('div');
   const map = el('div', { class: 'map', role: 'img' }, base, picture, top);
   const time = el('p', { class: 'radar-time' });
-  const status = el('p', { class: 'when' });
+  const status = el('div');
   const button = el('button', { type: 'button' });
   const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': 'Heure de l’image' });
   button.addEventListener('click', toggle);
-  slider.addEventListener('input', () => { stop(); show(ready()[slider.value]); });
+  slider.addEventListener('input', () => { stop(); shown = ready()[slider.value] ?? shown; update(); });
   $('radar-card').replaceChildren(el('h1', {}, 'Radar'), time, status, map,
     el('div', { class: 'controls' }, button, slider),
     el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, name),
@@ -62,50 +75,35 @@ function build() {
 
 const ready = () => [...images.keys()].sort((a, b) => a - b);
 
-function fetchImage(t) {
-  if (images.has(t)) return Promise.resolve(true);
-  return new Promise((resolve) => {
+/** Une heure absente ou une image cassée donne une erreur, jamais un blocage. */
+function fetchImage(t, signal) {
+  if (images.has(t)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
     const image = el('img', { alt: '' });
-    image.addEventListener('load', () => { images.set(t, image); resolve(true); });
-    image.addEventListener('error', () => resolve(false)); // l'heure manque : l'animation la saute
+    image.addEventListener('load', () => { images.set(t, image); resolve(); });
+    image.addEventListener('error', () => reject(new Error('image illisible')));
+    signal.addEventListener('abort', () => { image.removeAttribute('src'); reject(signal.reason); });
     image.src = radarUrl(t, BBOX);
   });
 }
 
-async function load() {
-  update();
-  await times.refresh();
-  const list = times.state.data ?? [];
-  const latest = list.at(-1);
-  if (latest === undefined || timer || loading) return update();
-  const follow = shown === null || shown === ready().at(-1);
-  failed = !(await fetchImage(latest)) || times.state.failing;
-  // Les images sorties de l'heure affichable quittent la mémoire, sauf s'il ne reste rien d'autre.
-  if (images.has(latest)) for (const t of images.keys()) if (!list.includes(t)) images.delete(t);
-  if (follow || !images.has(shown)) show(ready().at(-1));
-  update();
-}
-
-function show(t) {
-  if (t === undefined) return;
-  shown = t;
-  ui.picture.replaceChildren(images.get(t));
-  update();
-}
-
 async function toggle() {
+  if (loading) return;
   if (timer) { stop(); return update(); }
-  const list = times.state.data ?? [];
-  loading = true;
+  const mine = new AbortController();
+  loading = mine;
   update();
   // Une image à la fois, de la plus récente à la plus ancienne : la source interdit les téléchargements en rafale.
-  for (const t of list.toReversed()) {
-    if (!active) break;
-    await fetchImage(t);
+  let misses = 0;
+  for (const t of (times.state.data ?? []).toReversed()) {
+    if (mine.signal.aborted || misses === 2) break; // deux échecs de suite : inutile d'insister
+    const late = setTimeout(() => mine.abort(new Error('délai dépassé')), 20_000);
+    try { await fetchImage(t, mine.signal); misses = 0; } catch { misses += 1; }
+    clearTimeout(late);
     update();
   }
-  loading = false;
-  if (active && !matchMedia('(prefers-reduced-motion: reduce)').matches && images.size > 1) play();
+  if (loading === mine) loading = null;
+  if (!mine.signal.aborted && images.size > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
   update();
 }
 
@@ -113,7 +111,8 @@ function play() {
   const next = () => {
     const list = ready();
     const i = (list.indexOf(shown) + 1) % list.length;
-    show(list[i]);
+    shown = list[i];
+    update();
     timer = setTimeout(next, i === list.length - 1 ? PAUSE : STEP);
   };
   timer = setTimeout(next, 0);
@@ -124,27 +123,34 @@ function stop() {
   timer = null;
 }
 
+/** La vue est cachée : ni animation ni téléchargement. */
+function halt() {
+  stop();
+  loading?.abort(new Error('vue cachée'));
+  loading = null;
+}
+
 function update() {
+  if (!ui) return;
   const now = seconds();
   const list = ready();
   const total = times.state.data?.length ?? 0;
   const complete = list.length > 1;
+  const { failing } = times.state;
+  const image = images.get(shown);
+  if (image && image.parentNode !== ui.picture) ui.picture.replaceChildren(image);
   ui.time.textContent = shown === null ? '–' : whenText(shown, now).replace(/^à /, '');
   ui.map.setAttribute('aria-label', shown === null ? 'Carte sans image radar' : `Carte radar autour de Baie-Saint-Paul, ${whenText(shown, now)}`);
-  const old = shown !== null && shown === list.at(-1) && now - shown > OLD;
-  ui.status.classList.toggle('warn', old || failed);
-  ui.status.textContent = shown === null ? (failed || times.state.failing ? 'Radar injoignable pour le moment.' : 'Chargement du radar…')
-    : `Image d’il y a ${ageText(now - shown)}${failed ? '. Radar injoignable pour le moment.' : ''}`;
+  paint(ui.status, () => {
+    const old = shown !== null && shown === list.at(-1) && now - shown > OLD;
+    const age = shown === null ? '' : `${old ? 'Image ancienne, prise' : 'Image prise'} il y a ${ageText(now - shown)}`;
+    if (failing) return [trouble(times, 'radar', shown === null ? 'Radar indisponible pour le moment. La carte ne dit rien des précipitations.' : `${age}. Radar injoignable.`)];
+    return [el('p', { class: `when${old ? ' warn' : ''}` }, age || 'Chargement du radar…')];
+  });
   ui.button.textContent = loading ? `Chargement ${Math.min(list.length, total)}/${total}` : timer ? 'Pause' : complete ? 'Animer' : 'Voir la dernière heure';
-  ui.button.disabled = loading || shown === null;
+  ui.button.disabled = Boolean(loading) || shown === null;
   ui.slider.hidden = !complete;
   ui.slider.max = list.length - 1;
   ui.slider.value = list.indexOf(shown);
   ui.slider.setAttribute('aria-valuetext', ui.time.textContent);
 }
-
-setInterval(() => { if (active && !document.hidden) load(); }, TICK);
-document.addEventListener('visibilitychange', () => {
-  if (!active) return;
-  if (document.hidden) stop(); else load();
-});

@@ -21,29 +21,30 @@
   <a href="#fleuve">Fleuve</a>
 </nav>
 <div id="river-alerts" role="status"></div>
-<main id="weather" hidden>
+<main id="weather">
   <div id="ec-alerts" role="status"></div>
-  <p id="notice" class="notice" role="status" hidden></p>
-  <header>
+  <div id="ec-check"></div>
+  <div id="station-state" role="status"><p class="when">Lecture de la station…</p></div>
+  <header id="now" hidden>
     <div>
-      <p class="origin">Mesuré ici</p>
+      <p id="origin" class="origin">Mesuré ici</p>
       <p id="temp"></p>
       <p id="feels"></p>
     </div>
     <div id="sky"></div>
   </header>
-  <dl id="extremes"></dl>
-  <dl id="tiles"></dl>
+  <dl id="extremes" hidden></dl>
+  <dl id="tiles" hidden></dl>
   <section id="forecast"></section>
-  <h2 class="part">Mesures de la station</h2>
-  <fieldset id="ranges">
+  <h2 id="measures-title" class="part" hidden>Mesures de la station</h2>
+  <fieldset id="ranges" hidden>
     <legend class="sr">Période des graphiques</legend>
     <label><input type="radio" name="hours" value="24" checked><span>24 h</span></label>
     <label><input type="radio" name="hours" value="168"><span>7 jours</span></label>
     <label><input type="radio" name="hours" value="720"><span>30 jours</span></label>
   </fieldset>
-  <div id="charts"></div>
-  <p id="updated"></p>
+  <div id="charts" hidden></div>
+  <p id="updated" hidden></p>
   <div class="about">
     <p>Prévisions et avis : <a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur les lit directement à la source, qui voit donc ton adresse IP.</p>
   </div>
@@ -56,7 +57,7 @@
   </div>
 </main>
 <main id="rivers" hidden>
-  <p id="rivers-notice" class="notice" role="status" hidden></p>
+  <div id="rivers-notice" role="status"></div>
   <div id="rivers-summary"></div>
   <section id="push" aria-label="Notifications" hidden></section>
   <div id="stations"></div>
@@ -67,11 +68,11 @@
     <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>.</p>
   </div>
 </main>
-<main id="tides" hidden>
+<main id="fleuve" hidden>
   <h1 class="sr">Fleuve</h1>
   <div id="marine-alerts" role="status"></div>
-  <p id="tides-notice" class="notice" role="status" hidden></p>
   <h2 class="part first">Marées</h2>
+  <div id="tides-notice" role="status"></div>
   <div id="tide-stations"></div>
   <section id="marine"></section>
   <div id="tides-about">
@@ -90,6 +91,7 @@
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub
   </a>
 </footer>
+<noscript>Cette app a besoin de JavaScript.</noscript>
 <script type="module" src="app.js"></script>
 </body>
 </html>

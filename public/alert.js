@@ -30,3 +30,14 @@ const plain = (name) => name.toLowerCase().replace(/[^\p{L}]+/gu, ' ');
 /** Le titre de la Ville omet parfois le cours d'eau. */
 export const titleOf = ({ title, river }) => (!river || plain(title).includes(plain(river))
   ? title : `${river} – ${title.charAt(0).toLowerCase()}${title.slice(1)}`);
+
+/**
+ * La surveillance marche-t-elle ? Sans lecture récente et valide des niveaux, aucune alerte ne peut partir.
+ * null : pas encore de réponse du serveur.
+ */
+export const WATCH_LIFE = 45 * 60; // s : trois lectures manquées
+export function watching(view, now) {
+  if (!view) return null;
+  const { ok } = view.levels;
+  return ok !== null && now - ok <= WATCH_LIFE && view.stations.some((station) => ['below', 'alert'].includes(riverState(station, now).kind));
+}

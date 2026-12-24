@@ -1,6 +1,14 @@
 // Garde une copie de l'app pour l'ouvrir hors connexion. Le réseau reste prioritaire.
 const CACHE = 'app-v4';
-const FILES = ['./', 'style.css', 'app.js', 'chart.js', 'format.js', 'alert.js', 'rivers.js', 'push.js', 'tides.js', 'tide.js', 'ec.js', 'forecast.js', 'marine.js', 'radar.js', 'map.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
+const FILES = ['./', 'style.css', 'app.js', 'source.js', 'block.js', 'api.js', 'station.js', 'chart.js', 'format.js', 'alert.js', 'rivers.js', 'push.js', 'tides.js', 'tide.js', 'ec.js', 'forecast.js', 'marine.js', 'radar.js', 'map.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
+
+const SLOW = 3000; // ms
+const saved = async (request) => { try { return await (await caches.open(CACHE)).match(request); } catch { return undefined; } };
+
+self.addEventListener('activate', (event) => {
+  // Seules les copies d'anciennes versions de cette app sont effacées.
+  event.waitUntil(caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith('app-') && name !== CACHE).map((name) => caches.delete(name)))));
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
@@ -9,13 +17,16 @@ self.addEventListener('install', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
-  event.respondWith(fetch(event.request).then((response) => {
+  const network = fetch(event.request).then((response) => {
     if (response.ok) {
       const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)));
+      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => {})); // stockage plein
     }
     return response;
-  }).catch(async () => (await caches.match(event.request)) || Response.error()));
+  });
+  // Un réseau trop lent ne retient pas l'app : après 3 s, la copie sert.
+  const late = new Promise((resolve) => { setTimeout(resolve, SLOW); }).then(() => saved(event.request)).then((copy) => copy ?? network);
+  event.respondWith(Promise.race([network, late]).catch(async () => (await saved(event.request)) ?? Response.error()));
 });
 
 self.addEventListener('push', (event) => {

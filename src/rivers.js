@@ -153,7 +153,7 @@ export function createRivers(store, { onLevels = async () => {}, fetcher = fetch
     store.saveImage(id, image, createHash('sha256').update(image).digest('hex'), clock());
   }
 
-  const refresh = () => Promise.all([
+  const refresh = () => Promise.allSettled([
     attempt('levels', refreshLevels),
     ...CAMERAS.map((camera) => attempt(`camera-${camera.id}`, () => refreshCamera(camera))),
   ]);

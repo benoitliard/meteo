@@ -21,6 +21,9 @@ ingest.listen(config.ingestPort, config.ingestHost, () => console.log(
 if (config.rivers) rivers.start();
 if (config.tides) tides.start();
 
+// Une source externe ne doit jamais arrêter la réception du hub.
+process.on('unhandledRejection', (error) => console.error('Erreur non gérée :', error));
+
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     rivers.stop();

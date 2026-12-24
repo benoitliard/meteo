@@ -55,7 +55,7 @@ export function createTides(store, { fetcher = fetch, log = console, clock = () 
       store.sourceResult(source, clock(), error.message);
     }
   }
-  const refresh = () => Promise.all(TIDE_STATIONS.flatMap((station) => [
+  const refresh = () => Promise.allSettled(TIDE_STATIONS.flatMap((station) => [
     read(station, 'wlp'), read(station, 'wlp-hilo'), ...(station.observed ? [read(station, 'wlo')] : []),
   ]));
 

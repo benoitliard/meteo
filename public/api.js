@@ -1,0 +1,50 @@
+// Vérifie les réponses de notre serveur. Un champ absent devient « inconnu », jamais une bonne nouvelle.
+const list = (value) => (Array.isArray(value) ? value : []);
+const stationsOf = (view) => {
+  if (!Array.isArray(view?.stations)) throw new Error('réponse inattendue');
+  return view.stations.filter((station) => station && typeof station.id === 'string');
+};
+
+export function parseWeather(text) {
+  const view = JSON.parse(text);
+  if (!view || typeof view !== 'object' || !('station' in view)) throw new Error('réponse inattendue');
+  if (!view.station) return { ...view, station: null };
+  const { history, day, station } = view;
+  if (!day || !Array.isArray(history?.points) || !Number.isFinite(history.to - history.from) || !Number.isFinite(station.lastSeen)) {
+    throw new Error('réponse incomplète');
+  }
+  const known = Object.fromEntries(['temp_c', 'feels_c', 'wind_kmh', 'wind_dir', 'gust_kmh', 'humidity', 'dewpoint_c', 'pressure_hpa', 'uv', 'rain_day_mm']
+    .map((name) => [name, station[name] ?? null]));
+  return { ...view, station: { ...station, ...known }, day: { ...day, pressureTrend: day.pressureTrend ?? null }, history: { ...history, rain: list(history.rain), stats: history.stats ?? {} } };
+}
+
+export function parseRivers(text) {
+  const view = JSON.parse(text);
+  return {
+    ...view,
+    now: view.now ?? null,
+    levels: { ok: view.levels?.ok ?? null, failing: Boolean(view.levels?.failing ?? true) },
+    stations: stationsOf(view).map((station) => ({
+      ...station,
+      title: station.title ?? 'Station sans nom',
+      level: Number.isFinite(station.level) ? station.level : null,
+      ts: Number.isFinite(station.ts) ? station.ts : null,
+      tier: station.tier ?? 0,
+      thresholds: list(station.thresholds),
+      notes: list(station.notes),
+      daily: list(station.daily),
+      readings: list(station.readings),
+    })),
+    cameras: list(view.cameras).filter((camera) => Number.isInteger(camera?.id)),
+  };
+}
+
+export function parseTides(text) {
+  const view = JSON.parse(text);
+  return {
+    ...view,
+    stations: stationsOf(view).map((station) => ({
+      ...station, predicted: list(station.predicted), extremes: list(station.extremes), measured: list(station.measured),
+    })),
+  };
+}

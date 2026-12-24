@@ -1,50 +1,42 @@
 // Météo maritime d'Environnement Canada, dans l'onglet Fleuve.
+import { createView, paint, retryButton, trouble, waiting } from './block.js';
 import { el, icon } from './chart.js';
-import { MARINE_URL, createReader, marineState, parseMarine } from './ec.js';
-import { ageText, whenText } from './format.js';
+import { MARINE_CHECK, MARINE_URL, marineForecast, parseMarine, verified } from './ec.js';
+import { whenText } from './format.js';
+import { createSource, get } from './source.js';
 
-const TICK = 60_000;
 const $ = (id) => document.getElementById(id);
-const seconds = () => Date.now() / 1000;
-const marine = createReader('ec-maritime-v1', MARINE_URL, parseMarine, 10 * 60);
-let active = false;
-let drawn = '';
+const marine = createSource({ key: 'ec-maritime-v2', load: get(MARINE_URL, parseMarine), every: 10 * 60, stamp: (data) => data.issued });
 
-export function showMarine(visible) {
-  if (visible === active) return;
-  active = visible;
-  if (visible) load();
-}
-
-async function load() {
-  render();
-  if (await marine.refresh()) render();
-}
-
-function render() {
-  const now = seconds();
-  const { failing, at } = marine.state;
-  const bulletin = marineState(marine.state, now);
-  const key = JSON.stringify([bulletin, failing, failing && Math.floor(now / 60)]);
-  if (key === drawn) return;
-  drawn = key;
-  $('marine-alerts').replaceChildren(...(bulletin?.verified ? bulletin.warnings : []).map(({ name, status }) => el('p', { class: 'alert', style: 'border-color: var(--orange)' },
+export const show = createView([marine], () => {
+  const now = Date.now() / 1000;
+  const { data } = marine.state;
+  // Un avertissement maritime n'a pas d'heure de fin : sans vérification récente, l'app ne l'affirme plus.
+  const known = verified(marine.state, now, MARINE_CHECK) && data.warnings !== null;
+  paint($('marine-alerts'), () => (known ? data.warnings : []).map(({ name, status }) => el('p', { class: 'alert', style: 'border-color: var(--orange)' },
     icon('alert'), el('span', {}, el('strong', {}, name),
-      el('span', { class: 'tier' }, `${status ? `${status}, ` : ''}${bulletin.zone}. Environnement Canada.`)))));
-  $('marine').replaceChildren(el('h2', {}, 'Météo maritime'), ...card(bulletin, failing, at, now));
+      el('span', { class: 'tier' }, `${status ? `${status}, ` : ''}${data.zone}. Environnement Canada.`)))));
+  paint($('marine'), () => [el('h2', {}, 'Météo maritime'), ...warningLine(known, now), ...bulletin(marineForecast(data, now), now)]);
+});
+
+function warningLine(known, now) {
+  const { data, at, failing, loading } = marine.state;
+  if (known) return data.warnings.length ? [] : [el('p', { class: 'when' }, `Aucun avertissement maritime en vigueur, vérifié ${whenText(at, now)}`)];
+  if (!failing && (loading || !data)) return [];
+  return [el('div', { class: 'trouble' }, el('p', { class: 'when warn' }, 'Impossible de vérifier les avertissements maritimes.'
+    + (at === null ? '' : ` Dernière lecture ${whenText(at, now)}.`)), retryButton(marine, 'maritime'))];
 }
 
-function card(bulletin, failing, at, now) {
-  if (!bulletin) return [el('p', { class: 'when' }, failing ? 'Environnement Canada injoignable pour le moment.' : 'Lecture du bulletin…')];
-  const { zone, issued, period, wind, weather, air, next, verified } = bulletin;
+function bulletin(data, now) {
+  const { failing, loading } = marine.state;
+  if (!data && failing) return [el('p', { class: 'when' }, 'Bulletin indisponible pour le moment.')];
+  if (!data) return loading || !marine.state.data ? [waiting('Lecture du bulletin…', 420)] : [el('p', { class: 'when' }, 'Aucun bulletin récent publié pour cette zone.')];
+  const { zone, issued, note, period, wind, weather, air, next } = data;
   const row = (label, text) => (text ? [el('div', {}, el('dt', {}, label), el('dd', {}, text))] : []);
+  const rows = [...row('Période', period), ...row('Vent', wind), ...row('Temps et visibilité', weather), ...row('Température de l’air', air)];
   return [
     el('p', { class: 'when' }, `${zone}, émis ${whenText(issued, now)}`),
-    ...(verified ? [] : [el('p', { class: 'when warn' }, `Avertissements non vérifiés depuis ${ageText(now - at)}`)]),
-    el('dl', {}, ...row('Période', period), ...row('Vent', wind), ...row('Temps et visibilité', weather), ...row('Température de l’air', air)),
+    ...(rows.length ? [el('dl', {}, ...rows)] : [el('p', {}, note ?? 'Aucun bulletin publié pour cette zone en ce moment.')]),
     ...(next.length ? [el('h3', {}, 'Jours suivants'), el('dl', {}, ...next.flatMap(({ name, text }) => row(name, text)))] : []),
   ];
 }
-
-setInterval(() => { if (active && !document.hidden) load(); }, TICK);
-document.addEventListener('visibilitychange', () => { if (active && !document.hidden) load(); });

@@ -1,16 +1,17 @@
 // Onglet Rivières : niveaux et caméras de la Ville de Baie-Saint-Paul.
-import { OLD_LEVEL, overview, riverState, titleOf } from './alert.js';
+import { OLD_LEVEL, WATCH_LIFE, overview, riverState, titleOf, watching } from './alert.js';
+import { parseRivers } from './api.js';
+import { createView, onTick, paint, replace, trouble, waiting } from './block.js';
 import { createChart, el, icon } from './chart.js';
 import { ageText, number } from './format.js';
-import { setupPush } from './push.js';
+import { createSource, get } from './source.js';
 
-const REFRESH = 60_000;
 const HOUR = 3600;
 const DAY = 24 * HOUR;
-const OLD_CHECK = 45 * 60; // trois lectures manquées
+const UNVERIFIED = 5 * 60; // s sans réponse du serveur
+const PAGE = 'https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras';
 const FROZEN = HOUR; // une caméra en marche donne une nouvelle image toutes les 15 min
 const STEADY = 0.02; // m : variation trop petite pour parler de hausse ou de baisse
-const CACHE = 'rivieres-v1';
 const $ = (id) => document.getElementById(id);
 const metres = (v) => `${number(v, 2)} m`;
 const seconds = () => Date.now() / 1000;
@@ -18,44 +19,39 @@ const clock = new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-dig
 const dayClock = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const dayLabel = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', month: 'short' });
 
+const stamp = (view) => view.now;
+const full = createSource({ key: 'rivieres-v2', load: get('api/rivers', parseRivers), every: 60, stamp });
+// Version courte pour le bandeau d'alerte, visible sur tous les onglets.
+const brief = createSource({ load: get('api/rivers/brief', parseRivers), every: 60, stamp });
+
 let active = false;
 let wanted = false; // une carte visée par l'adresse reste à montrer
-let data = null;
-let brief = null; // dernière réponse reçue, complète ou courte : sert au bandeau d'alerte
-let offline = false;
+let slow = false; // la première réponse tarde
 let drawn = '';
+let drawnData = null;
 let ages = []; // textes qui dépendent de l'heure
 let charts = new Map();
+let updatePush = null;
 
-export function showRivers(visible) {
-  if (visible === active) { if (visible) { wanted = true; reveal(); } return; }
+/** La plus récente des deux lectures. */
+const newest = () => ((full.state.at ?? 0) > (brief.state.at ?? 0) ? full : brief).state;
+/** Pas de réponse récente du serveur : l'app ne peut rien affirmer. */
+const unverified = () => { const { at } = newest(); return at === null || seconds() - at > UNVERIFIED; };
+const failing = () => full.state.failing || brief.state.failing;
+
+const view = createView([full], render);
+export function show(visible) {
+  if (visible) wanted = true;
+  if (visible === active) { if (visible) reveal(); return; }
   active = visible;
-  if (!visible) return;
-  setupPush($('push'));
-  wanted = true;
-  if (!data) {
-    try { data = JSON.parse(localStorage.getItem(CACHE)); } catch { localStorage.removeItem(CACHE); }
-    if (data) render();
-  }
-  load();
+  brief.setActive(!visible); // une seule des deux lectures à la fois
+  view(visible);
+  if (!visible || updatePush) return;
+  import('./push.js').then(({ createPushCard }) => { updatePush = createPushCard($('push')); refreshPush(); })
+    .catch((error) => console.warn('Bloc push :', error));
 }
 
-async function load() {
-  const full = active;
-  try {
-    const response = await fetch(full ? 'api/rivers' : 'api/rivers/brief');
-    if (!response.ok) throw new Error(response.status);
-    brief = await response.json();
-    offline = false;
-    if (full) {
-      data = brief;
-      localStorage.setItem(CACHE, JSON.stringify(data));
-    }
-  } catch {
-    offline = true;
-  }
-  if (active) render(); else renderAlerts();
-}
+const refreshPush = () => updatePush?.(unverified() ? null : watching(newest().data, seconds()));
 
 /** Montre la carte visée par « #rivieres/station », une seule fois. */
 function reveal() {
@@ -64,9 +60,10 @@ function reveal() {
   document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
-/** Bandeau visible sur tous les onglets. Heures absolues : le texte ne change qu'avec les mesures. */
+/** Bandeau visible sur tous les onglets. Heures absolues pour les alertes : le texte ne change qu'avec les mesures. */
 function renderAlerts() {
-  const stations = (brief ?? data)?.stations ?? [];
+  const { data, at } = newest();
+  const stations = data?.stations ?? [];
   const { alerts, unknown } = overview(stations, seconds());
   const nodes = alerts.map(({ station, state }) => {
     const last = state.tier === state.tiers;
@@ -80,36 +77,47 @@ function renderAlerts() {
         el('span', {}, [metres(station.level), trendText(station), `mesuré à ${clock.format(station.ts * 1000)}`].filter(Boolean).join(' · ')),
         ...(state.tiers > 1 ? [el('span', { class: 'tier' }, `Palier ${state.tier} sur ${state.tiers}`)] : [])));
   });
-  if (unknown.length || !stations.length) {
-    const text = !stations.length || unknown.length === stations.length ? 'État des rivières inconnu : aucune mesure récente.'
-      : unknown.length === 1 ? `État inconnu : ${titleOf(unknown[0])}` : `État inconnu pour ${unknown.length} stations sur ${stations.length}`;
-    nodes.push(el('a', { class: 'alert unknown', href: unknown.length === 1 ? `#rivieres/${unknown[0].id}` : '#rivieres' }, icon('unknown'), el('span', {}, text)));
-  }
-  const box = $('river-alerts');
-  const next = el('div', {}, ...nodes);
-  if (box.innerHTML !== next.innerHTML) box.replaceChildren(...nodes); // inchangé : un lecteur d'écran ne relit rien
+  const doubt = (text, href = '#rivieres') => nodes.push(el('a', { class: 'alert unknown', href }, icon('unknown'), el('span', {}, text)));
+  // L'absence d'alerte ne rassure que si l'état a vraiment pu être vérifié.
+  if (unverified()) {
+    if (failing()) doubt(`Impossible de vérifier l’état des rivières.${at === null ? '' : ` Dernière vérification il y a ${ageText(seconds() - at)}.`}`);
+    else if (slow) doubt('Vérification de l’état des rivières…');
+  } else if (!stations.length || unknown.length === stations.length) doubt('État des rivières inconnu : aucune mesure récente.');
+  else if (unknown.length === 1) doubt(`État inconnu : ${titleOf(unknown[0])}`, `#rivieres/${unknown[0].id}`);
+  else if (unknown.length) doubt(`Rivières : état inconnu pour ${unknown.length} stations sur ${stations.length}`);
+  else if (!watching(data, seconds())) doubt('Surveillance des rivières interrompue : niveaux illisibles sur le site de la Ville.');
+  return nodes;
 }
 
 function render() {
-  const content = JSON.stringify([data?.stations, data?.cameras]);
+  const { data } = full.state;
+  const content = data === drawnData ? drawn : JSON.stringify([data?.stations, data?.cameras]);
+  drawnData = data;
   if (data && content !== drawn) {
     drawn = content;
     ages = [];
     const open = new Set(charts.keys());
     charts = new Map();
-    $('stations').replaceChildren(...data.stations.map((s) => stationCard(s, open.has(s.id))));
-    $('cameras').replaceChildren(...data.cameras.map(cameraCard));
-    $('cameras-title').hidden = false;
+    replace($('stations'), data.stations.map((station) => safe(titleOf(station), () => stationCard(station, open.has(station.id)))));
+    charts.forEach((list) => list.forEach((chart) => chart.draw()));
+    replace($('cameras'), data.cameras.map((camera) => safe(camera.name, () => cameraCard(camera))));
+    $('cameras-title').hidden = !data.cameras.length;
   }
-  refreshAges();
+  paint($('rivers-notice'), notice);
+  paint($('rivers-summary'), summary);
+  ages.forEach((update) => { try { update(); } catch (error) { console.warn('Affichage :', error); } });
+  refreshPush();
   reveal();
 }
 
-function refreshAges() {
-  renderAlerts();
-  renderNotice();
-  if (data?.stations.length) renderSummary();
-  ages.forEach((update) => update());
+/** Une carte imprévue n'abîme pas les autres. */
+function safe(title, draw) {
+  try {
+    return draw();
+  } catch (error) {
+    console.warn('Affichage :', error);
+    return el('section', { class: 'station' }, el('h2', {}, title ?? 'Station'), el('p', { class: 'when warn' }, 'Cette carte ne peut pas être affichée pour le moment.'));
+  }
 }
 
 /** Paragraphe dont le texte vieillit ; `read` rend [texte, avertissement]. */
@@ -125,42 +133,55 @@ function aging(read) {
   return node;
 }
 
-function renderNotice() {
-  const messages = data?.simulated ? ['Données simulées. '] : [];
-  if (offline) messages.push(data ? 'Serveur injoignable. Dernières données connues.' : 'Serveur injoignable.');
+function notice() {
+  const { data, failing: down } = full.state;
+  const nodes = data?.simulated ? [el('p', {}, 'Données simulées.')] : [];
+  if (down) nodes.push(trouble(full, 'rivieres', data ? 'Serveur injoignable. Dernières données connues.' : 'Rivières indisponibles pour le moment.'));
   else if (data) {
-    const { ok, failing } = data.levels;
-    if (ok === null) messages.push(failing ? 'Niveaux illisibles sur le site de la Ville pour le moment.' : 'Première lecture des niveaux en cours. Elle prend environ une minute.');
-    else if (failing || seconds() - ok > OLD_CHECK) messages.push(`Niveaux illisibles sur le site de la Ville pour le moment. Dernière lecture réussie il y a ${ageText(seconds() - ok)}.`);
+    const { ok, failing: unreadable } = data.levels;
+    const age = seconds() - ok;
+    if (ok === null && !unreadable) nodes.push(el('p', {}, 'Première lecture des niveaux en cours. Elle prend environ une minute.'));
+    else if (ok === null || unreadable || age > WATCH_LIFE) {
+      // Le serveur réessaie seul, à son rythme : un bouton ne changerait rien.
+      nodes.push(el('p', { class: 'when warn' }, `Niveaux illisibles sur le site de la Ville pour le moment.${ok === null ? '' : ` Dernière lecture réussie il y a ${ageText(age)}.`}`),
+        el('p', { class: 'when' }, 'Nouvel essai toutes les 15 minutes. ', el('a', { href: PAGE, rel: 'noopener' }, 'Voir la page de la Ville')));
+    }
   }
-  const notice = $('rivers-notice');
-  notice.hidden = !messages.length;
-  if (notice.textContent !== messages.join('')) notice.replaceChildren(...messages);
+  return nodes.length ? [el('div', { class: 'notice' }, ...nodes)] : [];
 }
 
-function renderSummary() {
+function summary() {
+  const { data, failing: down } = full.state;
+  if (!data) return down ? [el('h1', {}, 'État des rivières inconnu')] : [waiting('Lecture des rivières…', 420)];
   const { stations } = data;
   const { alerts, unknown, below } = overview(stations, seconds());
+  const sure = !unverified() && watching(data, seconds());
   const title = alerts.length ? `Seuil atteint à ${alerts.length} station${alerts.length > 1 ? 's' : ''}`
     : !below ? 'État des rivières inconnu'
-      : below === stations.length ? 'Aucun seuil atteint' : `Aucun seuil atteint à ${below} station${below > 1 ? 's' : ''} sur ${stations.length}`;
+      : !sure ? 'État des rivières non vérifié'
+        : below === stations.length ? 'Aucun seuil atteint' : `Aucun seuil atteint à ${below} station${below > 1 ? 's' : ''} sur ${stations.length}`;
+  if (!stations.length) return [el('h1', {}, title), el('p', {}, 'Aucun niveau reçu de la Ville.')];
   const details = [`${stations.length} stations, selon les dernières mesures de la Ville.`];
   if (unknown.length) details.push(`État inconnu pour ${unknown.length} : mesure absente ou vieille de plus de 3 h.`);
-  $('rivers-summary').replaceChildren(el('h1', {}, title), el('p', {}, details.join(' ')));
+  return [el('h1', {}, title), el('p', {}, details.join(' '))];
 }
 
 const lower = (label) => label.charAt(0).toLowerCase() + label.slice(1);
 
 function stationCard(station, open) {
   const level = station.level;
-  const details = el('details', {}, el('summary', {}, 'Graphiques et seuils'));
+  const details = el('details', { 'data-keep': `details ${station.id}` }, el('summary', {}, 'Graphiques et seuils'));
+  const fill = () => {
+    if (details.children.length === 1) details.append(...fullView());
+    charts.set(station.id, details.charts);
+  };
   details.addEventListener('toggle', () => {
     if (!details.open) { charts.delete(station.id); return; }
-    if (details.children.length === 1) details.append(...fullView(station));
-    charts.set(station.id, details.charts ??= []);
+    fill();
     details.charts.forEach((chart) => chart.draw());
   });
   details.open = open;
+  if (open) fill(); // tout de suite : la page ne saute pas
   return el('section', { class: 'station', id: `rivieres/${station.id}` },
     el('h2', {}, titleOf(station)),
     el('p', { class: 'place' }, station.place),
@@ -173,11 +194,11 @@ function stationCard(station, open) {
     details);
 
   function fullView() {
-    const now = data.now;
+    const now = full.state.data.now ?? seconds();
     const marks = station.thresholds.filter((t) => t.alert);
     const series = [{ key: 'level', label: 'Niveau', color: 'blue' }];
     const make = (spec, view) => {
-      const chart = createChart({ icon: 'river', unit: 'm', decimals: 2, minSpan: 0.2, marks, series, ...spec }, view, (t) => chart.show(t));
+      const chart = createChart({ id: `${station.id} ${spec.title}`, icon: 'river', unit: 'm', decimals: 2, minSpan: 0.2, marks, series, ...spec }, view, (t) => chart.show(t));
       return chart;
     };
     const recent = station.readings.map(({ t, level: v }) => ({ t, end: t, level: v, label: dayClock.format(t * 1000) }));
@@ -271,14 +292,31 @@ function spark({ daily }) {
 }
 
 function cameraCard(camera) {
+  const caption = el('figcaption', {}, el('strong', {}, camera.name), aging(() => cameraText(camera)));
+  if (!Number.isFinite(camera.since)) return el('figure', {}, caption);
   const url = `api/rivers/camera/${camera.id}?v=${camera.since}`;
-  const image = camera.since === null ? [] : [el('a', { href: url, target: '_blank', rel: 'noopener', 'aria-label': `${camera.name}, agrandir l'image` },
-    el('img', { src: url, loading: 'lazy', alt: `Caméra : ${camera.name}` }))];
-  return el('figure', {}, ...image, el('figcaption', {}, el('strong', {}, camera.name), aging(() => cameraText(camera))));
+  const holder = el('div', { class: 'picture' });
+  let failures = 0;
+  let next = 0;
+  const load = () => {
+    next = Infinity;
+    const image = el('img', { src: url, loading: 'lazy', alt: `Caméra : ${camera.name}` });
+    image.addEventListener('error', () => {
+      failures += 1;
+      next = seconds() + Math.min(300, 30 * 2 ** (failures - 1)) * (0.8 + 0.4 * Math.random());
+      const button = el('button', { type: 'button', class: 'retry', 'data-keep': `image ${camera.id}` }, 'Réessayer');
+      button.addEventListener('click', load);
+      replace(holder, [el('p', { class: 'when warn' }, 'Image indisponible pour le moment.'), button]);
+    });
+    replace(holder, [el('a', { href: url, target: '_blank', rel: 'noopener', 'data-keep': `image ${camera.id}`, 'aria-label': `${camera.name}, agrandir l'image` }, image)]);
+  };
+  load();
+  ages.push(() => { if (navigator.onLine && seconds() >= next) load(); });
+  return el('figure', {}, holder, caption);
 }
 
 function cameraText({ since, renewed, failing }) {
-  if (since === null) return [failing ? 'Caméra injoignable.' : 'Première image en cours de lecture.', failing];
+  if (!Number.isFinite(since)) return [failing ? 'Caméra injoignable.' : 'Première image en cours de lecture.', failing];
   const age = seconds() - since;
   // Avant la première image différente, on ne sait pas depuis quand la caméra montre celle-ci.
   const text = age > FROZEN ? `Image inchangée depuis ${renewed ? '' : 'au moins '}${ageText(age)}`
@@ -288,7 +326,11 @@ function cameraText({ since, renewed, failing }) {
   return age > FROZEN ? [`${text}. La caméra semble figée : vérifie l'heure inscrite sur l'image.`, true] : [text, false];
 }
 
-load(); // le bandeau d'alerte vaut aussi pour l'onglet météo
+const renderBanner = () => { paint($('river-alerts'), renderAlerts); if (active) refreshPush(); };
+brief.subscribe(renderBanner);
+full.subscribe(renderBanner);
+onTick(renderBanner);
+setTimeout(() => { slow = true; renderBanner(); }, 3000);
+brief.setActive(true); // le bandeau d'alerte vaut pour tous les onglets
+renderBanner();
 new ResizeObserver(() => charts.forEach((list) => list.forEach((chart) => chart.draw()))).observe($('stations'));
-setInterval(() => { if (!document.hidden) load(); }, REFRESH);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

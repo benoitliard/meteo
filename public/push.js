@@ -1,9 +1,10 @@
 // Abonnement aux notifications d'alerte, sur cet appareil seulement.
+import { paint } from './block.js';
 import { el } from './chart.js';
+import { HttpError, createSource, get } from './source.js';
 
 const SUPPORTED = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const IPHONE = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let started = false;
 
 const post = async (action, body) => {
   const response = await fetch(`api/push/${action}`, {
@@ -12,74 +13,108 @@ const post = async (action, body) => {
   if (!response.ok) throw new Error(response.status);
 };
 
-export async function setupPush(box) {
-  if (started) return;
-  started = true;
+const loadKey = get('api/push/key', (text) => {
+  const { key } = JSON.parse(text);
+  if (typeof key !== 'string') throw new Error('réponse inattendue');
+  return { key };
+});
+const within = (promise, ms) => Promise.race([promise, new Promise((_, reject) => { setTimeout(() => reject(new Error('délai dépassé')), ms); })]);
 
-  function show(title, text, action) {
-    const nodes = [el('p', {}, el('strong', {}, title)), el('p', {}, text)];
-    if (action) {
-      const button = el('button', { type: 'button', ...(action.quiet ? { class: 'quiet' } : {}) }, action.label);
-      button.addEventListener('click', async () => { button.disabled = true; await action.run(); });
-      nodes.push(button);
+/**
+ * Rend une fonction à appeler avec l'état de la surveillance :
+ * true, false (niveaux illisibles, aucune alerte ne peut partir) ou null (serveur injoignable, on ne sait pas).
+ */
+export function createPushCard(box) {
+  let kind = SUPPORTED ? null : IPHONE ? 'iphone' : 'none'; // null : pas encore connu
+  let watch = null;
+  let note = '';
+  let subscription = null;
+
+  // Une clé suffit pour la journée ; 404 : notifications désactivées sur ce serveur.
+  const source = createSource({ every: 86400, load: async (signal) => {
+    try { return await loadKey(signal); } catch (error) {
+      if (error instanceof HttpError && error.status === 404) return { key: null };
+      throw error;
     }
-    box.replaceChildren(...nodes);
-    box.hidden = false;
-  }
-  const off = (text = 'Un message arrive quand une rivière atteint un seuil de la Ville, même si l’app est fermée. Sans nom ni courriel.') => show(
-    'Alertes sur cet appareil', text, { label: 'Activer les alertes', run: enable });
-  const on = () => show('Alertes activées sur cet appareil',
-    'Un message peut arriver en retard : inscris-toi aussi aux alertes officielles de la Ville.', { label: 'Désactiver', quiet: true, run: disable });
-  const blocked = () => show('Notifications bloquées', 'Autorise les notifications de ce site dans les réglages de ton appareil, puis rouvre l’app.');
+  } });
 
-  let key;
-  try {
-    const response = await fetch('api/push/key');
-    if (!response.ok) return; // notifications désactivées sur ce serveur
-    ({ key } = await response.json());
-  } catch {
-    started = false; // hors connexion : nouvel essai à la prochaine ouverture de l'onglet
-    return;
-  }
-  if (!SUPPORTED) {
-    if (IPHONE) show('Alertes sur ton iPhone', 'Touche Partager, puis « Sur l’écran d’accueil ». Ouvre ensuite l’app avec sa nouvelle icône pour activer les alertes.');
-    return;
-  }
+  const button = (label, run, quiet) => {
+    const node = el('button', { type: 'button', 'data-keep': 'alertes', ...(quiet ? { class: 'quiet' } : {}) }, label);
+    node.addEventListener('click', async () => { node.disabled = true; await run(); node.disabled = false; });
+    return node;
+  };
+  const card = (title, text, ...actions) => [el('p', {}, el('strong', {}, title)), el('p', {}, text), ...actions];
 
-  async function enable() {
+  function content() {
+    // Un abonné peut toujours se désabonner, même en panne.
+    if (kind === 'on') {
+      const stop = button('Désactiver', disable, true);
+      if (note) return card('Alertes activées sur cet appareil', note, stop);
+      if (watch === false) return card('Surveillance interrompue', 'L’app ne peut pas lire les niveaux de la Ville. Aucune alerte ne peut partir pour le moment. Suis les avis officiels de la Ville.', stop);
+      if (watch === null) return card('Alertes activées sur cet appareil', 'Impossible de vérifier la surveillance pour le moment.', stop);
+      return card('Alertes activées sur cet appareil', 'Un message peut arriver en retard : inscris-toi aussi aux alertes officielles de la Ville.', stop);
+    }
+    const key = source.state.data?.key;
+    if (!key || kind === null || kind === 'none') return [];
+    if (watch === false) return card('Alertes suspendues', 'L’app ne peut pas lire les niveaux de la Ville. L’abonnement reviendra quand la lecture marchera.');
+    if (watch === null) return [];
+    if (kind === 'iphone') return card('Alertes sur ton iPhone', 'Touche Partager, puis « Sur l’écran d’accueil ». Ouvre ensuite l’app avec sa nouvelle icône pour activer les alertes.');
+    if (kind === 'blocked') return card('Notifications bloquées', 'Autorise les notifications de ce site dans les réglages de ton appareil, puis rouvre l’app.');
+    return card('Alertes sur cet appareil', note || 'Un message arrive quand une rivière atteint un seuil de la Ville, même si l’app est fermée. Sans nom ni courriel.', button('Activer les alertes', () => enable(key)));
+  }
+  function render() {
+    paint(box, content);
+    box.hidden = !box.children.length;
+  }
+  const set = (value, text = '') => { kind = value; note = text; render(); };
+
+  async function enable(key) {
     try {
       // Demandée dans le toucher même : Safari l'exige.
       const permission = await Notification.requestPermission();
-      if (permission === 'denied') return blocked();
-      if (permission !== 'granted') return off();
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      if (permission === 'denied') return set('blocked');
+      if (permission !== 'granted') return set('off');
+      const registration = await within(navigator.serviceWorker.ready, 10_000);
+      const created = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       try {
-        await post('subscribe', subscription);
+        await post('subscribe', created);
       } catch (error) {
-        await subscription.unsubscribe();
+        await created.unsubscribe();
         throw error;
       }
-      on();
+      subscription = created;
+      set('on');
     } catch {
-      off('L’activation n’a pas marché. Réessaie dans quelques minutes.');
+      set('off', 'L’activation n’a pas marché. Réessaie dans quelques minutes.');
     }
   }
 
   async function disable() {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    // Même sans réseau, l'appareil cesse de recevoir ; le serveur l'oublie au prochain envoi.
-    if (subscription) await post('unsubscribe', { endpoint: subscription.endpoint }).catch(() => {});
-    await subscription?.unsubscribe();
-    off();
+    try {
+      // Même sans réseau, l'appareil cesse de recevoir ; le serveur l'oublie au prochain envoi.
+      await subscription.unsubscribe();
+      post('unsubscribe', { endpoint: subscription.endpoint }).catch(() => {});
+      subscription = null;
+      set('off');
+    } catch {
+      set('on', 'La désactivation n’a pas marché. Réessaie, ou bloque les notifications dans les réglages de ton appareil.');
+    }
   }
 
-  if (Notification.permission === 'denied') return blocked();
-  const registration = await navigator.serviceWorker.ready;
-  const subscription = await registration.pushManager.getSubscription();
-  if (!subscription || Notification.permission !== 'granted') return off();
-  on();
-  // Répare un abonnement que le serveur aurait perdu.
-  post('subscribe', subscription).catch((error) => { if (error.message === '400') subscription.unsubscribe().then(() => off()); });
+  async function detect() {
+    if (Notification.permission === 'denied') return set('blocked');
+    const registration = await within(navigator.serviceWorker.ready, 10_000);
+    subscription = await registration.pushManager.getSubscription();
+    if (!subscription || Notification.permission !== 'granted') return set('off');
+    set('on');
+    // Répare un abonnement que le serveur aurait perdu.
+    post('subscribe', subscription).catch((error) => {
+      if (error.message === '400') return subscription?.unsubscribe().then(() => set('off'));
+    }).catch(() => {});
+  }
+
+  if (SUPPORTED) detect().catch(() => set('none')); // sans service worker, aucune notification possible
+  source.subscribe(render);
+  source.setActive(true);
+  return (value) => { watch = value; render(); };
 }

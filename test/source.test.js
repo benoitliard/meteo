@@ -1,0 +1,266 @@
+// Pannes simulées de chaque source. Aucun appel réseau.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { watching } from '../public/alert.js';
+import { parseRivers, parseTides, parseWeather } from '../public/api.js';
+import { parseAlerts, parseCity, parseMarine, parseTimes } from '../public/ec.js';
+import { createSource, get } from '../public/source.js';
+import { createAppServer } from '../src/app.js';
+import { loadConfig } from '../src/config.js';
+import { openStore } from '../src/db.js';
+import { createIngestServer } from '../src/ingest.js';
+import { createRivers } from '../src/rivers.js';
+import { createTides } from '../src/tides.js';
+
+const fixture = (name) => readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
+const servers = [];
+after(() => servers.forEach((one) => { one.close(); one.closeAllConnections(); }));
+const START = 1_800_000_000;
+const settle = () => new Promise((resolve) => { setImmediate(resolve); });
+
+/** Horloge et minuteries simulées : une panne de plusieurs heures se teste tout de suite. */
+function world({ storage = null } = {}) {
+  let now = START;
+  let last = 0;
+  const timers = new Map();
+  return {
+    options: {
+      storage, clock: () => now, random: () => 0.5,
+      setTimer: (run, ms) => { timers.set(++last, { run, at: now + ms / 1000 }); return last; },
+      clearTimer: (id) => timers.delete(id),
+    },
+    async advance(seconds) {
+      const end = now + seconds;
+      await settle();
+      for (;;) {
+        const [id, timer] = [...timers].sort((a, b) => a[1].at - b[1].at)[0] ?? [];
+        if (!timer || timer.at > end) break;
+        timers.delete(id);
+        now = Math.max(now, timer.at);
+        timer.run();
+        await settle();
+      }
+      now = end;
+    },
+  };
+}
+function memory() {
+  const saved = new Map();
+  return { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+}
+
+const weather = JSON.stringify({
+  station: { lastSeen: START, temp_c: -4 }, sky: null, day: { tempMax: 1 }, history: { from: START - 86400, to: START, points: [], rain: [] },
+});
+const SOURCES = {
+  station: [parseWeather, weather],
+  rivières: [parseRivers, '{"now":1,"levels":{"ok":1,"failing":false},"stations":[],"cameras":[]}'],
+  marées: [parseTides, '{"now":1,"stations":[]}'],
+  prévisions: [parseCity, fixture('ec-city.json')],
+  avis: [parseAlerts, fixture('ec-alerts.json')],
+  maritime: [parseMarine, fixture('ec-marine.json')],
+  radar: [parseTimes, fixture('ec-radar.xml')],
+};
+const hang = () => new Promise(() => {}); // ignore même l'annulation
+const FAILURES = {
+  'hors connexion': () => Promise.reject(new TypeError('Failed to fetch')),
+  'délai dépassé': hang,
+  403: () => new Response('', { status: 403 }),
+  429: () => new Response('', { status: 429 }),
+  500: () => new Response('', { status: 500 }),
+  'JSON invalide': () => new Response('{"stations":['),
+  'HTML à la place du JSON': () => new Response('<!DOCTYPE html><title>Erreur</title>'),
+  'réponse vide': () => new Response(''),
+  null: () => new Response('null'),
+  'champs absents': () => new Response('{}'),
+  'champs nuls': () => new Response('{"station":{},"stations":null,"features":null,"properties":null}'),
+};
+
+for (const [name, [parse, good]] of Object.entries(SOURCES)) {
+  test(`${name} : chaque panne reste une panne, puis la source se rétablit`, async () => {
+    for (const [failure, answer] of Object.entries(FAILURES)) {
+      const { options, advance } = world();
+      let fetcher = answer;
+      const source = createSource({ load: get('x', parse, (...args) => fetcher(...args)), every: 600 }, options);
+      source.setActive(true);
+      await advance(25);
+      assert.deepEqual([source.state.failing, source.state.data, source.state.at], [true, null, null], failure);
+      fetcher = () => new Response(good);
+      await advance(600);
+      assert.equal(source.state.failing, false, `${failure} : rétablie`);
+      assert.notEqual(source.state.data, null);
+      const known = source.state.data;
+      fetcher = answer;
+      await advance(700);
+      assert.deepEqual([source.state.failing, source.state.data === known], [true, true], `${failure} : garde la dernière donnée`);
+    }
+  });
+}
+
+test('espace les essais de plus en plus, avec un plafond, et respecte Retry-After', async () => {
+  const { options, advance } = world();
+  const calls = [];
+  let headers = {};
+  const source = createSource({ load: get('x', JSON.parse, async () => { calls.push(options.clock() - START); return new Response('', { status: 429, headers }); }), every: 60 }, options);
+  source.setActive(true);
+  await advance(3600);
+  assert.deepEqual(calls.slice(0, 7), [0, 15, 45, 105, 225, 465, 765]);
+  headers = { 'retry-after': '1800' };
+  await advance(300);
+  const count = calls.length;
+  source.retry(); // même demandé par la personne
+  await advance(1400);
+  assert.equal(calls.length, count);
+  await advance(400);
+  assert.equal(calls.length, count + 1);
+});
+
+test('se met en pause, puis reprend au retour du réseau ou de l’app', async () => {
+  const { options, advance } = world();
+  let calls = 0;
+  let up = true;
+  const source = createSource({ load: async () => { calls += 1; if (!up) throw new Error('réseau'); return [calls]; }, every: 60 }, options);
+  source.setActive(true);
+  await advance(1);
+  source.pause(true);
+  await advance(3600);
+  assert.equal(calls, 1);
+  up = false;
+  source.pause(false);
+  await advance(200);
+  assert.equal(source.state.failing, true);
+  up = true;
+  const before = calls;
+  source.pause(false);
+  await advance(0);
+  assert.equal(calls, before + 1);
+  assert.equal(source.state.failing, false);
+  source.setActive(false);
+  await advance(3600);
+  assert.equal(calls, before + 1);
+});
+
+test('une réponse lente ou plus ancienne ne remplace pas une plus récente', async () => {
+  const { options, advance } = world();
+  const waiting = [];
+  const source = createSource({ load: () => new Promise((resolve) => { waiting.push(resolve); }), every: 60, stamp: ({ t }) => t }, options);
+  source.setActive(true);
+  await advance(1);
+  source.reload(); // autre période demandée
+  waiting[1]({ t: START });
+  await advance(1);
+  waiting[0]({ t: START + 1 });
+  await advance(1);
+  assert.equal(source.state.data.t, START);
+  await advance(60);
+  waiting[2]({ t: START - 500 });
+  await advance(1);
+  assert.equal(source.state.data.t, START);
+});
+
+test('marche avec un stockage plein, refusé ou abîmé', async () => {
+  const load = async () => [1];
+  const broken = {
+    plein: { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } },
+    refusé: { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } },
+    abîmé: { getItem: () => '{oups', setItem: () => {} },
+  };
+  for (const [name, storage] of Object.entries(broken)) {
+    const { options, advance } = world({ storage });
+    const source = createSource({ key: 'x', load, every: 60 }, options);
+    source.setActive(true);
+    await advance(1);
+    assert.deepEqual([source.state.data, source.state.failing], [[1], false], name);
+  }
+  // Page rouverte : la copie sert tout de suite, sans nouvelle lecture avant son heure.
+  const storage = memory();
+  const first = world({ storage });
+  const source = createSource({ key: 'x', load, every: 600 }, first.options);
+  source.setActive(true);
+  await first.advance(1);
+  let calls = 0;
+  const second = world({ storage });
+  const again = createSource({ key: 'x', load: async () => { calls += 1; return [2]; }, every: 600 }, second.options);
+  assert.deepEqual(again.state.data, [1]);
+  again.setActive(true);
+  await second.advance(599);
+  assert.equal(calls, 0);
+  await second.advance(2);
+  assert.equal(calls, 1);
+});
+
+test('une erreur d’affichage ne touche ni la lecture ni les autres vues', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { options, advance } = world();
+  const source = createSource({ load: async () => [1], every: 60 }, options);
+  let drawn = 0;
+  source.subscribe(() => { throw new Error('rendu'); });
+  source.subscribe(() => { drawn += 1; });
+  source.setActive(true);
+  await advance(61);
+  assert.deepEqual([source.state.failing, drawn], [false, 4]);
+});
+
+test('un champ absent devient inconnu, jamais une bonne nouvelle', () => {
+  const view = parseRivers('{"stations":[{"id":"a"},null,{"level":3}]}');
+  assert.deepEqual(view.levels, { ok: null, failing: true });
+  assert.deepEqual(view.stations.map(({ id, level, ts }) => [id, level, ts]), [['a', null, null]]);
+  assert.equal(parseWeather(weather).day.pressureTrend, null);
+  assert.equal(parseWeather('{"station":null}').station, null);
+});
+
+test('n’affirme la surveillance que si les niveaux sont lus', () => {
+  const thresholds = [{ label: 'Seuil', value: 5, color: 'red', alert: true }];
+  const view = (ok, station) => ({ levels: { ok, failing: false }, stations: station ? [{ level: 1, ts: START, tier: 0, thresholds, ...station }] : [] });
+  assert.equal(watching(null, START), null);
+  assert.equal(watching(view(null), START), false); // la Ville refuse la lecture
+  assert.equal(watching(view(START, {}), START), true);
+  assert.equal(watching(view(START - 3600, {}), START), false);
+  assert.equal(watching(view(START, { ts: START - 4 * 3600 }), START), false);
+  assert.equal(watching(view(START, { thresholds: [] }), START), false);
+});
+
+/** Vrai serveur d'app, vraie réception du hub, faux AcuRite ; seules les sources externes sont simulées. */
+async function server(fetcher) {
+  const quiet = { error() {} };
+  const store = openStore(':memory:');
+  const relayed = [];
+  const acurite = http.createServer((req, res) => { relayed.push(req.url); res.end('{"timezone":"-05:00"}'); });
+  const listen = async (one) => { servers.push(one); one.listen(0, '127.0.0.1'); await once(one, 'listening'); return `http://127.0.0.1:${one.address().port}`; };
+  const config = { ...loadConfig({}), forward: true, forwardUrl: await listen(acurite) };
+  const app = await listen(createAppServer(config, store, quiet));
+  const hub = await listen(createIngestServer(config, store, quiet));
+  return {
+    app, relayed, rivers: createRivers(store, { fetcher, log: quiet }), tides: createTides(store, { fetcher, log: quiet }),
+    send: () => fetch(`${hub}/weatherstation/updateweatherstation?dateutc=now&id=24C86EAAAAAA&mt=Atlas&sensor=00000001&tempf=50&humidity=60&baromin=30`, { method: 'POST' }),
+  };
+}
+
+test('serveur : une source externe muette ne retarde ni l’app, ni le hub, ni le relais AcuRite', async () => {
+  const { app, relayed, rivers, tides, send } = await server(hang);
+  rivers.refresh();
+  tides.refresh();
+  const start = performance.now();
+  assert.equal((await send()).status, 200);
+  assert.equal(relayed.length, 1);
+  const { station } = await (await fetch(`${app}/api/weather`)).json();
+  assert.equal(station.temp_c, 10);
+  for (const path of ['rivers', 'rivers/brief', 'tides']) assert.equal((await fetch(`${app}/api/${path}`)).status, 200);
+  assert.ok(performance.now() - start < 1000);
+});
+
+test('serveur : chaque panne externe est notée, sans erreur non gérée', async () => {
+  for (const [failure, answer] of Object.entries(FAILURES)) {
+    if (answer === hang) continue; // coupé par AbortSignal.timeout dans le vrai fetch
+    const { app, rivers, tides, send } = await server(async () => answer());
+    await Promise.all([rivers.refresh(), tides.refresh()]);
+    const view = await (await fetch(`${app}/api/rivers`)).json();
+    assert.deepEqual([view.levels, view.cameras.every((camera) => camera.failing)], [{ ok: null, failing: true }, true], failure);
+    assert.ok((await (await fetch(`${app}/api/tides`)).json()).stations.every((station) => station.failing), failure);
+    assert.equal((await send()).status, 200, failure);
+  }
+});
