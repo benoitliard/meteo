@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Installe ou met à jour la station météo sur Ubuntu 24.04. Lancé sur le serveur par deploy.sh.
+# Le code doit déjà être dans /opt/meteo. Le script peut être relancé sans danger.
+set -euo pipefail
+
+: "${APP_DOMAIN:?}" "${HUB_DOMAIN:?}" "${HUB_ID:?}" "${LATITUDE:?}" "${LONGITUDE:?}"
+export DEBIAN_FRONTEND=noninteractive
+
+echo '== Paquets'
+# Au premier démarrage, Ubuntu installe encore ses propres mises à jour.
+if command -v cloud-init >/dev/null; then cloud-init status --wait >/dev/null || true; fi
+echo 'DPkg::Lock::Timeout "300";' > /etc/apt/apt.conf.d/90meteo-lock
+apt-get update -qq
+apt-get install -y -qq ca-certificates curl gnupg nginx libnginx-mod-stream certbot sqlite3 ufw >/dev/null
+if ! node --version 2>/dev/null | grep -q '^v24\.'; then
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/nodesource.gpg
+  echo 'deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main' \
+    > /etc/apt/sources.list.d/nodesource.list
+  apt-get update -qq
+  apt-get install -y -qq nodejs >/dev/null
+fi
+
+echo '== Mémoire d’échange (petit serveur)'
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  swapon /swapfile
+fi
+
+echo '== Pare-feu'
+ufw allow OpenSSH >/dev/null
+ufw allow 80/tcp >/dev/null
+ufw allow 443/tcp >/dev/null
+ufw --force enable >/dev/null
+
+echo '== Application'
+id meteo >/dev/null 2>&1 || useradd --system --home-dir /var/lib/meteo --shell /usr/sbin/nologin meteo
+install -d -o meteo -g meteo -m 700 /var/lib/meteo
+install -d -o root -g meteo -m 750 /etc/meteo
+(cd /opt/meteo && npm ci --omit=dev --no-audit --no-fund --silent)
+
+# Les secrets sont créés une seule fois, sur le serveur.
+if [ ! -f /etc/meteo/env ]; then
+  (umask 077; cat > /etc/meteo/env <<EOF
+APP_PASSWORD=$(openssl rand -hex 8)
+SESSION_SECRET=$(openssl rand -hex 32)
+EOF
+  )
+fi
+cat > /etc/meteo/config <<EOF
+NODE_ENV=production
+TZ=America/Toronto
+HUB_ID=$HUB_ID
+LATITUDE=$LATITUDE
+LONGITUDE=$LONGITUDE
+FORWARD_ACURITE=1
+DB_PATH=/var/lib/meteo/meteo.db
+APP_HOST=127.0.0.1
+APP_PORT=8080
+TRUST_PROXY=1
+INGEST_HOST=127.0.0.1
+INGEST_PORT=8443
+INGEST_TLS_CERT=/etc/meteo/hub-cert.pem
+INGEST_TLS_KEY=/etc/meteo/hub-key.pem
+EOF
+
+echo '== Certificats'
+install -d /var/www/certbot /etc/letsencrypt/renewal-hooks/deploy
+cat > /etc/nginx/sites-available/meteo-http <<EOF
+server {
+  listen 80 default_server;
+  listen [::]:80 default_server;
+  location /.well-known/acme-challenge/ { root /var/www/certbot; }
+  location / { return 301 https://$APP_DOMAIN\$request_uri; }
+}
+EOF
+rm -f /etc/nginx/sites-enabled/default
+ln -sf /etc/nginx/sites-available/meteo-http /etc/nginx/sites-enabled/meteo-http
+nginx -t -q
+systemctl enable nginx
+systemctl restart nginx
+
+# Copie le certificat du hub là où l'app peut le lire, à l'installation et à chaque renouvellement.
+cat > /etc/letsencrypt/renewal-hooks/deploy/meteo <<EOF
+#!/bin/sh
+set -e
+install -o root -g meteo -m 640 /etc/letsencrypt/live/$HUB_DOMAIN/fullchain.pem /etc/meteo/hub-cert.pem
+install -o root -g meteo -m 640 /etc/letsencrypt/live/$HUB_DOMAIN/privkey.pem /etc/meteo/hub-key.pem
+systemctl try-restart meteo
+systemctl reload nginx
+EOF
+chmod 755 /etc/letsencrypt/renewal-hooks/deploy/meteo
+CERTBOT=(certbot certonly --webroot -w /var/www/certbot --non-interactive --agree-tos
+  --register-unsafely-without-email --keep-until-expiring)
+"${CERTBOT[@]}" --cert-name "$APP_DOMAIN" -d "$APP_DOMAIN"
+# RSA : le vieux TLS du hub pourrait refuser un certificat ECDSA.
+"${CERTBOT[@]}" --cert-name "$HUB_DOMAIN" -d "$HUB_DOMAIN" --key-type rsa
+/etc/letsencrypt/renewal-hooks/deploy/meteo
+
+echo '== Service'
+cat > /etc/systemd/system/meteo.service <<EOF
+[Unit]
+Description=Station météo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=meteo
+WorkingDirectory=/opt/meteo
+EnvironmentFile=/etc/meteo/config
+EnvironmentFile=/etc/meteo/env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/meteo
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable meteo
+systemctl restart meteo
+
+echo '== Nginx'
+# Le port 443 est partagé. Le nom de l'app mène à l'app. Tout le reste, y compris un hub
+# qui n'annonce aucun nom, va directement à la réception, qui gère TLS 1.1 elle-même.
+cat > /etc/nginx/modules-enabled/99-meteo-stream.conf <<EOF
+stream {
+  map \$ssl_preread_server_name \$meteo_backend {
+    $APP_DOMAIN 127.0.0.1:8444;
+    default     127.0.0.1:8445;
+  }
+  server {
+    listen 443;
+    listen [::]:443;
+    ssl_preread on;
+    proxy_protocol on; # transmet l'adresse du visiteur à l'app
+    proxy_pass \$meteo_backend;
+  }
+  server { # retire l'en-tête PROXY, que la réception ne connaît pas
+    listen 127.0.0.1:8445 proxy_protocol;
+    proxy_pass 127.0.0.1:8443;
+  }
+}
+EOF
+cat > /etc/nginx/sites-available/meteo-app <<EOF
+server {
+  listen 127.0.0.1:8444 ssl proxy_protocol;
+  server_name $APP_DOMAIN;
+  ssl_certificate /etc/letsencrypt/live/$APP_DOMAIN/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$APP_DOMAIN/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  set_real_ip_from 127.0.0.1;
+  real_ip_header proxy_protocol;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+  location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+  }
+}
+EOF
+ln -sf /etc/nginx/sites-available/meteo-app /etc/nginx/sites-enabled/meteo-app
+nginx -t -q
+systemctl restart nginx
+
+echo '== Copie quotidienne de la base (7 jours)'
+install -d -m 700 /var/backups/meteo
+cat > /etc/cron.daily/meteo-backup <<'EOF'
+#!/bin/sh
+set -e
+sqlite3 /var/lib/meteo/meteo.db ".timeout 10000" ".backup /var/backups/meteo/meteo-$(date +%u).db"
+EOF
+chmod 755 /etc/cron.daily/meteo-backup
+
+for _ in $(seq 20); do
+  if curl -fsS -o /dev/null http://127.0.0.1:8080/ 2>/dev/null; then
+    echo "Prêt : https://$APP_DOMAIN"
+    exit 0
+  fi
+  sleep 1
+done
+echo 'L’app ne répond pas. Voir : journalctl -u meteo -n 50' >&2
+exit 1

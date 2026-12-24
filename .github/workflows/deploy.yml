@@ -1,0 +1,45 @@
+name: Tests et déploiement
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    # Inactif tant que la variable SERVER n'existe pas dans les réglages du dépôt.
+    if: github.ref == 'refs/heads/main' && vars.SERVER != ''
+    runs-on: ubuntu-24.04
+    concurrency: deploy
+    steps:
+      - uses: actions/checkout@v7
+      - name: Clé SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
+          printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
+      - run: deploy/deploy.sh
+        env:
+          SSH_KEY: ~/.ssh/deploy
+          SERVER: ${{ vars.SERVER }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          HUB_DOMAIN: ${{ vars.HUB_DOMAIN }}
+          HUB_ID: ${{ secrets.HUB_ID }}
+          LATITUDE: ${{ secrets.LATITUDE }}
+          LONGITUDE: ${{ secrets.LONGITUDE }}

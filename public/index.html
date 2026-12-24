@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma météo</title>
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Météo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Ma météo</h1>
+  <label for="password">Mot de passe</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Se connecter</button>
+  <p id="login-error" role="alert"></p>
+</form>
+
+<main id="weather" hidden>
+  <p id="notice" role="status" hidden></p>
+  <header>
+    <div>
+      <p id="temp"></p>
+      <p id="feels"></p>
+    </div>
+    <div id="sky"></div>
+  </header>
+  <dl id="extremes"></dl>
+  <dl id="tiles"></dl>
+  <fieldset id="ranges">
+    <legend class="sr">Période des graphiques</legend>
+    <label><input type="radio" name="hours" value="24" checked><span>24 h</span></label>
+    <label><input type="radio" name="hours" value="168"><span>7 jours</span></label>
+    <label><input type="radio" name="hours" value="720"><span>30 jours</span></label>
+  </fieldset>
+  <div id="charts"></div>
+  <p id="updated"></p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
