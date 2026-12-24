@@ -348,6 +348,8 @@ export const TEXTS = {
   'Échelle publiée par la Ville : le trait marque le niveau, chaque couleur commence à un seuil.': [
     'Scale published by the Town: the mark shows the level, each color starts at a threshold.',
     'Escala publicada por la ciudad: la marca indica el nivel, cada color empieza en un umbral.'],
+  'Sous l’échelle': ['Below the scale', 'Por debajo de la escala'],
+  'Au-dessus de l’échelle': ['Above the scale', 'Por encima de la escala'],
   Graphiques: ['Charts', 'Gráficos'],
   Niveau: ['Level', 'Nivel'],
   'Mesures, 7 jours': ['Measurements, 7 days', 'Mediciones, 7 días'],

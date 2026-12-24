@@ -307,6 +307,8 @@ export const ARABIC = {
   '{n} stations, selon les dernières mesures de la Ville.': 'عدد المحطات: {n}، حسب آخر قياسات البلدية.',
   'État inconnu pour {n} : mesure absente ou vieille de plus de 3 h.': 'محطات حالتها غير معروفة: {n}. القياس غائب أو مضى عليه أكثر من 3 ساعات.',
   'Échelle publiée par la Ville : le trait marque le niveau, chaque couleur commence à un seuil.': 'المقياس الذي تنشره البلدية: العلامة تبيّن المنسوب، وكل لون يبدأ عند عتبة.',
+  'Sous l’échelle': 'تحت المقياس',
+  'Au-dessus de l’échelle': 'فوق المقياس',
   Graphiques: 'الرسوم البيانية',
   Niveau: 'المنسوب',
   'Mesures, 7 jours': 'القياسات، 7 أيام',

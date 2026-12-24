@@ -283,16 +283,17 @@ function thresholdList(station) {
 
 /**
  * Échelle que la Ville publie pour la station. Chaque couleur commence à un seuil ; le trait marque le niveau.
- * Hors de cette échelle, une barre tromperait : seuls les chiffres restent.
+ * Hors de cette échelle, le trait reste au bout, et un texte le dit.
  */
 function gauge({ level, min, max, thresholds }) {
-  if (min === null || max === null || max <= min || level < min || level > max) return [];
+  if (min === null || max === null || max <= min) return [];
+  const outside = level < min ? tr('Sous l’échelle') : level > max ? tr('Au-dessus de l’échelle') : '';
   const zones = thresholds.filter((t) => t.alert && t.value < max).sort((a, b) => a.value - b.value);
   const percent = (value) => `${(((value - min) / (max - min)) * 100).toFixed(1)}%`;
   return [
     el('div', { class: 'gauge', 'aria-hidden': 'true' }, ...zones.map((t) => el('i', { style: `left: ${percent(Math.max(min, t.value))}; background: ${tint(t)}` })),
-      el('u', { style: `left: ${percent(level)}` })),
-    el('div', { class: 'ends', 'aria-hidden': 'true' }, el('span', {}, metres(min)), el('span', {}, metres(max))),
+      el('u', { style: `left: ${percent(Math.min(max, Math.max(min, level)))}` })),
+    el('div', { class: 'ends', 'aria-hidden': 'true' }, el('span', {}, metres(min)), el('span', {}, outside), el('span', {}, metres(max))),
   ];
 }
 
