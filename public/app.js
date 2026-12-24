@@ -127,23 +127,38 @@ $('share').addEventListener('click', async () => {
   setTimeout(() => { label.textContent = tr('Partager l’app'); }, 5000);
 });
 
-// Une app restée en arrière-plan garde son ancien code : à son retour, elle se recharge si le serveur a une autre version.
-const CHECK = 60 * 60 * 1000; // ms entre deux vérifications
+// Une app gardée en arrière-plan, ou ouverte sur sa copie, a un ancien code : à l'ouverture et à chaque retour,
+// elle se recharge si le serveur a une autre version. Si la personne l'utilise déjà, elle se recharge en quittant l'écran.
+const CHECK = 60 * 1000; // ms entre deux vérifications
 const LATE = 3000; // ms : plus tard, la personne utilise déjà l'app
 const version = document.querySelector('meta[name="version"]')?.content;
 let checked = -Infinity;
 let touched = false; // la personne a touché l'app depuis son retour
+let stale = false; // une autre version attend
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) return;
-  touched = false;
+const busy = () => document.querySelector(':popover-open, dialog[open]');
+async function checkVersion(opening) {
   if (!version || Date.now() - checked < CHECK) return;
   try {
     const response = await fetch('api/version', { signal: AbortSignal.timeout(LATE) });
     if (!response.ok) return;
     const { version: latest } = await response.json();
-    if (latest === version) checked = Date.now();
-    else if (latest && !touched && !document.hidden && !document.querySelector(':popover-open, dialog[open]')) location.reload();
+    checked = Date.now();
+    if (!latest || latest === version) return;
+    // Sur un réseau lent, la page rechargée peut encore venir de la copie : jamais deux fois de suite.
+    if (opening && sessionStorage.getItem('rechargée') === latest) return;
+    sessionStorage.setItem('rechargée', latest);
+    if (touched || document.hidden || busy()) stale = true;
+    else location.reload();
   } catch { /* hors connexion : prochain retour */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (stale && !busy()) location.reload();
+    return;
+  }
+  touched = false;
+  checkVersion(false);
 });
+checkVersion(true);
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // l'app marche aussi sans lui
