@@ -1,16 +1,17 @@
 // Relevé de la station : cinq mesures empilées sur une seule échelle de temps, avec un seul curseur.
 import { el, timeTicks } from './chart.js';
 import { number } from './format.js';
+import { tr } from './lang.js';
 
 const LEFT = 2;
 const RIGHT = 62; // place de la valeur, à droite
 // hauteurs en px ; `points` : une courbe par clé, `bars` : la pluie, qui a ses propres intervalles
 const LANES = [
-  { name: 'Température', unit: '°C', key: 'temp', band: ['tempMin', 'tempMax'], decimals: 1, height: 104, span: 4, zero: true },
-  { name: 'Pluie', unit: 'mm', key: 'amount', bars: true, decimals: 1, height: 56, floor: 0, span: 2 },
-  { name: 'Vent et rafales', unit: 'km/h', key: 'wind', more: 'gust', decimals: 0, height: 62, floor: 0, span: 10 },
-  { name: 'Humidité', unit: '%', key: 'humidity', decimals: 0, height: 50, span: 20 },
-  { name: 'Pression', unit: 'kPa', key: 'pressure', decimals: 1, height: 60, span: 1 },
+  { name: tr('Température'), unit: '°C', key: 'temp', band: ['tempMin', 'tempMax'], decimals: 1, height: 104, span: 4, zero: true },
+  { name: tr('Pluie'), unit: 'mm', key: 'amount', bars: true, decimals: 1, height: 56, floor: 0, span: 2 },
+  { name: tr('Vent et rafales'), unit: 'km/h', key: 'wind', more: 'gust', decimals: 0, height: 62, floor: 0, span: 10 },
+  { name: tr('Humidité'), unit: '%', key: 'humidity', decimals: 0, height: 50, span: 20 },
+  { name: tr('Pression'), unit: 'kPa', key: 'pressure', decimals: 1, height: 60, span: 1 },
 ];
 const GAP = 44; // titre de chaque mesure
 const TOTAL = LANES.reduce((y, { height }) => y + GAP + height, 0);
@@ -42,7 +43,7 @@ export function createRecord(view, points, rain, total, onHover) {
 
   const readout = el('p', { class: 'readout', 'aria-live': 'polite' });
   const svg = el('svg', { role: 'img', tabindex: 0, 'data-keep': 'relevé', height: HEIGHT,
-    'aria-label': 'Relevé : température, pluie, vent, humidité et pression. Flèches gauche et droite pour lire les valeurs. Un tableau suit.' });
+    'aria-label': tr('Relevé : température, pluie, vent, humidité et pression. Flèches gauche et droite pour lire les valeurs. Un tableau suit.') });
   const card = el('div', { class: 'record' }, readout, svg, table(points, rain, view));
   let width = 0;
   let cursor;
@@ -71,11 +72,11 @@ export function createRecord(view, points, rain, total, onHover) {
     const { name, unit, key, more, band, bars, rows, range, decimals, y, base, low, high } = lane;
     const right = width - RIGHT;
     const nodes = [
-      el('text', { class: 'k', x: LEFT, y: lane.top - 12 }, `${name}, ${unit}${bars ? (view.hours === 24 ? ' par heure' : ' par jour') : ''}`),
+      el('text', { class: 'k', x: LEFT, y: lane.top - 12 }, !bars ? `${name}, ${unit}` : tr(view.hours === 24 ? '{name}, {unit} par heure' : '{name}, {unit} par jour', { name, unit })),
       el('line', { class: 'axis', x1: LEFT, x2: right, y1: base, y2: base }),
     ];
-    if (!range) return [...nodes, el('text', { x: LEFT, y: base - 14 }, 'Aucune mesure pour cette période')];
-    nodes.push(el('text', { x: width, y: lane.top - 12, 'text-anchor': 'end' }, bars ? `max. ${number(range[1], decimals)}` : `${number(range[0], decimals)} à ${number(range[1], decimals)}`));
+    if (!range) return [...nodes, el('text', { x: LEFT, y: base - 14 }, tr('Aucune mesure pour cette période'))];
+    nodes.push(el('text', { x: width, y: lane.top - 12, 'text-anchor': 'end' }, bars ? tr('max. {v}', { v: number(range[1], decimals) }) : tr('{low} à {high}', { low: number(range[0], decimals), high: number(range[1], decimals) })));
     if (lane.zero && low < 0 && high > 0) nodes.push(el('line', { class: 'zero', x1: LEFT, x2: right, y1: y(0), y2: y(0) }), el('text', { x: right + 6, y: y(0) + 4 }, '0°'));
     if (band) {
       nodes.push(el('path', { style: 'fill: var(--soft); fill-opacity: .22', d: runs(rows, band[0])
@@ -102,14 +103,15 @@ export function createRecord(view, points, rain, total, onHover) {
       const at = Math.min(base - 2, Math.max(lane.top + 10, y(row[key]) + 5));
       const mark = t === null || bars ? [] : [el('circle', { cx: x(center(row)), cy: y(row[key]), r: 4, style: 'fill: var(--ink); stroke: var(--page); stroke-width: 2px' })];
       return [...mark, el('text', { class: 'k', x: width, y: at, 'text-anchor': 'end' }, number(row[key], decimals)),
-        ...(more && t !== null && row[more] !== null ? [el('text', { x: width, y: at + 15 > base ? at - 17 : at + 15, 'text-anchor': 'end' }, `raf. ${number(row[more], decimals)}`)] : [])];
+        ...(more && t !== null && row[more] !== null ? [el('text', { x: width, y: at + 15 > base ? at - 17 : at + 15, 'text-anchor': 'end' }, tr('raf. {v}', { v: number(row[more], decimals) }))] : [])];
     });
   }
 
   /** Les mêmes valeurs, en mots, pour un lecteur d'écran. */
   const spoken = (row) => lanes.map(({ name, unit, key, more, bars, decimals, rows }) => {
     const at = bars ? rows.find((one) => center(row) >= one.t && center(row) < one.end) : row;
-    return `, ${name} : ${number(at?.[key] ?? null, decimals)}${more ? ` et ${number(row[more], decimals)}` : ''} ${unit}`;
+    const v = number(at?.[key] ?? null, decimals);
+    return `, ${tr('{name} : {v} {unit}', { name, unit, v: more ? tr('{v} et {w}', { v, w: number(row[more], decimals) }) : v })}`;
   }).join('');
 
   function select(i) {
@@ -160,16 +162,16 @@ export function createRecord(view, points, rain, total, onHover) {
 }
 
 function table(points, rain, view) {
-  const details = el('details', { 'data-keep': 'tableau relevé' }, el('summary', {}, 'Voir les tableaux'));
+  const details = el('details', { 'data-keep': 'tableau relevé' }, el('summary', {}, tr('Voir les tableaux')));
   const build = (caption, heads, rows) => el('div', { class: 'table', tabindex: 0 }, el('table', {}, el('caption', {}, caption),
     el('thead', {}, el('tr', {}, ...heads.map((head) => el('th', { scope: 'col' }, head)))),
     el('tbody', {}, ...rows.toReversed().map((cells) => el('tr', {}, ...cells.map((cell) => el('td', {}, cell)))))));
   details.addEventListener('toggle', () => {
     if (!details.open || details.children.length > 1) return;
     details.append(
-      build('Mesures', ['Heure', '°C', 'Vent, km/h', 'Rafales', 'Humidité, %', 'kPa'], points.map((p) => [
+      build(tr('Mesures'), [tr('Heure'), '°C', tr('Vent, km/h'), tr('Rafales'), tr('Humidité, %'), 'kPa'], points.map((p) => [
         p.label, number(p.temp, 1), number(p.wind), number(p.gust), number(p.humidity), number(p.pressure, 1)])),
-      build(view.hours === 24 ? 'Pluie par heure' : 'Pluie par jour', [view.hours === 24 ? 'Heure' : 'Jour', 'mm'], rain.map((r) => [r.label, number(r.amount, 1)])));
+      build(tr(view.hours === 24 ? 'Pluie par heure' : 'Pluie par jour'), [view.hours === 24 ? tr('Heure') : tr('Jour'), 'mm'], rain.map((r) => [r.label, number(r.amount, 1)])));
   });
   return details;
 }

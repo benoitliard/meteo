@@ -1,6 +1,7 @@
 // Abonnement aux notifications d'alerte, sur cet appareil seulement.
 import { paint } from './block.js';
 import { el } from './chart.js';
+import { lang, tr } from './lang.js';
 import { HttpError, createSource, get } from './source.js';
 
 const SUPPORTED = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -48,19 +49,19 @@ export function createPushCard(box) {
   function content() {
     // Un abonné peut toujours se désabonner, même en panne.
     if (kind === 'on') {
-      const stop = button('Désactiver', disable, true);
-      if (note) return card('Alertes activées sur cet appareil', note, stop);
-      if (watch === false) return card('Surveillance interrompue', 'L’app ne peut pas lire les niveaux de la Ville. Aucune alerte ne peut partir pour le moment. Suis les avis officiels de la Ville.', stop);
-      if (watch === null) return card('Alertes activées sur cet appareil', 'Impossible de vérifier la surveillance pour le moment.', stop);
-      return card('Alertes activées sur cet appareil', 'Un message peut arriver en retard : inscris-toi aussi aux alertes officielles de la Ville.', stop);
+      const stop = button(tr('Désactiver'), disable, true);
+      if (note) return card(tr('Alertes activées sur cet appareil'), note, stop);
+      if (watch === false) return card(tr('Surveillance interrompue'), tr('L’app ne peut pas lire les niveaux de la Ville. Aucune alerte ne peut partir pour le moment. Suis les avis officiels de la Ville.'), stop);
+      if (watch === null) return card(tr('Alertes activées sur cet appareil'), tr('Impossible de vérifier la surveillance pour le moment.'), stop);
+      return card(tr('Alertes activées sur cet appareil'), tr('Un message peut arriver en retard : inscris-toi aussi aux alertes officielles de la Ville.'), stop);
     }
     const key = source.state.data?.key;
     if (!key || kind === null || kind === 'none') return [];
-    if (watch === false) return card('Alertes suspendues', 'L’app ne peut pas lire les niveaux de la Ville. L’abonnement reviendra quand la lecture marchera.');
+    if (watch === false) return card(tr('Alertes suspendues'), tr('L’app ne peut pas lire les niveaux de la Ville. L’abonnement reviendra quand la lecture marchera.'));
     if (watch === null) return [];
-    if (kind === 'iphone') return card('Alertes sur ton iPhone', 'Touche Partager, puis « Sur l’écran d’accueil ». Ouvre ensuite l’app avec sa nouvelle icône pour activer les alertes.');
-    if (kind === 'blocked') return card('Notifications bloquées', 'Autorise les notifications de ce site dans les réglages de ton appareil, puis rouvre l’app.');
-    return card('Alertes sur cet appareil', note || 'Un message arrive quand une rivière atteint un seuil de la Ville, même si l’app est fermée. Sans nom ni courriel.', button('Activer les alertes', () => enable(key)));
+    if (kind === 'iphone') return card(tr('Alertes sur ton iPhone'), tr('Touche Partager, puis « Sur l’écran d’accueil ». Ouvre ensuite l’app avec sa nouvelle icône pour activer les alertes.'));
+    if (kind === 'blocked') return card(tr('Notifications bloquées'), tr('Autorise les notifications de ce site dans les réglages de ton appareil, puis rouvre l’app.'));
+    return card(tr('Alertes sur cet appareil'), note || tr('Un message arrive quand une rivière atteint un seuil de la Ville, même si l’app est fermée. Sans nom ni courriel.'), button(tr('Activer les alertes'), () => enable(key)));
   }
   function render() {
     paint(box, content);
@@ -77,7 +78,7 @@ export function createPushCard(box) {
       const registration = await within(navigator.serviceWorker.ready, 10_000);
       const created = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       try {
-        await post('subscribe', created);
+        await post('subscribe', { ...created.toJSON(), lang });
       } catch (error) {
         await created.unsubscribe();
         throw error;
@@ -85,7 +86,7 @@ export function createPushCard(box) {
       subscription = created;
       set('on');
     } catch {
-      set('off', 'L’activation n’a pas marché. Réessaie dans quelques minutes.');
+      set('off', tr('L’activation n’a pas marché. Réessaie dans quelques minutes.'));
     }
   }
 
@@ -97,7 +98,7 @@ export function createPushCard(box) {
       subscription = null;
       set('off');
     } catch {
-      set('on', 'La désactivation n’a pas marché. Réessaie, ou bloque les notifications dans les réglages de ton appareil.');
+      set('on', tr('La désactivation n’a pas marché. Réessaie, ou bloque les notifications dans les réglages de ton appareil.'));
     }
   }
 
@@ -107,8 +108,8 @@ export function createPushCard(box) {
     subscription = await registration.pushManager.getSubscription();
     if (!subscription || Notification.permission !== 'granted') return set('off');
     set('on');
-    // Répare un abonnement que le serveur aurait perdu.
-    post('subscribe', subscription).catch((error) => {
+    // Répare un abonnement que le serveur aurait perdu, et lui donne la langue choisie.
+    post('subscribe', { ...subscription.toJSON(), lang }).catch((error) => {
       if (error.message === '400') return subscription?.unsubscribe().then(() => set('off'));
     }).catch(() => {});
   }

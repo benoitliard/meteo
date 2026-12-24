@@ -222,14 +222,18 @@ export function openStore(path) {
     if (!readKeys.get()) insertKeys.run(JSON.stringify(create()));
     return JSON.parse(readKeys.get());
   }
+  // Abonnés d'avant le choix de langue : français.
+  if (!db.pragma('table_info(push_subscribers)').some(({ name }) => name === 'lang')) {
+    db.exec("ALTER TABLE push_subscribers ADD COLUMN lang TEXT NOT NULL DEFAULT 'fr'");
+  }
   const insertSubscriber = db.prepare(`
-    INSERT INTO push_subscribers (endpoint, p256dh, auth, since) VALUES (?, ?, ?, ?)
-    ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`);
-  const addSubscriber = ({ endpoint, keys }, ts) => insertSubscriber.run(endpoint, keys.p256dh, keys.auth, ts);
+    INSERT INTO push_subscribers (endpoint, p256dh, auth, since, lang) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, lang = excluded.lang`);
+  const addSubscriber = ({ endpoint, keys, lang = 'fr' }, ts) => insertSubscriber.run(endpoint, keys.p256dh, keys.auth, ts, lang);
   const findSubscriber = db.prepare('SELECT 1 FROM push_subscribers WHERE endpoint = ?').pluck();
   const deleteSubscriber = db.prepare('DELETE FROM push_subscribers WHERE endpoint = ?');
   const countSubscribers = db.prepare('SELECT count(*) FROM push_subscribers').pluck();
-  const allSubscribers = db.prepare('SELECT endpoint, p256dh, auth FROM push_subscribers');
+  const allSubscribers = db.prepare('SELECT endpoint, p256dh, auth, lang FROM push_subscribers');
   const readNotified = db.prepare('SELECT tier, sent_tier AS sentTier, sent_at AS sentAt FROM river_notified WHERE station = ?');
   const writeNotified = db.prepare('INSERT OR REPLACE INTO river_notified (station, tier, sent_tier, sent_at) VALUES (?, ?, ?, ?)');
 
@@ -240,7 +244,7 @@ export function openStore(path) {
     hasSubscriber: (endpoint) => findSubscriber.get(endpoint) === 1,
     removeSubscriber: (endpoint) => deleteSubscriber.run(endpoint),
     subscriberCount: () => countSubscribers.get(),
-    subscribers: () => allSubscribers.all().map(({ endpoint, ...keys }) => ({ endpoint, keys })),
+    subscribers: () => allSubscribers.all().map(({ endpoint, lang, ...keys }) => ({ endpoint, keys, lang })),
     notified: (station) => readNotified.get(station) ?? { tier: 0, sentTier: 0, sentAt: 0 },
     setNotified: (station, { tier, sentTier, sentAt }) => writeNotified.run(station, tier, sentTier, sentAt),
     save, saveMany, current, history, lastDay, recentSky,

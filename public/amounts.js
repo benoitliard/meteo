@@ -1,5 +1,6 @@
 // Quantités de pluie et de neige par heure : le total officiel, réparti selon le modèle HRDPS-WEonG.
 // Sans DOM : importé aussi par les tests.
+import { lang, labelOf, locale, officialOf, tr } from './lang.js';
 import { createSource, get } from './source.js';
 
 const HOUR = 3600;
@@ -31,15 +32,18 @@ export function parsePrecipitation(forecast, issued) {
   const value = fr(accumulation?.amount?.value);
   const exact = spans.filter(({ kinds }) => kinds.length === 1 && kinds[0] === kind);
   const shared = exact.length ? exact : spans.filter(({ kinds }) => kinds.includes(kind));
-  const total = kind && value > 0 && shared.length ? { kind, value, spans: shared, text: totalText(fr(textSummary), kind, value) } : null;
-  return { name: fr(forecast.period?.textForecastName), spans, total };
+  const total = kind && value > 0 && shared.length ? { kind, value, spans: shared, text: totalText(officialOf(textSummary), kind, value) } : null;
+  return { name: labelOf(forecast.period?.textForecastName), spans, total };
 }
 
+const RANGE = lang === 'fr' ? /^\S+(?: de (?:pluie|neige))?(?: prévue)? de (\d+(?:,\d+)?(?: à \d+(?:,\d+)?)? (?:mm|cm))\.?$/
+  : /^(?:(?:rain|snow)(?:fall)? )?amount (\d+(?:\.\d+)?(?: to \d+(?:\.\d+)?)? (?:mm|cm))\.?$/i;
 /** La fourchette officielle. Une phrase plus nuancée est gardée telle quelle. */
 function totalText(summary, kind, value) {
-  const range = summary?.match(/^\S+(?: de (?:pluie|neige))?(?: prévue)? de (\d+(?:,\d+)?(?: à \d+(?:,\d+)?)? (?:mm|cm))\.?$/)?.[1];
+  const range = summary?.match(RANGE)?.[1];
   if (summary && !range) return summary;
-  return `${range ?? `${String(value).replace('.', ',')} ${KINDS[kind][2]}`} de ${kind === 'rain' ? 'pluie' : 'neige'}`;
+  const amount = range ?? `${value.toLocaleString(locale)} ${KINDS[kind][2]}`;
+  return tr(kind === 'rain' ? '{amount} de pluie' : '{amount} de neige', { amount: lang === 'es' ? amount.replace(' to ', ' a ').replaceAll('.', ',') : amount });
 }
 
 /** Ce qu'il faut savoir d'une heure : sa part d'un total officiel, ou la valeur du modèle seule. */
@@ -52,8 +56,8 @@ export function planHour(hour, forecasts) {
   return forecast || hour.chance >= 50 ? { kinds: guess(hour) } : null;
 }
 
-function guess({ condition, temp }) {
-  const text = condition ?? '';
+function guess({ french, temp }) {
+  const text = french ?? '';
   if (/verglaç/i.test(text)) return ['freezing'];
   const [snow, rain] = [/neige/i.test(text), /pluie|bruine|orage|averses(?! de neige)/i.test(text)];
   if ((snow && rain) || Math.abs(temp) <= 1 || !(snow || rain)) return ['rain', 'snow'];

@@ -34,7 +34,7 @@ test('regroupe jour et nuit, et garde les textes officiels', () => {
   assert.match(city.days[0].day.text, /20 à 30 mm/);
   assert.equal(city.days[6].night, undefined);
   assert.equal(city.hours.length, 24);
-  assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', condition: 'Pluie parfois forte', chance: 100 });
+  assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', condition: 'Pluie parfois forte', french: 'Pluie parfois forte', chance: 100 });
 });
 
 test('un bulletin de soirée commence par la nuit', () => {
@@ -130,7 +130,7 @@ test('le service worker laisse passer les autres sites : les images radar ne s�
 });
 
 const RAIN = parseCity(fixture('ec-city.json'));
-const planAt = (iso, city = RAIN) => planHour({ t: at(iso), chance: 100, temp: 5, condition: 'Pluie' }, city.precipitation);
+const planAt = (iso, city = RAIN) => planHour({ t: at(iso), chance: 100, temp: 5, french: 'Pluie' }, city.precipitation);
 
 test('cale les heures du bulletin sur 0 h UTC du jour d’émission', () => {
   const [day, night, friday] = RAIN.precipitation;
@@ -171,9 +171,9 @@ test('sans total officiel : valeur du modèle seule, et inconnue plutôt que zé
   assert.deepEqual(amountsAt({ t }, plan, { [`freezing ${t}`]: 0.7 }, false), [{ kind: 'freezing', value: 0.7, model: true }]);
   assert.equal(amountsAt({ t }, plan, {}, false), null);
   assert.equal(amountsAt({ t }, plan, {}, true)[0].value, null);
-  assert.equal(planHour({ t, chance: 0, temp: 4, condition: 'Ensoleillé' }, []), null);
-  assert.deepEqual(planHour({ t, chance: 60, temp: 0, condition: 'Averses de neige' }, []), { kinds: ['rain', 'snow'] });
-  assert.deepEqual(planHour({ t, chance: 60, temp: -6, condition: 'Averses de neige' }, []), { kinds: ['snow'] });
+  assert.equal(planHour({ t, chance: 0, temp: 4, french: 'Ensoleillé' }, []), null);
+  assert.deepEqual(planHour({ t, chance: 60, temp: 0, french: 'Averses de neige' }, []), { kinds: ['rain', 'snow'] });
+  assert.deepEqual(planHour({ t, chance: 60, temp: -6, french: 'Averses de neige' }, []), { kinds: ['snow'] });
 });
 
 test('convertit les unités des couches et refuse une erreur XML au statut 200', () => {

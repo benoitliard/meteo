@@ -2,7 +2,8 @@
 import { parseTides } from './api.js';
 import { createView, paint, replace, trouble, waiting } from './block.js';
 import { createChart, el, icon } from './chart.js';
-import { ageText, number } from './format.js';
+import { ageText, atTime, clock, dayClock, number } from './format.js';
+import { tr } from './lang.js';
 import { createSource, get } from './source.js';
 import { dayWord, tideState } from './tide.js';
 
@@ -10,8 +11,6 @@ const HOUR = 3600;
 const $ = (id) => document.getElementById(id);
 const metres = (v) => `${number(v, 1)} m`;
 const seconds = () => Date.now() / 1000;
-const clock = new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayClock = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 const source = createSource({ key: 'marees-v2', load: get('api/tides', parseTides), every: 60, stamp: (data) => data.now ?? null });
 let hovering = false;
@@ -22,10 +21,10 @@ let drawnAt = 0;
 export const show = createView([source], () => {
   const { data, failing } = source.state;
   paint($('tides-notice'), () => (failing
-    ? [trouble(source, 'marees', data ? 'Serveur injoignable. Dernières données connues.' : 'Marées indisponibles pour le moment.')] : []));
+    ? [trouble(source, 'marees', tr(data ? 'Serveur injoignable. Dernières données connues.' : 'Marées indisponibles pour le moment.'))] : []));
   const box = $('tide-stations');
-  if (!data) return paint(box, () => (failing ? [] : [waiting('Lecture des marées…', 420)]));
-  if (!data.stations.length) return paint(box, () => [el('p', { class: 'when' }, 'Aucune donnée de marée pour le moment.')]);
+  if (!data) return paint(box, () => (failing ? [] : [waiting(tr('Lecture des marées…'), 420)]));
+  if (!data.stations.length) return paint(box, () => [el('p', { class: 'when' }, tr('Aucune donnée de marée pour le moment.'))]);
   // Pas de nouveau dessin sous le doigt. Les heures et la hauteur avancent chaque minute, même sans réseau.
   if ((hovering && drawn) || (data === drawn && seconds() - drawnAt < 60)) return;
   drawn = data;
@@ -41,7 +40,7 @@ function safeCard(station) {
     return card(station);
   } catch (error) {
     console.warn('Affichage :', error);
-    return el('section', { class: 'station tide' }, el('h3', {}, station.name ?? 'Station'), el('p', { class: 'when warn' }, 'Cette station ne peut pas être affichée pour le moment.'));
+    return el('section', { class: 'station tide' }, el('h3', {}, station.name ?? tr('Station')), el('p', { class: 'when warn' }, tr('Cette station ne peut pas être affichée pour le moment.')));
   }
 }
 
@@ -50,9 +49,8 @@ function card(station) {
   const state = tideState(station, now);
   return el('section', { class: 'station tide' },
     el('h3', {}, station.name),
-    el('p', { class: 'place' }, station.observed
-      ? `Prédiction et mesure, station ${station.code}, à environ 8 km de Cap-aux-Corbeaux`
-      : `Prédiction seulement, station ${station.code}`),
+    el('p', { class: 'place' }, tr(station.observed
+      ? 'Prédiction et mesure, station {code}, à environ 8 km de Cap-aux-Corbeaux' : 'Prédiction seulement, station {code}', { code: station.code })),
     ...summary(station, state, now),
     ...(station.observed ? measured(station, state.measure, now) : []),
     ...(station.predicted.length ? [chartOf(station, now)] : []));
@@ -60,29 +58,29 @@ function card(station) {
 
 function summary(station, { rising, height, next }, now) {
   if (rising === null) {
-    return [el('p', { class: 'when warn' }, station.failing || source.state.failing || station.predicted.length ? 'Prédictions indisponibles pour le moment.' : 'Première lecture des prédictions en cours.')];
+    return [el('p', { class: 'when warn' }, tr(station.failing || source.state.failing || station.predicted.length ? 'Prédictions indisponibles pour le moment.' : 'Première lecture des prédictions en cours.'))];
   }
   return [
-    el('p', { class: 'direction' }, icon(rising ? 'rising' : 'falling'), rising ? 'La marée monte' : 'La marée baisse'),
-    ...(height === null ? [] : [el('p', { class: 'when' }, `Hauteur prédite maintenant : ${metres(height)}`)]),
+    el('p', { class: 'direction' }, icon(rising ? 'rising' : 'falling'), tr(rising ? 'La marée monte' : 'La marée baisse')),
+    ...(height === null ? [] : [el('p', { class: 'when' }, tr('Hauteur prédite maintenant : {v}', { v: metres(height) }))]),
     el('dl', { class: 'next' }, ...next.map(({ t, v, high }) => el('div', {},
-      el('dt', {}, high ? 'Pleine mer' : 'Basse mer'),
-      el('dd', {}, clock.format(t * 1000)),
+      el('dt', {}, tr(high ? 'Pleine mer' : 'Basse mer')),
+      el('dd', {}, clock(t)),
       el('dd', { class: 'detail' }, `${dayWord(t, now)}, ${metres(v)}`)))),
   ];
 }
 
 function measured(station, measure, now) {
-  if (!measure) return [el('p', { class: 'when warn' }, station.measureFailing ? 'Mesure illisible pour le moment.' : 'Aucune mesure reçue.')];
+  if (!measure) return [el('p', { class: 'when warn' }, tr(station.measureFailing ? 'Mesure illisible pour le moment.' : 'Aucune mesure reçue.'))];
   const { t, v, gap, old } = measure;
-  const age = `il y a ${ageText(now - t)}`;
-  if (old) return [el('p', { class: 'when warn' }, `Mesure ancienne : ${metres(v)}, ${dayClock.format(t * 1000)}, ${age}`)];
+  const age = ageText(now - t);
+  if (old) return [el('p', { class: 'when warn' }, tr('Mesure ancienne : {v}, {when}, il y a {age}', { v: metres(v), when: dayClock(t), age }))];
   const cm = Math.round(Math.abs(gap ?? 0) * 100);
-  const compared = gap === null ? 'Écart avec la prédiction inconnu'
-    : cm < 5 ? 'Conforme à la prédiction' : `${cm} cm ${gap > 0 ? 'de plus' : 'de moins'} que la prédiction`;
+  const compared = gap === null ? tr('Écart avec la prédiction inconnu')
+    : cm < 5 ? tr('Conforme à la prédiction') : tr(gap > 0 ? '{cm} cm de plus que la prédiction' : '{cm} cm de moins que la prédiction', { cm });
   return [
     el('p', { class: 'state' }, compared),
-    el('p', { class: 'when' }, `Niveau mesuré : ${metres(v)} à ${clock.format(t * 1000)}, ${age}`),
+    el('p', { class: 'when' }, tr('Niveau mesuré : {v} {when}, il y a {age}', { v: metres(v), when: atTime(t), age })),
   ];
 }
 
@@ -90,10 +88,10 @@ function chartOf(station, now) {
   const [from, to] = station.observed ? [now - 24 * HOUR, now + 24 * HOUR] : [now - 6 * HOUR, now + 42 * HOUR];
   const levels = new Map(station.measured);
   const rows = station.predicted.filter(([t]) => t >= from && t <= to)
-    .map(([t, v]) => ({ t, end: t, predicted: v, measured: levels.get(t) ?? null, label: dayClock.format(t * 1000) }));
-  const series = [{ key: 'predicted', label: 'Prédiction', color: 'ink' }];
-  if (station.observed) series.push({ key: 'measured', label: 'Mesure', color: 'water' });
-  const chart = createChart({ id: `maree-${station.id}`, title: '48 heures', unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: 'Prédiction' },
+    .map(([t, v]) => ({ t, end: t, predicted: v, measured: levels.get(t) ?? null, label: dayClock(t) }));
+  const series = [{ key: 'predicted', label: tr('Prédiction'), color: 'ink' }];
+  if (station.observed) series.push({ key: 'measured', label: tr('Mesure'), color: 'water' });
+  const chart = createChart({ id: `maree-${station.id}`, title: tr('48 heures'), unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: tr('Prédiction') },
     { from, to, step: 900, hours: 48 }, (t) => { hovering = t !== null; chart.show(t); });
   charts.push(chart);
   return chart.card;

@@ -1,5 +1,6 @@
 // Éléments de page, icônes et graphiques SVG à courbes.
-import { number } from './format.js';
+import { hourText, monthDay, number, weekday } from './format.js';
+import { locale, tr } from './lang.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const HEIGHT = 160;
@@ -62,7 +63,7 @@ export function skyGlyph(name) {
   return el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, ...(SKY[name]?.slice(1) ?? []).map((d) => el('path', { d })));
 }
 
-export const skyText = (name) => SKY[name]?.[0] ?? null;
+export const skyText = (name) => (SKY[name] ? tr(SKY[name][0]) : null);
 
 /** Icône décorative : le texte voisin porte toujours l'information. */
 export const icon = (name) => el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('path', { d: ICONS[name] }));
@@ -85,23 +86,22 @@ export function timeTicks(from, to, hours, width) {
   if (hours === 24) {
     date.setMinutes(0, 0, 0);
     while (date / 1000 <= to) {
-      if (date / 1000 > from && date.getHours() % (width < 420 ? 6 : 3) === 0) ticks.push([date / 1000, `${date.getHours()} h`]);
+      if (date / 1000 > from && date.getHours() % (width < 420 ? 6 : 3) === 0) ticks.push([date / 1000, hourText(date.getHours())]);
       date.setHours(date.getHours() + 1);
     }
   } else if (hours === 48) {
-    const day = new Intl.DateTimeFormat('fr-CA', { weekday: 'short' });
     date.setMinutes(0, 0, 0);
     while (date / 1000 <= to) {
       const hour = date.getHours();
-      if (date / 1000 > from && hour % (width < 420 ? 12 : 6) === 0) ticks.push([date / 1000, hour ? `${hour} h` : day.format(date)]);
+      if (date / 1000 > from && hour % (width < 420 ? 12 : 6) === 0) ticks.push([date / 1000, hour ? hourText(hour) : weekday(date / 1000)]);
       date.setHours(hour + 1);
     }
   } else {
     date.setHours(0, 0, 0, 0);
     const every = hours === 168 ? 1 : width < 640 ? 7 : 3;
-    const format = new Intl.DateTimeFormat('fr-CA', hours === 168 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
+    const format = hours === 168 ? weekday : monthDay;
     for (let i = 0; date / 1000 <= to; i++) {
-      if (date / 1000 > from && i % every === 0) ticks.push([date / 1000, format.format(date)]);
+      if (date / 1000 > from && i % every === 0) ticks.push([date / 1000, format(date / 1000)]);
       date.setDate(date.getDate() + 1);
     }
   }
@@ -119,12 +119,12 @@ export function createChart(spec, view, onHover) {
   const card = el('section', { class: 'chart' },
     el('div', { class: 'chart-head' }, el('h2', {}, spec.title), readout));
   if (!rows.length) {
-    card.append(el('p', { class: 'empty' }, 'Aucune donnée pour cette période'));
+    card.append(el('p', { class: 'empty' }, tr('Aucune donnée pour cette période')));
     return { card, draw() {}, show() {} };
   }
 
   const id = spec.id ?? spec.title;
-  const svg = el('svg', { role: 'img', tabindex: 0, 'data-keep': `courbe ${id}`, 'aria-label': `${spec.title}. Flèches gauche et droite pour lire les valeurs.` });
+  const svg = el('svg', { role: 'img', tabindex: 0, 'data-keep': `courbe ${id}`, 'aria-label': tr('{title}. Flèches gauche et droite pour lire les valeurs.', { title: spec.title }) });
   card.append(svg, table(spec, rows, view, format));
   let width = 0;
   let cursor;
@@ -151,7 +151,7 @@ export function createChart(spec, view, onHover) {
 
     const nodes = ticks.flatMap((v) => [
       el('line', { class: v === low ? 'axis' : 'grid', x1: PAD.left, x2: width - PAD.right, y1: y(v), y2: y(v) }),
-      el('text', { x: PAD.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, v.toLocaleString('fr-CA')),
+      el('text', { x: PAD.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, v.toLocaleString(locale)),
     ]);
     for (const [t, label] of timeTicks(view.from, view.to, view.hours, width)) {
       if (x(t) > PAD.left + 14 && x(t) < width - 18) nodes.push(el('text', { x: x(t), y: HEIGHT - 5, 'text-anchor': 'middle' }, label));
@@ -164,7 +164,7 @@ export function createChart(spec, view, onHover) {
     if (spec.now) {
       const at = x(spec.now);
       nodes.push(el('line', { class: 'cross', x1: at, x2: at, y1: PAD.top, y2: base }),
-        el('text', { x: Math.max(PAD.left + 34, at), y: PAD.top - 5, 'text-anchor': 'middle' }, 'maintenant'));
+        el('text', { x: Math.max(PAD.left + 34, at), y: PAD.top - 5, 'text-anchor': 'middle' }, tr('maintenant')));
     }
     cursor = el('g', { visibility: 'hidden' });
     svg.replaceChildren(...nodes, cursor);
@@ -249,11 +249,11 @@ export function createChart(spec, view, onHover) {
 }
 
 function table(spec, rows, view, format) {
-  const details = el('details', { 'data-keep': `tableau ${spec.id ?? spec.title}` }, el('summary', {}, 'Voir le tableau'));
+  const details = el('details', { 'data-keep': `tableau ${spec.id ?? spec.title}` }, el('summary', {}, tr('Voir le tableau')));
   details.addEventListener('toggle', () => {
     if (!details.open || details.children.length > 1) return;
     details.append(el('div', { class: 'table', tabindex: 0 }, el('table', {},
-      el('thead', {}, el('tr', {}, el('th', {}, 'Heure'), ...spec.series.map((s) => el('th', {}, s.label)))),
+      el('thead', {}, el('tr', {}, el('th', {}, tr('Heure')), ...spec.series.map((s) => el('th', {}, s.label)))),
       el('tbody', {}, ...rows.toReversed().map((row) => el('tr', {},
         el('td', {}, row.label), ...spec.series.map((s) => el('td', {}, format(row[s.key])))))))));
   });

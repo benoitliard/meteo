@@ -1,18 +1,39 @@
+// Nombres, heures et durées, dans la langue de l'app.
+import { lang, locale, tr } from './lang.js';
+
 export const number = (v, decimals = 0) => (v === null || v === undefined ? '–'
-  : v.toLocaleString('fr-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).replace('-', '−'));
+  : v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).replace('-', '−'));
 
 export function ageText(seconds) {
   if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`;
   if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
   if (seconds < 129600) return `${Math.round(seconds / 3600)} h`;
-  return `${Math.round(seconds / 86400)} jours`;
+  return tr('{n} jours', { n: Math.round(seconds / 86400) });
 }
 
-const clock = new Intl.DateTimeFormat('fr-CA', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
-const day = new Intl.DateTimeFormat('fr-CA', { weekday: 'long' });
+// L'anglais du Canada compte sur 12 heures ; le français et l'espagnol, sur 24.
+const cycle = lang === 'en' ? { hour12: true } : { hourCycle: 'h23' };
+const minutes = { hour: lang === 'fr' ? '2-digit' : 'numeric', minute: '2-digit', ...cycle };
+const formatter = (options) => { const format = new Intl.DateTimeFormat(locale, options); return (t) => format.format(t * 1000); };
 
-/** « à 5 h 00 », ou « mercredi à 16 h 00 » pour un autre jour. */
-export function whenText(t, now) {
-  const [date, today] = [new Date(t * 1000), new Date(now * 1000)];
-  return `${date.toDateString() === today.toDateString() ? '' : `${day.format(date)} `}à ${clock.format(date)}`;
+export const clock = formatter(minutes);
+export const dayClock = formatter({ weekday: 'short', day: 'numeric', ...minutes });
+export const dayLabel = formatter({ weekday: 'short', day: 'numeric', month: 'short' });
+export const weekday = formatter({ weekday: 'short' });
+export const monthDay = formatter({ day: 'numeric', month: 'short' });
+/** « 5 h », « 5 a.m. » */
+export const hourText = (hour) => (lang === 'en' ? `${hour % 12 || 12} ${hour < 12 ? 'a.m.' : 'p.m.'}` : `${hour} h`);
+
+const short = formatter({ hour: 'numeric', minute: '2-digit', ...cycle });
+const long = formatter({ weekday: 'long' });
+
+/** « à 05 h 00 », « at 5:00 a.m. », « a las 5:00 », « a la 1:00 » */
+export const atTime = (t, time = clock(t)) => (lang === 'es' && new Date(t * 1000).getHours() === 1 ? `a la ${time}` : tr('à {time}', { time }));
+
+/** « à 5 h 00 », ou « mercredi à 16 h 00 » pour un autre jour. `bare` : l'heure seule, en titre. */
+export function whenText(t, now, bare = false) {
+  if (new Date(t * 1000).toDateString() !== new Date(now * 1000).toDateString()) {
+    return `${lang === 'es' && !bare ? 'el ' : ''}${long(t)} ${atTime(t, short(t))}`;
+  }
+  return bare ? short(t) : atTime(t, short(t));
 }

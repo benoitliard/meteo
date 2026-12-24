@@ -1,6 +1,7 @@
 // Affichage d'un bloc : chaque erreur de rendu reste dans son bloc.
 import { el } from './chart.js';
 import { ageText } from './format.js';
+import { tr } from './lang.js';
 
 const TICK = 15_000; // les heures relatives avancent même sans réseau
 const drawn = new WeakMap();
@@ -32,7 +33,7 @@ export function swap(box, nodes) {
 export function retryButton(source, name) {
   const loading = source.state.loading;
   const button = el('button', { type: 'button', class: 'retry', 'data-keep': `retry-${name}`, ...(loading ? { 'aria-disabled': 'true' } : {}) },
-    loading ? 'Nouvel essai…' : 'Réessayer');
+    loading ? tr('Nouvel essai…') : tr('Réessayer'));
   button.addEventListener('click', () => source.retry());
   return button;
 }
@@ -41,7 +42,7 @@ export function retryButton(source, name) {
 export function trouble(source, name, text) {
   const { at } = source.state;
   return el('div', { class: 'trouble' },
-    el('p', { class: 'when warn' }, `${text}${at === null ? '' : ` Dernière lecture il y a ${ageText(Date.now() / 1000 - at)}.`}`),
+    el('p', { class: 'when warn' }, `${text}${at === null ? '' : tr(' Dernière lecture il y a {age}.', { age: ageText(Date.now() / 1000 - at) })}`),
     retryButton(source, name));
 }
 
@@ -54,7 +55,7 @@ export function paint(box, draw) {
     swap(box, draw());
   } catch (error) {
     console.warn('Affichage :', error);
-    swap(box, [el('p', { class: 'when warn' }, 'Ce bloc ne peut pas être affiché pour le moment.')]);
+    swap(box, [el('p', { class: 'when warn' }, tr('Ce bloc ne peut pas être affiché pour le moment.'))]);
   }
 }
 

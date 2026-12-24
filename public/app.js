@@ -6,6 +6,7 @@ const BLOCKS = {
   rivers: ['#rivieres', 'rivers-summary'], tides: ['#fleuve', 'tide-stations'], marine: ['#fleuve', 'marine'],
 };
 const $ = (id) => document.getElementById(id);
+let tr = (text) => text; // sans le module de langue, l'app reste en français
 const views = new Map();
 
 // « #rivieres/station » vise une carte
@@ -27,17 +28,18 @@ function showTab() {
 function missing(name) {
   const text = document.createElement('p');
   text.className = 'when warn';
-  text.textContent = 'Ce bloc ne s’est pas chargé.';
+  text.textContent = tr('Ce bloc ne s’est pas chargé.');
   const button = document.createElement('button');
   button.className = 'retry';
-  button.textContent = 'Recharger l’app';
+  button.textContent = tr('Recharger l’app');
   button.addEventListener('click', () => location.reload());
   $(BLOCKS[name][1]).replaceChildren(text, button);
-  if (name === 'rivers') $('river-alerts').textContent = 'Impossible de vérifier l’état des rivières.';
+  if (name === 'rivers') $('river-alerts').textContent = tr('Impossible de vérifier l’état des rivières.');
 }
 
 window.addEventListener('hashchange', () => { scrollTo(0, 0); showTab(); });
 showTab();
+import('./lang.js').then((module) => { tr = module.tr; module.translatePage(); }).catch((error) => console.warn('Langue :', error));
 for (const name of Object.keys(BLOCKS)) {
   import(`./${name}.js`).then((module) => { views.set(name, module.show); show(name); })
     .catch((error) => { console.warn(`Bloc ${name} :`, error); missing(name); });

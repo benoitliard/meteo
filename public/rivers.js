@@ -3,7 +3,8 @@ import { OLD_LEVEL, WATCH_LIFE, overview, riverState, titleOf, watching } from '
 import { parseRivers } from './api.js';
 import { createView, onTick, paint, replace, trouble, waiting } from './block.js';
 import { createChart, el, icon } from './chart.js';
-import { ageText, number } from './format.js';
+import { ageText, atTime, dayClock, dayLabel, number } from './format.js';
+import { lang, tr } from './lang.js';
 import { createSource, get } from './source.js';
 
 const HOUR = 3600;
@@ -15,9 +16,8 @@ const STEADY = 0.02; // m : variation trop petite pour parler de hausse ou de ba
 const $ = (id) => document.getElementById(id);
 const metres = (v) => `${number(v, 2)} m`;
 const seconds = () => Date.now() / 1000;
-const clock = new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayClock = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayLabel = new Intl.DateTimeFormat('fr-CA', { weekday: 'short', day: 'numeric', month: 'short' });
+/** Texte de la Ville resté en français dans une page traduite. */
+const cityText = lang === 'fr' ? {} : { lang: 'fr' };
 
 const stamp = (view) => view.now;
 const full = createSource({ key: 'rivieres-v2', load: get('api/rivers', parseRivers), every: 60, stamp });
@@ -68,17 +68,17 @@ function renderAlerts() {
   const nodes = alerts.map(({ station, state }) => el('a', { class: 'band over', href: `#rivieres/${station.id}` },
     el('strong', {}, titleOf(station)),
     el('span', {}, stateText(station, state)),
-    el('span', { class: 'tier' }, [metres(station.level), trendText(station), `mesuré à ${clock.format(station.ts * 1000)}`,
-      state.tiers > 1 && `palier ${state.tier} sur ${state.tiers}`].filter(Boolean).join(' · '))));
+    el('span', { class: 'tier' }, [metres(station.level), trendText(station), tr('mesuré {when}', { when: atTime(station.ts) }),
+      state.tiers > 1 && tr('palier {n} sur {total}', { n: state.tier, total: state.tiers })].filter(Boolean).join(' · '))));
   const doubt = (text, href = '#rivieres') => nodes.push(el('a', { class: 'doubt', href }, icon('unknown'), el('span', {}, text)));
   // L'absence d'alerte ne rassure que si l'état a vraiment pu être vérifié.
   if (unverified()) {
-    if (failing()) doubt(`Impossible de vérifier l’état des rivières.${at === null ? '' : ` Dernière vérification il y a ${ageText(seconds() - at)}.`}`);
-    else if (slow) doubt('Vérification de l’état des rivières…');
-  } else if (!stations.length || unknown.length === stations.length) doubt('État des rivières inconnu : aucune mesure récente.');
-  else if (unknown.length === 1) doubt(`État inconnu : ${titleOf(unknown[0])}`, `#rivieres/${unknown[0].id}`);
-  else if (unknown.length) doubt(`Rivières : état inconnu pour ${unknown.length} stations sur ${stations.length}`);
-  else if (!watching(data, seconds())) doubt('Surveillance des rivières interrompue : niveaux illisibles sur le site de la Ville.');
+    if (failing()) doubt(`${tr('Impossible de vérifier l’état des rivières.')}${at === null ? '' : tr(' Dernière vérification il y a {age}.', { age: ageText(seconds() - at) })}`);
+    else if (slow) doubt(tr('Vérification de l’état des rivières…'));
+  } else if (!stations.length || unknown.length === stations.length) doubt(tr('État des rivières inconnu : aucune mesure récente.'));
+  else if (unknown.length === 1) doubt(tr('État inconnu : {name}', { name: titleOf(unknown[0]) }), `#rivieres/${unknown[0].id}`);
+  else if (unknown.length) doubt(tr('Rivières : état inconnu pour {n} stations sur {total}', { n: unknown.length, total: stations.length }));
+  else if (!watching(data, seconds())) doubt(tr('Surveillance des rivières interrompue : niveaux illisibles sur le site de la Ville.'));
   return nodes;
 }
 
@@ -109,7 +109,7 @@ function safe(title, draw) {
     return draw();
   } catch (error) {
     console.warn('Affichage :', error);
-    return el('section', { class: 'station' }, el('h2', {}, title ?? 'Station'), el('p', { class: 'when warn' }, 'Cette carte ne peut pas être affichée pour le moment.'));
+    return el('section', { class: 'station' }, el('h2', {}, title ?? tr('Station')), el('p', { class: 'when warn' }, tr('Cette carte ne peut pas être affichée pour le moment.')));
   }
 }
 
@@ -128,16 +128,16 @@ function aging(read) {
 
 function notice() {
   const { data, failing: down } = full.state;
-  const nodes = data?.simulated ? [el('p', {}, 'Données simulées.')] : [];
-  if (down) nodes.push(trouble(full, 'rivieres', data ? 'Serveur injoignable. Dernières données connues.' : 'Rivières indisponibles pour le moment.'));
+  const nodes = data?.simulated ? [el('p', {}, tr('Données simulées.'))] : [];
+  if (down) nodes.push(trouble(full, 'rivieres', tr(data ? 'Serveur injoignable. Dernières données connues.' : 'Rivières indisponibles pour le moment.')));
   else if (data) {
     const { ok, failing: unreadable } = data.levels;
     const age = seconds() - ok;
-    if (ok === null && !unreadable) nodes.push(el('p', {}, 'Première lecture des niveaux en cours. Elle prend environ une minute.'));
+    if (ok === null && !unreadable) nodes.push(el('p', {}, tr('Première lecture des niveaux en cours. Elle prend environ une minute.')));
     else if (ok === null || unreadable || age > WATCH_LIFE) {
       // Le serveur réessaie seul, à son rythme : un bouton ne changerait rien.
-      nodes.push(el('p', { class: 'when warn' }, `Niveaux illisibles sur le site de la Ville pour le moment.${ok === null ? '' : ` Dernière lecture réussie il y a ${ageText(age)}.`}`),
-        el('p', { class: 'when' }, 'Nouvel essai toutes les 15 minutes. ', el('a', { href: PAGE, rel: 'noopener' }, 'Voir la page de la Ville')));
+      nodes.push(el('p', { class: 'when warn' }, `${tr('Niveaux illisibles sur le site de la Ville pour le moment.')}${ok === null ? '' : tr(' Dernière lecture réussie il y a {age}.', { age: ageText(age) })}`),
+        el('p', { class: 'when' }, tr('Nouvel essai toutes les 15 minutes. '), el('a', { href: PAGE, rel: 'noopener' }, tr('Voir la page de la Ville'))));
     }
   }
   return nodes.length ? [el('div', { class: 'notice' }, ...nodes)] : [];
@@ -145,18 +145,19 @@ function notice() {
 
 function summary() {
   const { data, failing: down } = full.state;
-  if (!data) return down ? [el('h1', { class: 'lead' }, 'État des rivières inconnu')] : [waiting('Lecture des rivières…', 420)];
+  if (!data) return down ? [el('h1', { class: 'lead' }, tr('État des rivières inconnu'))] : [waiting(tr('Lecture des rivières…'), 420)];
   const { stations } = data;
   const { alerts, unknown, below } = overview(stations, seconds());
   const sure = !unverified() && watching(data, seconds());
-  const title = alerts.length ? `Seuil atteint à ${alerts.length} station${alerts.length > 1 ? 's' : ''}`
-    : !below ? 'État des rivières inconnu'
-      : !sure ? 'État des rivières non vérifié'
-        : below === stations.length ? 'Aucun seuil atteint' : `Aucun seuil atteint à ${below} station${below > 1 ? 's' : ''} sur ${stations.length}`;
-  if (!stations.length) return [el('h1', { class: 'lead' }, title), el('p', {}, 'Aucun niveau reçu de la Ville.')];
-  const details = [`${stations.length} stations, selon les dernières mesures de la Ville.`];
-  if (unknown.length) details.push(`État inconnu pour ${unknown.length} : mesure absente ou vieille de plus de 3 h.`);
-  details.push('Barre : niveau sur l’échelle publiée par la Ville. Trait : premier seuil, ou seuil atteint.');
+  const title = alerts.length ? tr(alerts.length > 1 ? 'Seuil atteint à {n} stations' : 'Seuil atteint à {n} station', { n: alerts.length })
+    : !below ? tr('État des rivières inconnu')
+      : !sure ? tr('État des rivières non vérifié')
+        : below === stations.length ? tr('Aucun seuil atteint')
+          : tr(below > 1 ? 'Aucun seuil atteint à {n} stations sur {total}' : 'Aucun seuil atteint à {n} station sur {total}', { n: below, total: stations.length });
+  if (!stations.length) return [el('h1', { class: 'lead' }, title), el('p', {}, tr('Aucun niveau reçu de la Ville.'))];
+  const details = [tr('{n} stations, selon les dernières mesures de la Ville.', { n: stations.length })];
+  if (unknown.length) details.push(tr('État inconnu pour {n} : mesure absente ou vieille de plus de 3 h.', { n: unknown.length }));
+  details.push(tr('Barre : niveau sur l’échelle publiée par la Ville. Trait : premier seuil, ou seuil atteint.'));
   return [el('h1', { class: 'lead' }, title), el('p', {}, details.join(' '))];
 }
 
@@ -164,7 +165,7 @@ const lower = (label) => label.charAt(0).toLowerCase() + label.slice(1);
 
 function stationCard(station, open) {
   const level = station.level;
-  const details = el('details', { 'data-keep': `details ${station.id}` }, el('summary', {}, 'Graphiques et seuils'));
+  const details = el('details', { 'data-keep': `details ${station.id}` }, el('summary', {}, tr('Graphiques et seuils')));
   const fill = () => {
     if (details.children.length === 1) details.append(...fullView());
     charts.set(station.id, details.charts);
@@ -187,58 +188,60 @@ function stationCard(station, open) {
     const now = full.state.data.now ?? seconds();
     const passed = (t) => t.alert && level !== null && level >= t.value;
     const marks = station.thresholds.filter((t) => t.alert).map((t) => ({ value: t.value, color: passed(t) ? 'danger' : 'soft' }));
-    const series = [{ key: 'level', label: 'Niveau', color: 'water' }];
+    const series = [{ key: 'level', label: tr('Niveau'), color: 'water' }];
     const make = (spec, view) => {
       const chart = createChart({ id: `${station.id} ${spec.title}`, unit: 'm', decimals: 2, minSpan: 0.2, marks, series, ...spec }, view, (t) => chart.show(t));
       return chart;
     };
-    const recent = station.readings.map(({ t, level: v }) => ({ t, end: t, level: v, label: dayClock.format(t * 1000) }));
+    const recent = station.readings.map(({ t, level: v }) => ({ t, end: t, level: v, label: dayClock(t) }));
     const daily = station.daily.map(({ day, level: v }) => {
       const [y, m, d] = day.split('-').map(Number);
       const start = new Date(y, m - 1, d);
-      return { t: start / 1000, end: new Date(y, m - 1, d + 1) / 1000, level: v, label: dayLabel.format(start) };
+      return { t: start / 1000, end: new Date(y, m - 1, d + 1) / 1000, level: v, label: dayLabel(start / 1000) };
     });
     details.charts = [
-      ...(recent.length > 1 ? [make({ title: 'Mesures, 7 jours', rows: recent }, { from: now - 7 * DAY, to: now, step: 6 * HOUR, hours: 168 })] : []),
-      make({ title: 'Par jour, 30 jours', rows: daily }, { from: now - 30 * DAY, to: now, step: DAY, hours: 720 }),
+      ...(recent.length > 1 ? [make({ title: tr('Mesures, 7 jours'), rows: recent }, { from: now - 7 * DAY, to: now, step: 6 * HOUR, hours: 168 })] : []),
+      make({ title: tr('Par jour, 30 jours'), rows: daily }, { from: now - 30 * DAY, to: now, step: DAY, hours: 720 }),
     ];
-    const notes = [...station.notes, 'Graphique par jour : une valeur par jour, publiée par la Ville.'];
+    const notes = [...station.notes, tr('Graphique par jour : une valeur par jour, publiée par la Ville.')];
     return [
-      el('p', { class: 'place' }, station.place),
+      el('p', { class: 'place', ...cityText }, station.place),
       ...details.charts.map((chart) => chart.card),
       el('dl', { class: 'thresholds' }, ...station.thresholds.map((t) => el('div', passed(t) ? { class: 'passed' } : {},
-        el('dt', {}, `${t.label}${passed(t) ? ', dépassé' : ''}`), el('dd', {}, metres(t.value))))),
-      ...notes.map((note) => el('p', { class: 'notes' }, note)),
+        el('dt', {}, `${tr(t.label)}${passed(t) ? tr(', dépassé') : ''}`), el('dd', {}, metres(t.value))))),
+      ...notes.map((note) => el('p', { class: 'notes', ...(tr(note) === note ? cityText : {}) }, tr(note))),
     ];
   }
 }
 
 function measureText(station) {
-  if (station.level === null) return ['Aucune mesure valide.', true];
-  if (station.ts === null) return ['Heure de la mesure inconnue.', true];
+  if (station.level === null) return [tr('Aucune mesure valide.'), true];
+  if (station.ts === null) return [tr('Heure de la mesure inconnue.'), true];
   const age = seconds() - station.ts;
   const old = age > OLD_LEVEL;
-  const when = age < 20 * HOUR ? `à ${clock.format(station.ts * 1000)}` : `le ${dayClock.format(station.ts * 1000)}`;
-  return [`${old ? 'Mesure ancienne : prise' : 'Mesuré'} ${when}, il y a ${ageText(age)}`, old];
+  const when = age < 20 * HOUR ? atTime(station.ts) : tr('le {time}', { time: dayClock(station.ts) });
+  return [tr(old ? 'Mesure ancienne : prise {when}, il y a {age}' : 'Mesuré {when}, il y a {age}', { when, age: ageText(age) }), old];
 }
 
 /** Compare la dernière mesure à celle d'environ 3 h plus tôt. */
 function trendText({ before, ts, level }) {
   if (level === null || ts === null) return '';
-  if (!before) return 'Tendance à venir';
+  if (!before) return tr('Tendance à venir');
   const change = level - before.level;
   const span = ageText(ts - before.t);
-  if (Math.abs(change) < STEADY) return `→ Stable depuis ${span}`;
-  return `${change > 0 ? '↗ +' : '↘ −'}${metres(Math.abs(change))} en ${span}`;
+  if (Math.abs(change) < STEADY) return tr('→ Stable depuis {span}', { span });
+  return tr('{change} en {span}', { change: `${change > 0 ? '↗ +' : '↘ −'}${metres(Math.abs(change))}`, span });
 }
 
 function stateText(station, state) {
-  if (state.kind === 'unknown') return 'État inconnu';
-  if (state.kind === 'none') return 'Aucun seuil officiel publié pour cette station';
-  if (state.kind === 'below') return `${metres(state.next.value - station.level)} sous le ${lower(state.next.label)}`;
-  const { label, value } = state.threshold;
+  if (state.kind === 'unknown') return tr('État inconnu');
+  if (state.kind === 'none') return tr('Aucun seuil officiel publié pour cette station');
+  if (state.kind === 'below') return tr('{gap} sous le {label}', { gap: metres(state.next.value - station.level), label: lower(tr(state.next.label)) });
+  const { value } = state.threshold;
+  const label = tr(state.threshold.label);
   // Le palier est gardé jusqu'à 5 cm sous le seuil : on dit alors où en est vraiment le niveau.
-  return station.level >= value ? `${label} atteint` : `${label} : niveau redescendu à ${metres(value - station.level)} sous le seuil`;
+  return station.level >= value ? tr('{label} atteint', { label })
+    : tr('{label} : niveau redescendu à {gap} sous le seuil', { label, gap: metres(value - station.level) });
 }
 
 function stateLine(station) {
@@ -270,7 +273,7 @@ function gauge({ level, min, max, thresholds, tier }) {
 }
 
 function cameraCard(camera) {
-  const caption = el('figcaption', {}, el('strong', {}, camera.name), aging(() => cameraText(camera)));
+  const caption = el('figcaption', {}, el('strong', {}, tr(camera.name)), aging(() => cameraText(camera)));
   if (!Number.isFinite(camera.since)) return el('figure', {}, caption);
   const url = `api/rivers/camera/${camera.id}?v=${camera.since}`;
   const holder = el('div', { class: 'picture' });
@@ -278,15 +281,15 @@ function cameraCard(camera) {
   let next = 0;
   const load = () => {
     next = Infinity;
-    const image = el('img', { src: url, loading: 'lazy', alt: `Caméra : ${camera.name}` });
+    const image = el('img', { src: url, loading: 'lazy', alt: tr('Caméra : {name}', { name: tr(camera.name) }) });
     image.addEventListener('error', () => {
       failures += 1;
       next = seconds() + Math.min(300, 30 * 2 ** (failures - 1)) * (0.8 + 0.4 * Math.random());
-      const button = el('button', { type: 'button', class: 'retry', 'data-keep': `image ${camera.id}` }, 'Réessayer');
+      const button = el('button', { type: 'button', class: 'retry', 'data-keep': `image ${camera.id}` }, tr('Réessayer'));
       button.addEventListener('click', load);
-      replace(holder, [el('p', { class: 'when warn' }, 'Image indisponible pour le moment.'), button]);
+      replace(holder, [el('p', { class: 'when warn' }, tr('Image indisponible pour le moment.')), button]);
     });
-    replace(holder, [el('a', { href: url, target: '_blank', rel: 'noopener', 'data-keep': `image ${camera.id}`, 'aria-label': `${camera.name}, agrandir l'image` }, image)]);
+    replace(holder, [el('a', { href: url, target: '_blank', rel: 'noopener', 'data-keep': `image ${camera.id}`, 'aria-label': tr('{name}, agrandir l’image', { name: tr(camera.name) }) }, image)]);
   };
   load();
   ages.push(() => { if (navigator.onLine && seconds() >= next) load(); });
@@ -294,14 +297,14 @@ function cameraCard(camera) {
 }
 
 function cameraText({ since, renewed, failing }) {
-  if (!Number.isFinite(since)) return [failing ? 'Caméra injoignable.' : 'Première image en cours de lecture.', failing];
+  if (!Number.isFinite(since)) return [tr(failing ? 'Caméra injoignable.' : 'Première image en cours de lecture.'), failing];
   const age = seconds() - since;
   // Avant la première image différente, on ne sait pas depuis quand la caméra montre celle-ci.
-  const text = age > FROZEN ? `Image inchangée depuis ${renewed ? '' : 'au moins '}${ageText(age)}`
-    : renewed ? `Nouvelle image reçue à ${clock.format(since * 1000)}, il y a ${ageText(age)}`
-      : "L'heure de la prise de vue est inscrite sur l'image";
-  if (failing) return [`Caméra injoignable. ${text}.`, true];
-  return age > FROZEN ? [`${text}. La caméra semble figée : vérifie l'heure inscrite sur l'image.`, true] : [text, false];
+  const text = age > FROZEN ? tr(renewed ? 'Image inchangée depuis {age}' : 'Image inchangée depuis au moins {age}', { age: ageText(age) })
+    : renewed ? tr('Nouvelle image reçue {when}, il y a {age}', { when: atTime(since), age: ageText(age) })
+      : tr('L’heure de la prise de vue est inscrite sur l’image');
+  if (failing) return [`${tr('Caméra injoignable.')} ${text}.`, true];
+  return age > FROZEN ? [tr('{text}. La caméra semble figée : vérifie l’heure inscrite sur l’image.', { text }), true] : [text, false];
 }
 
 const renderBanner = () => { paint($('river-alerts'), renderAlerts); if (active) refreshPush(); };

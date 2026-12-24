@@ -1,6 +1,7 @@
 // Données d'Environnement Canada, lues par le navigateur : le serveur ne peut pas joindre cette source.
 // Sans DOM : importé aussi par les tests.
 import { parsePrecipitation } from './amounts.js';
+import { labelOf, official, officialOf, tr } from './lang.js';
 
 const API = 'https://api.weather.gc.ca/collections';
 export const CITY_URL = `${API}/citypageweather-realtime/items/qc-165?f=json`; // Baie-Saint-Paul
@@ -15,7 +16,7 @@ const seconds = (iso) => {
   const t = Date.parse(iso) / 1000;
   return Number.isFinite(t) ? t : null;
 };
-const fr = (value) => value?.fr ?? null;
+const fr = (value) => value?.fr ?? null; // la logique lit toujours le français, quelle que soit la langue affichée
 const finite = (value) => (Number.isFinite(value) ? value : null);
 
 // Codes d'icône d'Environnement Canada -> icônes de l'app.
@@ -34,11 +35,11 @@ export function parseCity(text) {
   for (const forecast of forecastGroup.forecasts.filter(Boolean)) {
     const name = fr(forecast.period?.textForecastName);
     const part = {
-      name,
+      name: labelOf(forecast.period?.textForecastName),
       temp: finite(fr(forecast.temperatures?.temperature?.[0]?.value)),
       sky: skyOf(forecast.abbreviatedForecast?.icon?.value),
-      short: fr(forecast.abbreviatedForecast?.textSummary),
-      text: fr(forecast.textSummary),
+      short: labelOf(forecast.abbreviatedForecast?.textSummary),
+      text: officialOf(forecast.textSummary),
     };
     if (!name || !part.text) continue;
     const night = /soir|nuit/i.test(name);
@@ -55,7 +56,8 @@ export function parseCity(text) {
       t: seconds(hour.timestamp),
       temp: finite(fr(hour.temperature?.value)),
       sky: skyOf(hour.iconCode?.value),
-      condition: fr(hour.condition),
+      condition: labelOf(hour.condition),
+      french: fr(hour.condition),
       chance: finite(fr(hour.lop?.value)),
     })).filter(({ t, temp }) => t !== null && temp !== null),
   };
@@ -66,13 +68,14 @@ export function parseCity(text) {
  * Un avis incomplet reste montré : le taire ferait croire qu'il n'y en a pas.
  */
 export function parseAlerts(text) {
+  const read = (p, name) => p[`${name}_${official}`] || p[`${name}_fr`];
   return JSON.parse(text).features.map(({ id, properties: p }) => ({
     id: String(id ?? p.alert_code),
-    name: p.alert_name_fr || p.alert_short_name_fr || 'avis officiel',
-    text: p.alert_text_fr,
+    name: read(p, 'alert_name') || read(p, 'alert_short_name') || tr('avis officiel'),
+    text: read(p, 'alert_text'),
     color: p.risk_colour_en,
-    colorName: p.risk_colour_fr,
-    area: p.feature_name_fr,
+    colorName: p.risk_colour_fr && tr(p.risk_colour_fr),
+    area: read(p, 'feature_name'),
     issued: seconds(p.publication_datetime),
     expires: seconds(p.expiration_datetime),
     ended: p.status_en === 'ended',
@@ -101,19 +104,19 @@ export function parseMarine(text) {
   const place = regularForecast.locations[0];
   const now = place?.weatherCondition;
   return {
-    zone: fr(area?.value) ?? "Beauport à L'Isle-aux-Coudres",
+    zone: officialOf(area?.value) ?? "Beauport à L'Isle-aux-Coudres",
     issued: seconds(regularForecast.issuedDatetimeUTC) ?? seconds(lastUpdated),
-    note: fr(place?.statusStatement),
-    period: fr(now?.periodOfCoverage),
-    wind: fr(now?.wind),
-    weather: fr(now?.weatherVisibility),
-    air: fr(now?.airTemperature),
+    note: officialOf(place?.statusStatement),
+    period: officialOf(now?.periodOfCoverage),
+    wind: officialOf(now?.wind),
+    weather: officialOf(now?.weatherVisibility),
+    air: officialOf(now?.airTemperature),
     next: (extendedForecast?.locations?.[0]?.weatherCondition?.forecastPeriods ?? [])
-      .map((period) => ({ name: fr(period?.name), text: fr(period?.value) })).filter((period) => period.name && period.text),
+      .map((period) => ({ name: labelOf(period?.name), text: officialOf(period?.value) })).filter((period) => period.name && period.text),
     // Liste vide : aucun avertissement. Liste absente (null) : on ne sait pas.
     warnings: Array.isArray(warnings?.locations) ? warnings.locations.flatMap((location) => location?.events ?? []).filter(Boolean)
-      .map(({ name, status }) => ({ name: fr(name) ?? 'Avertissement maritime', status: fr(status) }))
-      .filter(({ status }) => !/termin|annul/i.test(status ?? '')) : null,
+      .filter(({ status }) => !/termin|annul/i.test(fr(status) ?? ''))
+      .map(({ name, status }) => ({ name: officialOf(name) ?? tr('Avertissement maritime'), status: officialOf(status) })) : null,
   };
 }
 

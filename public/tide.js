@@ -1,4 +1,5 @@
 // Lecture d'une marée à un instant donné. Sans DOM : importé aussi par les tests.
+import { locale, tr } from './lang.js';
 export const OLD_MEASURE = 45 * 60; // s : au-delà, la mesure ne dit plus le niveau actuel
 const STEP = 15 * 60;
 
@@ -33,7 +34,7 @@ export function tideState(station, now) {
 export function dayWord(t, now, timeZone) {
   const date = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const days = (Date.parse(date.format(t * 1000)) - Date.parse(date.format(now * 1000))) / 86400e3;
-  if (days === 0) return "aujourd'hui";
-  if (days === 1) return 'demain';
-  return new Intl.DateTimeFormat('fr-CA', { timeZone, weekday: 'long' }).format(t * 1000);
+  if (days === 0) return tr("aujourd'hui");
+  if (days === 1) return tr('demain');
+  return new Intl.DateTimeFormat(locale, { timeZone, weekday: 'long' }).format(t * 1000);
 }

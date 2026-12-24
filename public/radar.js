@@ -3,6 +3,7 @@ import { createView, paint, trouble } from './block.js';
 import { el } from './chart.js';
 import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
 import { ageText, whenText } from './format.js';
+import { tr } from './lang.js';
 import { BBOX, LAKES, LAND, PLACES } from './map.js';
 import { createSource, get } from './source.js';
 
@@ -63,13 +64,13 @@ function build() {
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
   const button = el('button', { type: 'button' });
-  const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': 'Heure de l’image' });
+  const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': tr('Heure de l’image') });
   button.addEventListener('click', toggle);
   slider.addEventListener('input', () => { stop(); shown = ready()[slider.value] ?? shown; update(); });
-  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, 'Radar'), time, status, map,
+  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Radar')), time, status, map,
     el('div', { class: 'controls' }, button, slider),
-    el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, name),
-      el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${text}`)))));
+    el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
+      el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`)))));
   return { map, picture, time, status, button, slider };
 }
 
@@ -139,15 +140,15 @@ function update() {
   const { failing } = times.state;
   const image = images.get(shown);
   if (image && image.parentNode !== ui.picture) ui.picture.replaceChildren(image);
-  ui.time.textContent = shown === null ? '–' : whenText(shown, now).replace(/^à /, '');
-  ui.map.setAttribute('aria-label', shown === null ? 'Carte sans image radar' : `Carte radar autour de Baie-Saint-Paul, ${whenText(shown, now)}`);
+  ui.time.textContent = shown === null ? '–' : whenText(shown, now, true);
+  ui.map.setAttribute('aria-label', tr(shown === null ? 'Carte sans image radar' : 'Carte radar autour de Baie-Saint-Paul, {when}', { when: shown && whenText(shown, now) }));
   paint(ui.status, () => {
     const old = shown !== null && shown === list.at(-1) && now - shown > OLD;
-    const age = shown === null ? '' : `${old ? 'Image ancienne, prise' : 'Image prise'} il y a ${ageText(now - shown)}`;
-    if (failing) return [trouble(times, 'radar', shown === null ? 'Radar indisponible pour le moment. La carte ne dit rien des précipitations.' : `${age}. Radar injoignable.`)];
-    return [el('p', { class: `when${old ? ' warn' : ''}` }, age || 'Chargement du radar…')];
+    const age = shown === null ? '' : tr(old ? 'Image ancienne, prise il y a {age}' : 'Image prise il y a {age}', { age: ageText(now - shown) });
+    if (failing) return [trouble(times, 'radar', tr(shown === null ? 'Radar indisponible pour le moment. La carte ne dit rien des précipitations.' : '{age}. Radar injoignable.', { age }))];
+    return [el('p', { class: `when${old ? ' warn' : ''}` }, age || tr('Chargement du radar…'))];
   });
-  ui.button.textContent = loading ? `Chargement ${Math.min(list.length, total)}/${total}` : timer ? 'Pause' : complete ? 'Animer' : 'Voir la dernière heure';
+  ui.button.textContent = loading ? tr('Chargement {n}/{total}', { n: Math.min(list.length, total), total }) : timer ? tr('Pause') : tr(complete ? 'Animer' : 'Voir la dernière heure');
   ui.button.disabled = Boolean(loading) || shown === null;
   ui.slider.hidden = !complete;
   ui.slider.max = list.length - 1;

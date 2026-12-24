@@ -14,6 +14,8 @@
 <link rel="preload" href="barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="barlow-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="lang.js">
+<link rel="modulepreload" href="texts.js">
 </head>
 <body>
 <nav id="tabs" aria-label="Sections">
@@ -21,7 +23,7 @@
   <a href="#radar">Radar</a>
   <a href="#rivieres">Rivières</a>
   <a href="#fleuve">Fleuve</a>
-  <button id="menu" type="button" popovertarget="about" aria-label="Menu : sources, licences et droits d’auteur"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="menu" type="button" popovertarget="about" aria-label="Menu : langue, sources et licences"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </nav>
 <div id="river-alerts" role="status"></div>
 <main id="weather">
@@ -87,13 +89,14 @@
     <p><button class="link" type="button" popovertarget="about">Droits d’auteur sur les données de marée</button></p>
   </div>
 </main>
-<footer>
-  <a href="https://github.com/benoitliard" rel="noopener">
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub
-  </a>
-</footer>
-<div id="about" class="panel" popover role="dialog" aria-labelledby="about-title" tabindex="-1" autofocus>
-  <h2 id="about-title">Sources et licences</h2>
+<div id="about" class="panel" popover role="dialog" aria-label="Menu" tabindex="-1" autofocus>
+  <h2 id="langs-title">Langue</h2>
+  <div id="langs" role="group" aria-labelledby="langs-title">
+    <button type="button" data-lang="fr" lang="fr">Français</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+    <button type="button" data-lang="es" lang="es">Español</button>
+  </div>
+  <h2>Sources et licences</h2>
   <details id="about-tides">
     <summary>Marées</summary>
     <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
@@ -119,6 +122,7 @@
     <summary>Carte, police et icônes</summary>
     <p>Rivage : Natural Earth, domaine public. Police : Barlow, <a href="barlow-OFL.txt">licence OFL</a>. Icônes : Lucide, licence ISC.</p>
   </details>
+  <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
   <button class="plain" type="button" popovertarget="about" popovertargetaction="hide">Fermer</button>
 </div>
 <noscript>Cette app a besoin de JavaScript.</noscript>
