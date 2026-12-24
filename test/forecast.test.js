@@ -20,6 +20,7 @@ function world({ answer = () => null } = {}) {
   const asked = [];
   let now = NOW;
   const fetcher = async (url) => {
+    if (url.includes('_Wind')) return new Response('', { status: 502 }); // le vent a ses propres tests : wind.test.js
     asked.push(url);
     const special = answer(url, asked);
     if (special) return special;

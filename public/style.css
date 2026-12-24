@@ -140,12 +140,12 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; margin
 .days p { padding-bottom: 12px; font-size: 16px; }
 
 /* Relevé et graphiques */
-#ranges { display: flex; border: 0; margin-inline-end: -7px; }
-#ranges label { cursor: pointer; }
-#ranges input { position: absolute; opacity: 0; }
-#ranges span { display: flex; align-items: center; justify-content: center; min-width: 46px; min-height: 44px; padding: 0 7px; font-size: 15px; color: var(--soft); }
-#ranges input:checked + span { color: var(--ink); font-weight: 700; text-decoration: underline 2px; text-underline-offset: 5px; }
-#ranges input:focus-visible + span { outline: 2px solid var(--water); }
+:is(#ranges, .layers) { display: flex; border: 0; margin-inline-end: -7px; }
+:is(#ranges, .layers) label { cursor: pointer; }
+:is(#ranges, .layers) input { position: absolute; opacity: 0; }
+:is(#ranges, .layers) span { display: flex; align-items: center; justify-content: center; min-width: 46px; min-height: 44px; padding: 0 7px; font-size: 15px; color: var(--soft); }
+:is(#ranges, .layers) input:checked + span { color: var(--ink); font-weight: 700; text-decoration: underline 2px; text-underline-offset: 5px; }
+:is(#ranges, .layers) input:focus-visible + span { outline: 2px solid var(--water); }
 #charts { transition: opacity .15s; }
 #charts.loading { opacity: .5; }
 .readout { min-height: 1.4em; font-size: 15px; color: var(--soft); }
@@ -235,24 +235,31 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 #marine h3 { margin-top: 24px; }
 
 /* Radar */
-.radar-time { padding-top: 24px; font-size: 44px; line-height: 1.1; }
+.layers { margin: 10px -7px 0; }
+.radar-time { padding-top: 14px; font-size: 44px; line-height: 1.1; }
 .map-box { position: relative; margin: 14px -20px; }
 .zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 8px; }
 .zoom button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); background: var(--page); border: 1px solid var(--ink); border-radius: 6px; cursor: pointer; }
-.zoom button:disabled { color: var(--soft); border-color: var(--line); cursor: default; }
+.zoom button:disabled { opacity: 1; color: var(--soft); border-color: var(--line); cursor: default; }
 .spinner { position: absolute; inset: calc(50% - 26px) auto auto calc(50% - 26px); width: 52px; height: 52px; overflow: hidden; color: transparent; font-size: 0; border: 5px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin 1s linear infinite; }
 .spinner[hidden] { display: none; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @keyframes pulse { 50% { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: pulse 2s ease-in-out infinite; } }
 .map { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--sea); }
-.map > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map img { display: block; width: 100%; height: 100%; opacity: .75; }
-.map .land { fill: var(--page); }
-.map .lake { fill: var(--sea); }
-.map .shore { fill: none; stroke: var(--shore); stroke-width: 2; }
-.map circle { fill: var(--ink); stroke: var(--page); stroke-width: 3; }
-.map text { font-size: 28px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--page); stroke-width: 7px; stroke-linejoin: round; }
+.map > p { padding: 40% 20px 0; text-align: center; }
+.map .maplibregl-canvas-container { position: absolute; inset: 0; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.map .maplibregl-canvas-container:active { cursor: grabbing; }
+.map canvas { position: absolute; top: 0; left: 0; touch-action: none; }
+.map .particles { pointer-events: none; }
+.maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; }
+.maplibregl-control-container { display: none; }
+.wind-pin { padding: 3px 9px; font-size: 16px; font-weight: 700; color: var(--page); background: var(--ink); border-radius: 6px; pointer-events: none; }
+.wind-pin::after { position: absolute; top: 100%; left: calc(50% - 6px); border: 6px solid transparent; border-top-color: var(--ink); border-bottom: 0; content: ""; }
+.wind-now { font-size: 18px; font-weight: 700; }
+.wind-legend { margin-top: 18px; direction: ltr; }
+.wind-legend .bar { height: 14px; border-radius: 3px; }
+.wind-legend .when { margin-top: 10px; }
 .controls { display: flex; align-items: center; gap: 12px; }
 .controls button { flex: none; }
 .controls input { flex: 1; min-width: 0; height: 44px; accent-color: var(--water); }

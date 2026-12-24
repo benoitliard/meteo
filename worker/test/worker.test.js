@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { amountUrl, outlookUrl } from '../../public/amounts.js';
 import { TIMES_URL, radarUrl } from '../../public/ec.js';
+import { WIND_TIMES_URL, windUrl } from '../../public/wind.js';
 import worker, { geometUrl, parseStations } from '../dist/index.js';
 
 // Existe dans Workers, pas dans Node.
@@ -131,7 +132,8 @@ test('refuse les autres adresses et protège /refresh si un secret existe', asyn
 test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', async () => {
   const t = Date.parse('2026-12-28T12:00:00Z') / 1000;
   const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), ...['chance', 'amount', 'high', 'rain', 'snow'].map((name) => outlookUrl(`${name} ${t}`)),
-    ...['rain', 'snow', 'freezing'].map((kind) => amountUrl(`${kind} ${t}`, t - 86400))];
+    ...['rain', 'snow', 'freezing'].map((kind) => amountUrl(`${kind} ${t}`, t - 86400)),
+    WIND_TIMES_URL, ...['Speed', 'Dir'].map((kind) => windUrl(kind, t - 21600, t))];
   const asked = [];
   globalThis.fetch = async (url) => { asked.push(url); return new Response('ok', { headers: { 'content-type': 'image/png' } }); };
   for (const url of urls) {
@@ -142,8 +144,10 @@ test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', a
     assert.equal(new URL(asked.at(-1)).origin, 'https://geo.weather.gc.ca');
   }
   const base = new URL(urls[1]).search;
+  const grid = new URL(windUrl('Dir', t, t)).search;
   for (const bad of ['', '?request=GetCapabilities', `${base}&layers=Autre`, `${base}&url=https://exemple.test`, base.replace('width=700', 'width=9000'),
-    base.replace('Radar_1km_SfcPrecipType', 'Autre'), `${base}&constructor=1`]) {
+    base.replace('Radar_1km_SfcPrecipType', 'Autre'), `${base}&constructor=1`,
+    `${grid}&url=https://exemple.test`, grid.replace('size=x(172)', 'size=x(9000)'), grid.replace('WindDir', 'WindGust'), grid.replace('time=', 'time=x')]) {
     assert.equal(geometUrl(new URLSearchParams(bad)), null, bad);
     assert.equal((await get(`/geomet${bad}`)).status, 400, bad);
   }

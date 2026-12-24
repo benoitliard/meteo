@@ -1,9 +1,10 @@
-// Radar et quantités de pluie et de neige d'Environnement Canada, lus d'avance pour tous les visiteurs.
+// Radar, vent et quantités de pluie et de neige d'Environnement Canada, lus d'avance pour tous les visiteurs.
 // Ce serveur ne peut pas joindre cette source : il passe par le Worker Cloudflare (dossier worker/).
 // Tout reste en mémoire. Sans Worker, ou en panne, l'app lit elle-même la source.
 import { amountUrl, keysFor, needed, outlookUrl, parseAmount, parseOutlook, planHour, runOf } from '../public/amounts.js';
 import { TIMES_URL, parseCity, parseTimes, radarUrl, upcoming } from '../public/ec.js';
 import { VIEWS } from '../public/map.js';
+import { WIND_TIMES_URL, packWind, parseTiff, parseWindTimes, windUrl } from '../public/wind.js';
 import { download } from './rivers.js';
 
 const SOURCE = 'https://geo.weather.gc.ca';
@@ -12,6 +13,7 @@ const TIMEOUT = 65_000; // la source prend parfois 40 s ; le Worker abandonne à
 const TOGETHER = 3; // la source interdit les rafales
 const RUN = 6 * 3600;
 const CHECK = 10 * 60; // s entre deux recherches d'un nouveau calcul
+const WIND_LIFE = 24 * 3600;
 const RADAR_LIFE = 12 * 60; // s sans lecture réussie : l'app essaie alors elle-même
 
 export function createForecast({ worker = '', fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
@@ -116,9 +118,34 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
     for (const key of images.keys()) if (!times.includes(Number(key.split(' ')[1]))) images.delete(key);
   }
 
+  // Vent prévu, une grille par heure. Le nouveau calcul remplace l'ancien d'un coup.
+  let wind = null; // { run, times, grids : heure -> octets }
+  let nextWind = null;
+  let windChecked = -Infinity;
+  // Les heures passées ne servent à personne.
+  const lackingWind = (copy) => copy.times.filter((t) => !copy.grids.has(t) && t > clock() - 3600);
+  async function refreshWind() {
+    if (!nextWind && wind && !lackingWind(wind).length && clock() - windChecked < CHECK) return;
+    const found = parseWindTimes(await text(WIND_TIMES_URL));
+    windChecked = clock();
+    if (found.run === wind?.run) nextWind = null;
+    else if (found.run !== nextWind?.run) nextWind = { ...found, grids: new Map() };
+    const copy = nextWind ?? wind;
+    wind ??= copy; // première lecture : chaque heure sert dès son arrivée
+    for (const t of lackingWind(copy)) {
+      const [speeds, directions] = await Promise.all(['Speed', 'Dir'].map(async (kind) => {
+        const file = await read(windUrl(kind, copy.run, t), 'image/tiff');
+        return parseTiff(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+      }));
+      copy.grids.set(t, Buffer.from(packWind(speeds, directions).buffer));
+    }
+    wind = copy;
+    nextWind = null;
+  }
+
   const attempt = (name, work) => work().catch((error) => log.error(`Environnement Canada (${name}) :`, error.message));
-  // Deux boucles : quand la source est lente, le radar n'attend pas les quantités.
-  const jobs = [() => attempt('quantités', refreshAmounts), () => attempt('radar', refreshRadar)];
+  // Une boucle chacun : quand la source est lente, le radar n'attend ni les quantités ni le vent.
+  const jobs = [() => attempt('quantités', refreshAmounts), () => attempt('radar', refreshRadar), () => attempt('vent', refreshWind)];
   const timers = new Map();
   let stopped = !worker;
   async function loop(job) {
@@ -135,5 +162,8 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
     /** Heures du radar, ou null si la dernière lecture réussie est trop vieille. */
     times: () => (radar.times.length && clock() - radar.at < RADAR_LIFE ? radar.times : null),
     image: (level, t) => images.get(`${level} ${t}`) ?? null,
+    /** Calcul et heures de vent déjà lues, ou null si le calcul est trop vieux. */
+    wind: () => (wind?.grids.size && clock() - wind.run < WIND_LIFE ? { run: wind.run, times: [...wind.grids.keys()] } : null),
+    windGrid: (run, t) => (wind?.run === run ? wind.grids.get(t) : null) ?? null,
   };
 }

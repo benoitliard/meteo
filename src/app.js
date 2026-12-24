@@ -9,7 +9,7 @@ import { tidesView } from './tides.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
@@ -46,9 +46,9 @@ export function createAppServer(config, store, log = console, push = null, forec
       return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
     }
     if (route === 'GET /api/version') return json(res, 200, { version });
-    if (route === 'GET /api/forecast' || route === 'GET /api/radar') {
+    if (['GET /api/forecast', 'GET /api/radar', 'GET /api/wind'].includes(route)) {
       // Absent : l'app lit elle-même Environnement Canada.
-      const view = route.endsWith('/radar') ? forecast?.times() : forecast?.amounts();
+      const view = { forecast: forecast?.amounts, radar: forecast?.times, wind: forecast?.wind }[route.split('/').at(-1)]?.();
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune copie pour le moment.' });
     }
     const [, level, time] = /^GET \/api\/radar\/(\d)\/(\d{10})\.png$/.exec(route) ?? [];
@@ -57,6 +57,13 @@ export function createAppServer(config, store, log = console, push = null, forec
       if (!image) return json(res, 404, { error: 'Aucune image pour le moment.' });
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600, immutable' });
       return res.end(image);
+    }
+    const [, run, hour] = /^GET \/api\/wind\/(\d{10})\/(\d{10})\.bin$/.exec(route) ?? [];
+    if (hour) {
+      const grid = forecast?.windGrid(Number(run), Number(hour));
+      if (!grid) return json(res, 404, { error: 'Aucune grille pour le moment.' });
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=21600, immutable' });
+      return res.end(grid);
     }
     if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });

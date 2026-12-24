@@ -1,11 +1,13 @@
-// Radar météo d'Environnement Canada : la dernière image, puis une heure d'animation à la demande.
+// Carte : le radar d'Environnement Canada (la dernière heure) ou le vent prévu (les 48 prochaines heures).
 import { createView, paint, trouble, warmer } from './block.js';
 import { el } from './chart.js';
 import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
-import { ageText, whenText } from './format.js';
+import { ageText, directionName, number, whenText } from './format.js';
 import { tr } from './lang.js';
-import { VIEWS } from './map.js';
+import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { createSource, get } from './source.js';
+import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
+import { createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const PAUSE = 1500; // ms sur la dernière image
@@ -23,12 +25,17 @@ const LEGEND = [
 
 const images = new Map(); // « zoom heure » -> <img> chargée ; en mémoire seulement
 const pending = new Map(); // même clé -> lecture en cours
-let zoom = 0; // rang dans VIEWS
+let mode = 'radar'; // ou « wind »
+let zoom = 0; // rang dans VIEWS de l'image radar affichée
 let zoomFailed = false;
 let shown = null; // heure de l'image affichée
 let timer = null; // animation en cours
 let loading = null; // AbortController du chargement demandé : l'heure ou un autre zoom
 let ui = null;
+let map = null; // carte prête
+let mapFailed = false;
+let point = HOME; // lieu dont le vent est écrit
+const wind = createWind(() => { if (mode === 'wind') update(); });
 
 // Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
 const readRelay = get('api/radar', (text) => {
@@ -56,23 +63,22 @@ const view = createView([times], update);
 const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
-export function show(visible) {
+let visible = false;
+export function show(value) {
+  visible = value;
   if (visible) ui ??= build();
   else halt();
+  wind.source.setActive(visible && mode === 'wind');
   view(visible);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
 
 function build() {
-  const layer = () => el('svg', { viewBox: '0 0 700 700', 'aria-hidden': 'true' });
-  const base = layer();
-  const top = layer();
-  const picture = el('div');
-  const map = el('div', { class: 'map', role: 'img' }, base, picture, top);
+  const canvas = el('div', { class: 'map' });
   const spinner = el('div', { class: 'spinner', role: 'status' });
   const zoomButton = (step, d, label) => {
     const node = el('button', { type: 'button', 'aria-label': tr(label) }, el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('path', { d })));
-    node.addEventListener('click', () => changeZoom(step));
+    node.addEventListener('click', () => { if (step < 0) map?.map.zoomIn(); else map?.map.zoomOut(); });
     return node;
   };
   const closer = zoomButton(-1, 'M5 12h14M12 5v14', 'Agrandir la carte');
@@ -80,25 +86,59 @@ function build() {
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
   const button = el('button', { type: 'button' });
-  const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': tr('Heure de l’image') });
-  button.addEventListener('click', toggle);
-  slider.addEventListener('input', () => { stop(); shown = ready()[slider.value] ?? shown; update(); });
-  slider.addEventListener('change', fetchOthers);
-  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Radar')), time, status,
-    el('div', { class: 'map-box' }, map, spinner, el('div', { class: 'zoom' }, closer, wider)),
-    el('div', { class: 'controls' }, button, slider),
-    el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
-      el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`)))));
-  return { base, top, map, picture, spinner, closer, wider, time, status, button, slider };
+  const slider = el('input', { type: 'range', min: 0, step: 1 });
+  const legend = el('div');
+  button.addEventListener('click', () => (mode === 'wind' ? wind.toggle() : toggle()));
+  slider.addEventListener('input', () => {
+    if (mode === 'wind') { wind.choose(wind.times()[slider.value]); return; }
+    stop();
+    shown = ready()[slider.value] ?? shown;
+    update();
+  });
+  slider.addEventListener('change', () => { if (mode === 'radar') fetchOthers(); });
+  const layer = (name, text) => {
+    const input = el('input', { type: 'radio', name: 'layer', value: name, ...(name === mode ? { checked: '' } : {}) });
+    input.addEventListener('change', () => changeMode(name));
+    return el('label', {}, input, el('span', {}, text));
+  };
+  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
+    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent'))),
+    time, status,
+    el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider)),
+    el('div', { class: 'controls' }, button, slider), legend);
+  loadMap(canvas);
+  return { canvas, spinner, closer, wider, time, status, button, slider, legend };
 }
 
-function drawMap() {
-  const { land, lakes, places } = VIEWS[zoom];
-  ui.base.replaceChildren(el('path', { class: 'land', d: land }), el('path', { class: 'lake', d: lakes }));
-  ui.top.replaceChildren(el('path', { class: 'shore', d: land }), ...places.flatMap(({ name, x, y, home, right }) => [
-    el('circle', { cx: x, cy: y, r: home ? 9 : 6 }),
-    el('text', { x: x + (right ? 14 : -14), y: y + 9, 'text-anchor': right ? 'start' : 'end' }, name),
-  ]));
+/** La bibliothèque de carte pèse lourd : elle est lue à la première ouverture de l'onglet. */
+async function loadMap(container) {
+  try {
+    const [{ createMap }, { createParticles }] = await Promise.all([import('./basemap.js'), import('./particles.js')]);
+    const ready = await createMap(container);
+    const particles = createParticles(ready.map);
+    const label = el('div', { class: 'wind-pin' });
+    const pin = new ready.Marker({ element: label, anchor: 'bottom' }).setLngLat(point);
+    ready.map.on('click', ({ lngLat }) => {
+      if (mode !== 'wind') return;
+      point = [lngLat.lng, lngLat.lat];
+      update();
+    });
+    ready.map.on('moveend', () => { matchZoom(); update(); });
+    map = { ...ready, particles, label, pin };
+  } catch (error) {
+    console.warn('Carte :', error);
+    mapFailed = true;
+    container.replaceChildren(el('p', { class: 'when warn' }, tr('Cet appareil ne peut pas afficher la carte.')));
+  }
+  update();
+}
+
+function changeMode(name) {
+  halt();
+  mode = name;
+  wind.source.setActive(visible && mode === 'wind');
+  if (mode === 'radar') matchZoom();
+  update();
 }
 
 const keyOf = (level, t) => `${level} ${t}`;
@@ -112,15 +152,17 @@ function fetchImage(t, level, signal) {
   if (images.has(key)) return Promise.resolve();
   if (pending.has(key)) return pending.get(key);
   const reading = new Promise((resolve, reject) => {
-    const image = el('img', { alt: '' });
-    image.addEventListener('load', () => { images.set(key, image); resolve(); });
+    const image = el('img', { alt: '', crossorigin: 'anonymous' }); // sinon WebGL refuse une image d'un autre site
+    // Une fois chargée, l'image ne dépend plus du délai : sinon il l'effacerait, et la carte ferait croire à un temps sec.
+    const give = () => { image.removeAttribute('src'); reject(signal.reason); };
+    image.addEventListener('load', () => { signal.removeEventListener('abort', give); images.set(key, image); resolve(); });
     let direct = false;
     image.addEventListener('error', () => {
       if (direct || signal.aborted) return reject(new Error('image illisible'));
       direct = true;
       image.src = radarUrl(t, VIEWS[level].bbox);
     });
-    signal.addEventListener('abort', () => { image.removeAttribute('src'); reject(signal.reason); });
+    signal.addEventListener('abort', give);
     image.src = `api/radar/${level}/${t}.png`;
   }).finally(() => pending.delete(key));
   pending.set(key, reading);
@@ -160,11 +202,13 @@ async function toggle() {
   update();
 }
 
-/** La carte change seulement quand son image est là : une carte vide ferait croire à un temps sec. */
-async function changeZoom(step) {
-  const next = zoom + step;
-  if (loading || shown === null || !VIEWS[next]) return;
+/** Lit l'image radar qui convient à la vue. L'ancienne reste à sa place exacte en attendant. */
+async function matchZoom() {
+  if (!map || mode !== 'radar' || shown === null) return;
+  const next = levelFor(map.view());
+  if (next === zoom) { zoomFailed = false; return; }
   stop();
+  loading?.abort(new Error('autre zoom'));
   const mine = new AbortController();
   loading = mine;
   update();
@@ -198,35 +242,118 @@ function stop() {
 /** La vue est cachée : ni animation ni téléchargement. */
 function halt() {
   stop();
+  wind.stop();
   loading?.abort(new Error('vue cachée'));
   loading = null;
 }
 
 function update() {
   if (!ui) return;
+  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(mode === 'wind' ? windLegend() : radarLegend()); }
+  if (map) {
+    ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
+    // La région entière est visible : la carte ne s'éloigne plus.
+    const [west, , east] = map.view();
+    const [minWest, , maxEast] = boxOf(VIEWS.at(-1));
+    ui.wider.disabled = east - west >= (maxEast - minWest) * 0.99;
+  } else ui.closer.disabled = ui.wider.disabled = true;
+  if (mode === 'wind') updateWind(); else updateRadar();
+}
+
+function setBusy(busy, text) {
+  const waiting = busy || !(map || mapFailed);
+  ui.spinner.hidden = !waiting;
+  ui.spinner.textContent = waiting ? text : ''; // lu, jamais montré
+}
+function setLabel(text) { map?.map.getCanvas().setAttribute('aria-label', text); }
+/** Ne renvoie l'image à la carte graphique que si elle change. */
+function setLayer(id, key, image, box) {
+  if (!map || map[id] === key) return;
+  map[id] = key;
+  map.setLayer(id, image(), box);
+}
+
+function updateRadar() {
   const now = seconds();
   const list = ready();
   const complete = list.length > 1;
   const { failing } = times.state;
-  if (ui.zoom !== zoom) { ui.zoom = zoom; drawMap(); }
   const image = images.get(keyOf(zoom, shown));
-  if (image && image.parentNode !== ui.picture) ui.picture.replaceChildren(image);
+  setLayer('wind', null, () => null);
+  setLayer('radar', image ? keyOf(zoom, shown) : null, () => image, boxOf(VIEWS[zoom]));
+  map?.particles.show(null);
+  map?.pin.remove();
   ui.time.textContent = shown === null ? (failing ? '–' : '\u00a0') : whenText(shown, now, true);
-  ui.map.setAttribute('aria-label', tr(shown === null ? 'Carte sans image radar' : 'Carte radar autour de Baie-Saint-Paul, {when}', { when: shown && whenText(shown, now) }));
+  setLabel(tr(shown === null ? 'Carte sans image radar' : 'Carte radar autour de Baie-Saint-Paul, {when}', { when: shown && whenText(shown, now) }));
   paint(ui.status, () => {
     const old = shown !== null && shown === list.at(-1) && now - shown > OLD;
     const age = shown === null ? '' : tr(old ? 'Image ancienne, prise il y a {age}' : 'Image prise il y a {age}', { age: ageText(now - shown) });
     if (failing) return [trouble(times, 'radar', tr(shown === null ? 'Radar indisponible pour le moment. La carte ne dit rien des précipitations.' : '{age}. Radar injoignable.', { age }))];
     return [el('p', { class: `when${old || zoomFailed ? ' warn' : ''}` }, zoomFailed ? tr('{age}. Radar injoignable.', { age }) : age || '\u00a0')];
   });
-  const busy = Boolean(loading) || (shown === null && !failing);
-  ui.spinner.hidden = !busy;
-  ui.spinner.textContent = busy ? tr('Chargement du radar…') : ''; // lu, jamais montré
-  for (const [button, step] of [[ui.closer, -1], [ui.wider, 1]]) button.disabled = busy || shown === null || !VIEWS[zoom + step];
+  setBusy(Boolean(loading) || (shown === null && !failing), tr('Chargement du radar…'));
   ui.button.textContent = timer ? tr('Pause') : tr(complete ? 'Animer' : 'Voir la dernière heure');
   ui.button.disabled = Boolean(loading) || shown === null;
-  ui.slider.hidden = !complete;
+  setSlider(list, shown, tr('Heure de l’image'));
+}
+
+function setSlider(list, value, label) {
+  ui.slider.hidden = list.length < 2;
   ui.slider.max = list.length - 1;
-  ui.slider.value = list.indexOf(shown);
+  ui.slider.value = list.indexOf(value);
+  ui.slider.setAttribute('aria-label', label);
   ui.slider.setAttribute('aria-valuetext', ui.time.textContent);
+}
+
+function updateWind() {
+  const now = seconds();
+  const { failing } = wind.source.state;
+  const view = wind.shown();
+  const list = wind.times();
+  setLayer('radar', null, () => null);
+  setLayer('wind', view ? `${view.run} ${view.t}` : null, () => (view ? windImage(view.grid) : null), WIND_BOX);
+  map?.particles.show(view?.grid ?? null);
+
+  const speeds = view && windAt(view.grid, ...point);
+  const value = view && `${number(Math.hypot(...speeds))} km/h`;
+  if (map && view) {
+    map.label.replaceChildren(value);
+    map.pin.setLngLat(point).addTo(map.map);
+  } else map?.pin.remove();
+
+  ui.time.textContent = view ? whenText(view.t, now, true) : failing ? '–' : '\u00a0';
+  setLabel(view ? tr('Carte du vent prévu, {when}', { when: whenText(view.t, now) }) : tr('Carte sans prévision de vent'));
+  paint(ui.status, () => {
+    if (!view) return [failing ? trouble(wind.source, 'wind', tr('Prévision de vent indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
+    const calm = Math.hypot(...speeds) < 1;
+    const text = tr(point === HOME ? 'Vent prévu à Baie-Saint-Paul : {wind}.' : 'Vent prévu au point choisi : {wind}.', { wind: calm ? value : `${value} ${directionName(fromOf(speeds))}` });
+    const lines = [el('p', { class: 'wind-now' }, text)];
+    if (failing) lines.push(trouble(wind.source, 'wind', tr('Prévision de vent injoignable.')));
+    else if (wind.failed) lines.push(el('p', { class: 'when warn' }, tr('Cette heure ne s’est pas chargée.')));
+    else lines.push(el('p', { class: 'when' }, tr('Prévision calculée il y a {age}', { age: ageText(now - view.run) })));
+    return lines;
+  });
+  setBusy(!wind.playing && (wind.wanted !== null || (!view && !failing)), tr('Chargement du vent…'));
+  ui.button.textContent = tr(wind.playing ? 'Pause' : 'Animer');
+  ui.button.disabled = !view;
+  setSlider(list, wind.wanted ?? view?.t, tr('Heure de la prévision'));
+}
+
+function windImage(grid) {
+  const [width, height] = [260, 360];
+  const canvas = el('canvas', { width, height });
+  canvas.getContext('2d').putImageData(new ImageData(windColors(grid, width, height), width, height), 0, 0);
+  return canvas;
+}
+
+const radarLegend = () => el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
+  el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`))));
+
+function windLegend() {
+  const top = SCALE.at(-1)[0];
+  const stops = SCALE.map(([speed, color]) => `rgb(${color}) ${speed / top * 100}%`).join(', ');
+  return el('div', { class: 'wind-legend' },
+    el('div', { class: 'bar', style: `background: linear-gradient(to right, ${stops})` }),
+    el('div', { class: 'ends' }, ...[0, 20, 40, 60, 80].map((speed) => el('span', {}, String(speed))), el('span', {}, '100 km/h')),
+    el('p', { class: 'when' }, tr('Touche la carte pour lire le vent à un autre endroit.')));
 }

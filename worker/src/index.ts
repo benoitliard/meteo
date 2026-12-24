@@ -245,7 +245,7 @@ export function parseStations(html: string): Station[] {
 
 const GEOMET = 'https://geo.weather.gc.ca/geomet';
 const BULLETIN = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items/qc-165?f=json';
-const LAYERS = /^(Radar_1km_SfcPrecipType|HRDPS-WEonG_2\.5km_(LiquidPrecip|SolidSnow|FreezingPrecip)CondAmt|GEPS\.DIAG\.24_PRMM\.(ERGE1|ERC50|ERC90)|GDPS_15km_(Rain|Snow)-Accum24h)$/;
+const LAYERS = /^(Radar_1km_SfcPrecipType|HRDPS-WEonG_2\.5km_(LiquidPrecip|SolidSnow|FreezingPrecip)CondAmt|GEPS\.DIAG\.24_PRMM\.(ERGE1|ERC50|ERC90)|GDPS_15km_(Rain|Snow)-Accum24h|HRDPS-WEonG_2\.5km_WindSpeed)$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$/;
 /** Liste fermée : ce pont ne lit que les couches et les formats de l'app. */
 const GEOMET_QUERY: Record<string, RegExp> = {
@@ -257,8 +257,14 @@ const GEOMET_QUERY: Record<string, RegExp> = {
   time: TIME, dim_reference_time: TIME,
 };
 
+/** Grilles de vent (WCS) : seuls la mesure, l'heure et le calcul changent. La même adresse est écrite dans public/wind.js. */
+const WIND_QUERY = new RegExp('^service=WCS&version=2\\.0\\.1&request=GetCoverage&coverageid=HRDPS-WEonG_2\\.5km_Wind(Speed|Dir)'
+  + '&subsettingcrs=EPSG:4326&outputcrs=EPSG:4326&subset=x\\(-77\\.4,-63\\.6\\)&subset=y\\(42\\.6,52\\)&size=x\\(172\\)&size=y\\(168\\)'
+  + '&format=image/tiff&time=\\d{4}-\\d\\d-\\d\\dT\\d\\d:00:00Z&dim_reference_time=\\d{4}-\\d\\d-\\d\\dT\\d\\d:00:00Z$');
+
 export function geometUrl(query: URLSearchParams): string | null {
   const pairs = [...query];
+  if (WIND_QUERY.test(pairs.map((pair) => pair.join('=')).join('&'))) return `${GEOMET}?${query}`;
   const known = pairs.every(([name, value]) => Object.hasOwn(GEOMET_QUERY, name) && GEOMET_QUERY[name]?.test(value));
   // Sans couche, GetCapabilities rendrait 40 Mo.
   if (!known || new Set(query.keys()).size !== pairs.length || !(query.has('layer') || query.has('layers'))) return null;
