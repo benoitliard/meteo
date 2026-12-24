@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  FORECAST_LIFE, MARINE_CHECK, activeAlerts, createReader, marineState, parseAlerts, parseCity, parseMarine, skyOf, upcoming,
+  FORECAST_LIFE, MARINE_CHECK, activeAlerts, createReader, marineState, parseAlerts, parseCity, parseMarine, parseTimes,
+  radarUrl, skyOf, upcoming,
 } from '../public/ec.js';
 import { createAppServer } from '../src/app.js';
 
@@ -112,4 +113,24 @@ test("n'affirme plus un avertissement maritime sans lecture récente", () => {
   assert.equal(marineState({ data, at: NOW }, NOW + MARINE_CHECK).verified, false);
   assert.equal(marineState({ data, at: NOW }, data.issued + 86401), null);
   assert.equal(marineState({ data: null, at: null }, NOW), null);
+});
+
+test('ne demande au radar que les heures qu’il offre', () => {
+  const times = parseTimes(fixture('ec-radar.xml'));
+  assert.equal(times.length, 10);
+  assert.equal(times.at(-1), at('2026-12-24T13:12:00Z'));
+  assert.equal(times[0], at('2026-12-24T12:18:00Z'));
+  const url = new URL(radarUrl(times[0], '0,0,1,1'));
+  assert.equal(url.origin, 'https://geo.weather.gc.ca');
+  assert.equal(url.searchParams.get('time'), '2026-12-24T12:18:00Z');
+  assert.throws(() => parseTimes('<ServiceExceptionReport/>'));
+});
+
+test('le service worker laisse passer les autres sites : les images radar ne s’accumulent pas', () => {
+  const source = readFileSync(join(import.meta.dirname, '..', 'public', 'sw.js'), 'utf8');
+  const listeners = {};
+  new Function('self', 'location', source)({ addEventListener: (name, listener) => { listeners[name] = listener; } }, { origin: 'https://exemple.test' });
+  let answered = false;
+  listeners.fetch({ request: { method: 'GET', url: radarUrl(NOW, '0,0,1,1') }, respondWith: () => { answered = true; } });
+  assert.equal(answered, false);
 });

@@ -2,6 +2,7 @@ import { createChart, el, icon, skyIcon } from './chart.js';
 import { ageText, number } from './format.js';
 import { showForecast } from './forecast.js';
 import { showMarine } from './marine.js';
+import { showRadar } from './radar.js';
 import { showRivers } from './rivers.js';
 import { showTides } from './tides.js';
 
@@ -46,17 +47,19 @@ async function load() {
 }
 
 // « #rivieres/station » vise une carte
-const currentTab = () => (/^#rivieres(\/|$)/.test(location.hash) ? '#rivieres' : location.hash === '#fleuve' ? '#fleuve' : '#meteo');
+const currentTab = () => ['#radar', '#rivieres', '#fleuve'].find((tab) => location.hash.split('/')[0] === tab) ?? '#meteo';
 
 function showTab() {
   const tab = currentTab();
   $('weather').hidden = tab !== '#meteo' || !shown;
   $('rivers').hidden = tab !== '#rivieres';
+  $('radar').hidden = tab !== '#radar';
   $('tides').hidden = tab !== '#fleuve';
   for (const link of document.querySelectorAll('#tabs a')) {
     if (link.hash === tab) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
   showForecast(tab === '#meteo');
+  showRadar(tab === '#radar');
   showRivers(tab === '#rivieres');
   showTides(tab === '#fleuve');
   showMarine(tab === '#fleuve');

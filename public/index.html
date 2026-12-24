@@ -16,6 +16,7 @@
 <body>
 <nav id="tabs" aria-label="Sections">
   <a href="#meteo">Météo</a>
+  <a href="#radar">Radar</a>
   <a href="#rivieres">Rivières</a>
   <a href="#fleuve">Fleuve</a>
 </nav>
@@ -45,6 +46,13 @@
   <p id="updated"></p>
   <div class="about">
     <p>Prévisions et avis : <a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur les lit directement à la source, qui voit donc ton adresse IP.</p>
+  </div>
+</main>
+<main id="radar" hidden>
+  <section id="radar-card"></section>
+  <div class="about">
+    <p>Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien.</p>
+    <p><a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur les lit directement à la source, qui voit donc ton adresse IP. Rivage : Natural Earth.</p>
   </div>
 </main>
 <main id="rivers" hidden>

@@ -14,7 +14,8 @@ const TYPES = {
 const CAMERA_ROUTES = new Map(CAMERAS.map(({ id }) => [`GET /api/rivers/camera/${id}`, id]));
 const SECURITY_HEADERS = {
   // Le navigateur du visiteur lit lui-même Environnement Canada : seule source externe permise.
-  'content-security-policy': "default-src 'self'; connect-src 'self' https://api.weather.gc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  // geo.weather.gc.ca donne les heures du radar (connect-src) et ses images (img-src).
+  'content-security-policy': "default-src 'self'; connect-src 'self' https://api.weather.gc.ca https://geo.weather.gc.ca; img-src 'self' https://geo.weather.gc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'x-robots-tag': 'noindex',

@@ -4,6 +4,9 @@ const API = 'https://api.weather.gc.ca/collections';
 export const CITY_URL = `${API}/citypageweather-realtime/items/qc-165?f=json`; // Baie-Saint-Paul
 export const ALERTS_URL = `${API}/weather-alerts/items?f=json&bbox=-70.52,47.43,-70.50,47.45`;
 export const MARINE_URL = `${API}/marineweather-realtime/items/m0000091?f=json`; // Beauport à L'Isle-aux-Coudres
+const GEOMET = 'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0';
+const LAYER = 'Radar_1km_SfcPrecipType'; // type et force des précipitations au sol
+export const TIMES_URL = `${GEOMET}&request=GetCapabilities&layer=${LAYER}`;
 const MINUTE = 60;
 const RETRY = 2 * MINUTE;
 const TIMEOUT = 20_000;
@@ -146,3 +149,18 @@ export function marineState({ data, at }, now) {
   if (!data || now - data.issued > 24 * 60 * MINUTE) return null;
   return { ...data, verified: now - at < MARINE_CHECK };
 }
+
+export const FRAMES = 10; // environ une heure, par pas de 6 min
+
+/** Heures offertes par le radar, les plus récentes à la fin. Une autre heure serait refusée. */
+export function parseTimes(xml) {
+  const range = xml.match(/<Dimension name="time"[^>]*>\s*([^<\s/]+)\/([^<\s/]+)\/PT(\d+)M\s*</);
+  const [from, to, step] = range ? [seconds(range[1]), seconds(range[2]), range[3] * MINUTE] : [];
+  if (!from || !to || !step || to < from) throw new Error('aucune heure');
+  const times = [];
+  for (let t = to; t >= from && times.length < FRAMES; t -= step) times.unshift(t);
+  return times;
+}
+
+export const radarUrl = (t, bbox) => `${GEOMET}&request=GetMap&layers=${LAYER}&styles=SfcPrecipType_Dis_Fr&crs=EPSG:3857`
+  + `&bbox=${bbox}&width=700&height=700&format=image/png&transparent=true&time=${new Date(t * 1000).toISOString().replace('.000', '')}`;
