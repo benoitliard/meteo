@@ -41,7 +41,6 @@ install -d -o meteo -g meteo -m 700 /var/lib/meteo
 install -d -o root -g meteo -m 750 /etc/meteo
 (cd /opt/meteo && npm ci --omit=dev --no-audit --no-fund --silent)
 
-rm -f /etc/meteo/env # ancien mot de passe, devenu inutile
 cat > /etc/meteo/config <<EOF
 NODE_ENV=production
 TZ=America/Toronto
@@ -117,6 +116,7 @@ EOF
 systemctl daemon-reload
 systemctl enable meteo
 systemctl restart meteo
+rm -f /etc/meteo/env # ancien mot de passe, devenu inutile
 
 echo '== Nginx'
 # Le port 443 est partagé. Le nom de l'app mène à l'app. Tout le reste, y compris un hub
