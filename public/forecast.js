@@ -1,13 +1,12 @@
 // Prévisions et avis officiels d'Environnement Canada, dans l'onglet Météo. Deux sources, deux blocs.
 import { KINDS, amountsAt, createAmounts, keysFor, planHour } from './amounts.js';
 import { createView, paint, retryButton, trouble, waiting } from './block.js';
-import { el, icon, skyGlyph } from './chart.js';
+import { el, skyGlyph } from './chart.js';
 import { ALERTS_URL, CITY_URL, activeAlerts, parseAlerts, parseCity, upcoming, verified } from './ec.js';
 import { number, whenText } from './format.js';
 import { rainSince, readings } from './readings.js';
 import { createSource, get } from './source.js';
 
-const COLORS = { yellow: 'yellow', orange: 'orange', red: 'red' };
 const OFFICIAL = 'https://meteo.gc.ca/fr/location/index.html?coords=47.44,-70.51';
 const $ = (id) => document.getElementById(id);
 const seconds = () => Date.now() / 1000;
@@ -38,7 +37,7 @@ export const show = createView([city, alerts, amounts], () => {
   const shown = activeAlerts(alerts.state.data, now);
   paint($('ec-alerts'), () => shown.map((alert) => alertCard(alert, now)));
   paint($('ec-check'), () => checkLine(shown.length, now));
-  paint($('forecast'), () => [el('h2', {}, 'Prévisions'), ...forecastCard(upcoming(city.state.data, now), now)]);
+  paint($('forecast'), () => forecastCard(upcoming(city.state.data, now), now));
   look();
 }, [readings]);
 
@@ -55,19 +54,22 @@ function checkLine(count, now) {
     retryButton(alerts, 'avis'))];
 }
 
-function alertCard({ id, name, text, color, colorName, area, issued }, now) {
-  const tone = COLORS[color] ?? 'muted';
-  return el('details', { class: 'alert official', 'data-keep': id, style: `border-color: var(--${tone})` },
-    el('summary', {}, icon('alert'), el('span', {},
-      el('strong', {}, capital(name)),
-      el('span', { class: 'tier' }, [colorName && `Niveau ${colorName}`, issued && `émis ${whenText(issued, now)}`].filter(Boolean).join(', '), ' ', el('u', {}, 'Lire l’avis')))),
+function alertCard({ id, name, text, colorName, area, issued }, now) {
+  return el('details', { class: 'band', 'data-keep': id },
+    el('summary', {}, el('strong', {}, capital(name)), ' ',
+      el('span', { class: 'tier' }, [colorName && `Niveau ${colorName}`, issued && `émis ${whenText(issued, now)}`].filter(Boolean).join(', '), ' '),
+      el('u', { class: 'tier' }, 'Lire l’avis')),
     el('p', { class: 'text' }, text || 'Le texte de cet avis manque. Lis-le sur meteo.gc.ca.'),
     el('p', { class: 'tier' }, `Avis d’Environnement Canada${area ? `, ${area}` : ''}`));
 }
 
 function forecastCard(forecast, now) {
   const { failing, data } = city.state;
+  const head = (title, ...rest) => el('div', { class: 'head' }, el('h2', {}, title), ...rest);
   if (!forecast) {
+    return [head('Prévisions'), ...without()];
+  }
+  function without() {
     if (failing) return [trouble(city, 'previsions', 'Prévisions indisponibles pour le moment.')];
     // Un bulletin trop ancien n'est pas montré, même si la source répond.
     return data && !city.state.loading ? [el('p', { class: 'when' }, 'Aucune prévision récente publiée.')] : [waiting('Lecture des prévisions…', 460)];
@@ -86,11 +88,12 @@ function forecastCard(forecast, now) {
     ...amountCell(parts[i], top),
     el('span', { class: 'chance' }, chance && !plans[i]?.total ? `${number(chance)} %` : '')));
   return [
-    el('p', { class: 'when' }, `Environnement Canada, émises ${whenText(forecast.issued, now)}`),
+    head('Prochaines heures', el('p', { class: 'when' }, `émises ${whenText(forecast.issued, now)}`)),
     ...(failing ? [trouble(city, 'previsions', 'Source injoignable.')] : []),
     ...totals(forecast, now),
     ...(hours.length ? [el('ul', { class: 'hours', tabindex: 0, 'data-keep': 'heures', 'aria-label': 'Prochaines heures : température et précipitations' }, ...hours)] : []),
     ...amountNote(plans, parts),
+    head('Prochains jours'),
     el('div', { class: 'days' }, ...forecast.days.map(dayRow)),
   ];
 }
@@ -142,7 +145,8 @@ function dayRow({ day, night }) {
       el('span', { class: 'name' }, main.name),
       skyGlyph(main.sky),
       el('span', { class: 'short' }, main.short ?? ''),
-      el('span', { class: 'temps' }, el('b', {}, degrees(main.temp)), ...(day && night ? [el('span', {}, `nuit ${degrees(night.temp)}`)] : []))),
+      el('b', { class: 'high' }, degrees(main.temp)),
+      day && night ? el('span', { class: 'low' }, el('span', { class: 'sr' }, 'nuit '), degrees(night.temp)) : el('span')),
     el('p', {}, main.text),
     ...(day && night ? [el('p', {}, el('strong', {}, `${night.name} : `), night.text)] : []));
 }

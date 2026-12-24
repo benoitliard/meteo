@@ -42,4 +42,17 @@ for (const name of Object.keys(BLOCKS)) {
   import(`./${name}.js`).then((module) => { views.set(name, module.show); show(name); })
     .catch((error) => { console.warn(`Bloc ${name} :`, error); missing(name); });
 }
+// Fermée en touchant à côté, une bulle perd le focus : il revient au bouton qui l'a ouverte.
+let opener = null;
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('[popovertarget]:not([popovertargetaction])');
+  if (!button) return;
+  opener = button;
+  if (button.className === 'link') $('about-tides').open = true;
+}, true);
+for (const panel of document.querySelectorAll('[popover]')) {
+  panel.addEventListener('toggle', (event) => {
+    if (event.newState === 'closed' && document.activeElement === document.body) opener?.focus({ preventScroll: true });
+  });
+}
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // l'app marche aussi sans lui

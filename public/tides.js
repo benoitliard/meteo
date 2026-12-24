@@ -91,9 +91,9 @@ function chartOf(station, now) {
   const levels = new Map(station.measured);
   const rows = station.predicted.filter(([t]) => t >= from && t <= to)
     .map(([t, v]) => ({ t, end: t, predicted: v, measured: levels.get(t) ?? null, label: dayClock.format(t * 1000) }));
-  const series = [{ key: 'predicted', label: 'Prédiction', color: 'orange' }];
-  if (station.observed) series.push({ key: 'measured', label: 'Mesure', color: 'blue' });
-  const chart = createChart({ id: `maree-${station.id}`, icon: 'river', title: '48 heures', unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: 'Prédiction' },
+  const series = [{ key: 'predicted', label: 'Prédiction', color: 'ink' }];
+  if (station.observed) series.push({ key: 'measured', label: 'Mesure', color: 'water' });
+  const chart = createChart({ id: `maree-${station.id}`, title: '48 heures', unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: 'Prédiction' },
     { from, to, step: 900, hours: 48 }, (t) => { hovering = t !== null; chart.show(t); });
   charts.push(chart);
   return chart.card;

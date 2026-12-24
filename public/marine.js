@@ -1,6 +1,6 @@
 // Météo maritime d'Environnement Canada, dans l'onglet Fleuve.
 import { createView, paint, retryButton, trouble, waiting } from './block.js';
-import { el, icon } from './chart.js';
+import { el } from './chart.js';
 import { MARINE_CHECK, MARINE_URL, marineForecast, parseMarine, verified } from './ec.js';
 import { whenText } from './format.js';
 import { createSource, get } from './source.js';
@@ -13,10 +13,9 @@ export const show = createView([marine], () => {
   const { data } = marine.state;
   // Un avertissement maritime n'a pas d'heure de fin : sans vérification récente, l'app ne l'affirme plus.
   const known = verified(marine.state, now, MARINE_CHECK) && data.warnings !== null;
-  paint($('marine-alerts'), () => (known ? data.warnings : []).map(({ name, status }) => el('p', { class: 'alert', style: 'border-color: var(--orange)' },
-    icon('alert'), el('span', {}, el('strong', {}, name),
-      el('span', { class: 'tier' }, `${status ? `${status}, ` : ''}${data.zone}. Environnement Canada.`)))));
-  paint($('marine'), () => [el('h2', {}, 'Météo maritime'), ...warningLine(known, now), ...bulletin(marineForecast(data, now), now)]);
+  paint($('marine-alerts'), () => (known ? data.warnings : []).map(({ name, status }) => el('p', { class: 'band' },
+    el('strong', {}, name), ' ', el('span', { class: 'tier' }, `${status ? `${status}, ` : ''}${data.zone}. Environnement Canada.`))));
+  paint($('marine'), () => [el('div', { class: 'head' }, el('h2', {}, 'Météo maritime')), ...warningLine(known, now), ...bulletin(marineForecast(data, now), now)]);
 });
 
 function warningLine(known, now) {

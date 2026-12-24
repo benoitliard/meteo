@@ -66,7 +66,7 @@ function build() {
   const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': 'Heure de l’image' });
   button.addEventListener('click', toggle);
   slider.addEventListener('input', () => { stop(); shown = ready()[slider.value] ?? shown; update(); });
-  $('radar-card').replaceChildren(el('h1', {}, 'Radar'), time, status, map,
+  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, 'Radar'), time, status, map,
     el('div', { class: 'controls' }, button, slider),
     el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, name),
       el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${text}`)))));

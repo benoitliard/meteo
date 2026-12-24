@@ -1,5 +1,5 @@
 export const number = (v, decimals = 0) => (v === null || v === undefined ? '–'
-  : v.toLocaleString('fr-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+  : v.toLocaleString('fr-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).replace('-', '−'));
 
 export function ageText(seconds) {
   if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`;

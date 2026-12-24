@@ -65,19 +65,12 @@ function renderAlerts() {
   const { data, at } = newest();
   const stations = data?.stations ?? [];
   const { alerts, unknown } = overview(stations, seconds());
-  const nodes = alerts.map(({ station, state }) => {
-    const last = state.tier === state.tiers;
-    // La Ville marque son premier palier en vert ; dans une alerte, le vert rassurerait à tort.
-    const color = state.threshold.color === 'green' ? 'yellow' : state.threshold.color || 'red';
-    return el('a', { class: 'alert', href: `#rivieres/${station.id}`, style: `border-color: var(--${color})` },
-      icon(last ? 'overflow' : 'alert'),
-      el('span', {},
-        el('strong', {}, `${stateText(station, state)}`),
-        el('span', {}, titleOf(station)),
-        el('span', {}, [metres(station.level), trendText(station), `mesuré à ${clock.format(station.ts * 1000)}`].filter(Boolean).join(' · ')),
-        ...(state.tiers > 1 ? [el('span', { class: 'tier' }, `Palier ${state.tier} sur ${state.tiers}`)] : [])));
-  });
-  const doubt = (text, href = '#rivieres') => nodes.push(el('a', { class: 'alert unknown', href }, icon('unknown'), el('span', {}, text)));
+  const nodes = alerts.map(({ station, state }) => el('a', { class: 'band over', href: `#rivieres/${station.id}` },
+    el('strong', {}, titleOf(station)),
+    el('span', {}, stateText(station, state)),
+    el('span', { class: 'tier' }, [metres(station.level), trendText(station), `mesuré à ${clock.format(station.ts * 1000)}`,
+      state.tiers > 1 && `palier ${state.tier} sur ${state.tiers}`].filter(Boolean).join(' · '))));
+  const doubt = (text, href = '#rivieres') => nodes.push(el('a', { class: 'doubt', href }, icon('unknown'), el('span', {}, text)));
   // L'absence d'alerte ne rassure que si l'état a vraiment pu être vérifié.
   if (unverified()) {
     if (failing()) doubt(`Impossible de vérifier l’état des rivières.${at === null ? '' : ` Dernière vérification il y a ${ageText(seconds() - at)}.`}`);
@@ -152,7 +145,7 @@ function notice() {
 
 function summary() {
   const { data, failing: down } = full.state;
-  if (!data) return down ? [el('h1', {}, 'État des rivières inconnu')] : [waiting('Lecture des rivières…', 420)];
+  if (!data) return down ? [el('h1', { class: 'lead' }, 'État des rivières inconnu')] : [waiting('Lecture des rivières…', 420)];
   const { stations } = data;
   const { alerts, unknown, below } = overview(stations, seconds());
   const sure = !unverified() && watching(data, seconds());
@@ -160,10 +153,11 @@ function summary() {
     : !below ? 'État des rivières inconnu'
       : !sure ? 'État des rivières non vérifié'
         : below === stations.length ? 'Aucun seuil atteint' : `Aucun seuil atteint à ${below} station${below > 1 ? 's' : ''} sur ${stations.length}`;
-  if (!stations.length) return [el('h1', {}, title), el('p', {}, 'Aucun niveau reçu de la Ville.')];
+  if (!stations.length) return [el('h1', { class: 'lead' }, title), el('p', {}, 'Aucun niveau reçu de la Ville.')];
   const details = [`${stations.length} stations, selon les dernières mesures de la Ville.`];
   if (unknown.length) details.push(`État inconnu pour ${unknown.length} : mesure absente ou vieille de plus de 3 h.`);
-  return [el('h1', {}, title), el('p', {}, details.join(' '))];
+  details.push('Barre : niveau sur l’échelle publiée par la Ville. Trait : premier seuil, ou seuil atteint.');
+  return [el('h1', { class: 'lead' }, title), el('p', {}, details.join(' '))];
 }
 
 const lower = (label) => label.charAt(0).toLowerCase() + label.slice(1);
@@ -183,22 +177,19 @@ function stationCard(station, open) {
   details.open = open;
   if (open) fill(); // tout de suite : la page ne saute pas
   return el('section', { class: 'station', id: `rivieres/${station.id}` },
-    el('h2', {}, titleOf(station)),
-    el('p', { class: 'place' }, station.place),
-    el('div', { class: 'now' },
-      el('p', { class: 'level' }, level === null ? '–' : metres(level)),
-      el('p', { class: 'trend' }, trendText(station))),
-    ...(level === null ? [] : [gauge(station), stateLine(station)]),
+    el('div', { class: 'row' }, el('h2', {}, titleOf(station)), el('p', { class: 'level' }, level === null ? '–' : metres(level))),
+    ...(level === null ? [] : [...gauge(station), stateLine(station)]),
+    ...(trendText(station) ? [el('p', { class: 'when' }, trendText(station))] : []),
     aging(() => measureText(station)),
-    ...spark(station),
     details);
 
   function fullView() {
     const now = full.state.data.now ?? seconds();
-    const marks = station.thresholds.filter((t) => t.alert);
-    const series = [{ key: 'level', label: 'Niveau', color: 'blue' }];
+    const passed = (t) => t.alert && level !== null && level >= t.value;
+    const marks = station.thresholds.filter((t) => t.alert).map((t) => ({ value: t.value, color: passed(t) ? 'danger' : 'soft' }));
+    const series = [{ key: 'level', label: 'Niveau', color: 'water' }];
     const make = (spec, view) => {
-      const chart = createChart({ id: `${station.id} ${spec.title}`, icon: 'river', unit: 'm', decimals: 2, minSpan: 0.2, marks, series, ...spec }, view, (t) => chart.show(t));
+      const chart = createChart({ id: `${station.id} ${spec.title}`, unit: 'm', decimals: 2, minSpan: 0.2, marks, series, ...spec }, view, (t) => chart.show(t));
       return chart;
     };
     const recent = station.readings.map(({ t, level: v }) => ({ t, end: t, level: v, label: dayClock.format(t * 1000) }));
@@ -213,9 +204,10 @@ function stationCard(station, open) {
     ];
     const notes = [...station.notes, 'Graphique par jour : une valeur par jour, publiée par la Ville.'];
     return [
+      el('p', { class: 'place' }, station.place),
       ...details.charts.map((chart) => chart.card),
-      el('dl', { class: 'thresholds' }, ...station.thresholds.map((t) => el('div', {},
-        el('i', { style: `background: var(--${t.alert && t.color ? t.color : 'axis'})` }), el('dt', {}, t.label), el('dd', {}, metres(t.value))))),
+      el('dl', { class: 'thresholds' }, ...station.thresholds.map((t) => el('div', passed(t) ? { class: 'passed' } : {},
+        el('dt', {}, `${t.label}${passed(t) ? ', dépassé' : ''}`), el('dd', {}, metres(t.value))))),
       ...notes.map((note) => el('p', { class: 'notes' }, note)),
     ];
   }
@@ -253,41 +245,27 @@ function stateLine(station) {
   const node = el('p', { class: 'state' });
   const update = () => {
     const state = riverState(station, seconds());
-    node.replaceChildren(...(state.kind === 'alert' ? [icon(state.tier === state.tiers ? 'overflow' : 'alert')] : []), stateText(station, state));
+    node.replaceChildren(stateText(station, state));
     node.closest('.station')?.classList.toggle('stale', state.kind === 'unknown');
+    node.closest('.station')?.classList.toggle('over', state.kind === 'alert');
   };
   update();
   ages.push(update);
   return node;
 }
 
-function gauge({ level, min, max, thresholds }) {
-  if (min === null || max === null || max <= min) return '';
-  const alerts = thresholds.filter((t) => t.alert && t.value > min && t.value < max);
-  const edges = [min, ...alerts.map((t) => t.value), max];
-  const position = Math.max(0, Math.min(1, (level - min) / (max - min))) * 100;
-  return el('div', { class: 'gauge', 'aria-hidden': 'true' },
-    ...edges.slice(1).map((edge, i) => el('i', {
-      style: `flex: ${edge - edges[i]} 1 0; background: var(--${alerts[i - 1]?.color || 'axis'})`,
-    })),
-    el('b', { style: `left: ${position}%` }));
-}
-
-/** Petite courbe des 30 derniers jours ; un jour sans valeur la coupe. */
-function spark({ daily }) {
-  if (daily.length < 2) return [];
-  const day = (text) => Date.parse(text) / 86400e3;
-  const values = daily.map((p) => p.level);
-  const [low, high] = [Math.min(...values), Math.max(...values)];
-  const span = Math.max(high - low, 0.2);
-  const last = day(daily.at(-1).day);
-  const d = daily.map((p, i) => {
-    const joined = i && day(p.day) - day(daily[i - 1].day) === 1;
-    return `${joined ? 'L' : 'M'}${(300 - (last - day(p.day)) * 10).toFixed(1)} ${(38 - ((p.level - (low + high - span) / 2) / span) * 32).toFixed(1)}`;
-  }).join('');
+/**
+ * Barre sur l'échelle que la Ville publie pour la station. Le trait : seuil atteint, ou premier seuil.
+ * Hors de cette échelle, une barre tromperait : seuls les chiffres restent.
+ */
+function gauge({ level, min, max, thresholds, tier }) {
+  if (min === null || max === null || max <= min || level < min || level > max) return [];
+  const mark = thresholds.filter((t) => t.alert)[Math.max(0, (tier ?? 0) - 1)];
+  const percent = (value) => `${(((value - min) / (max - min)) * 100).toFixed(1)}%`;
   return [
-    el('svg', { class: 'spark', viewBox: '0 0 300 44', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, el('path', { class: 'line', d })),
-    el('p', { class: 'when' }, `${daily.length > 29 ? '30 jours' : `${daily.length} jours mesurés`} : de ${number(low, 2)} à ${metres(high)}`),
+    el('div', { class: 'gauge', 'aria-hidden': 'true' }, el('i', { style: `width: ${percent(level)}` }),
+      ...(mark && mark.value > min && mark.value < max ? [el('u', { style: `left: ${percent(mark.value)}` })] : [])),
+    el('div', { class: 'ends', 'aria-hidden': 'true' }, el('span', {}, metres(min)), el('span', {}, metres(max))),
   ];
 }
 

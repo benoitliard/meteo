@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ma météo</title>
-<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f161c" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Météo">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="barlow-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,6 +21,7 @@
   <a href="#radar">Radar</a>
   <a href="#rivieres">Rivières</a>
   <a href="#fleuve">Fleuve</a>
+  <button id="menu" type="button" popovertarget="about" aria-label="Menu : sources, licences et droits d’auteur"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </nav>
 <div id="river-alerts" role="status"></div>
 <main id="weather">
@@ -26,34 +29,37 @@
   <div id="ec-check"></div>
   <div id="station-state" role="status"><p class="when">Lecture de la station…</p></div>
   <header id="now" hidden>
-    <div>
-      <p id="origin" class="origin">Mesuré ici</p>
-      <p id="temp"></p>
-      <p id="feels"></p>
-    </div>
+    <p id="temp"></p>
     <div id="sky"></div>
   </header>
-  <dl id="extremes" hidden></dl>
+  <p id="say" hidden></p>
+  <button id="source" type="button" popovertarget="info"><span id="origin">Station de Baie-Saint-Paul</span><span class="sr">. D’où viennent ces données ?</span>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+  <div id="info" class="panel" popover role="dialog" aria-labelledby="info-title" tabindex="-1" autofocus>
+    <h2 id="info-title">D’où viennent les données ?</h2>
+    <p><b>En ce moment :</b> une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.</p>
+    <p><b>Prévisions, avis et radar :</b> Environnement et Changement climatique Canada.</p>
+    <p>La station et les prévisions peuvent donc être un peu différentes.</p>
+    <button class="plain" type="button" popovertarget="info" popovertargetaction="hide">Fermer</button>
+  </div>
   <dl id="tiles" hidden></dl>
   <section id="forecast"></section>
-  <h2 id="measures-title" class="part" hidden>Mesures de la station</h2>
-  <fieldset id="ranges" hidden>
-    <legend class="sr">Période des graphiques</legend>
-    <label><input type="radio" name="hours" value="24" checked><span>24 h</span></label>
-    <label><input type="radio" name="hours" value="168"><span>7 jours</span></label>
-    <label><input type="radio" name="hours" value="720"><span>30 jours</span></label>
-  </fieldset>
+  <div id="measures" class="head" hidden>
+    <h2>Relevé</h2>
+    <fieldset id="ranges">
+      <legend class="sr">Période du relevé</legend>
+      <label><input type="radio" name="hours" value="24" checked><span>24 h</span></label>
+      <label><input type="radio" name="hours" value="168"><span>7 jours</span></label>
+      <label><input type="radio" name="hours" value="720"><span>30 jours</span></label>
+    </fieldset>
+  </div>
   <div id="charts" hidden></div>
   <p id="updated" hidden></p>
-  <div class="about">
-    <p>Prévisions et avis : <a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur les lit directement à la source, qui voit donc ton adresse IP.</p>
-  </div>
 </main>
 <main id="radar" hidden>
   <section id="radar-card"></section>
   <div class="about">
     <p>Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien.</p>
-    <p><a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur les lit directement à la source, qui voit donc ton adresse IP. Rivage : Natural Earth.</p>
   </div>
 </main>
 <main id="rivers" hidden>
@@ -61,36 +67,60 @@
   <div id="rivers-summary"></div>
   <section id="push" aria-label="Notifications" hidden></section>
   <div id="stations"></div>
-  <h2 id="cameras-title" hidden>Caméras</h2>
+  <div class="head"><h2 id="cameras-title" hidden>Caméras</h2></div>
   <div id="cameras"></div>
-  <div id="rivers-about">
+  <div class="about">
     <p><strong>Cette page n’est pas un service d’alerte.</strong> Elle ne remplace pas les avis officiels de la Ville. En cas d’urgence, compose le 911.</p>
-    <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>.</p>
   </div>
 </main>
 <main id="fleuve" hidden>
   <h1 class="sr">Fleuve</h1>
   <div id="marine-alerts" role="status"></div>
-  <h2 class="part first">Marées</h2>
+  <div class="head"><h2>Marées</h2></div>
   <div id="tides-notice" role="status"></div>
   <div id="tide-stations"></div>
   <section id="marine"></section>
-  <div id="tides-about">
+  <div class="about">
     <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
     <p>Une prédiction de marée ne tient pas compte de la météo. Le vent et la pression peuvent changer la hauteur réelle.</p>
     <p>Hauteurs au-dessus du zéro des cartes. Ne les compare pas aux niveaux ni aux seuils de l’onglet Rivières.</p>
-    <p>Ce produit a été conçu par <a href="https://github.com/benoitliard" rel="noopener">benoitliard</a> à partir de données dont la propriété intellectuelle appartient au Service hydrographique du Canada (ministère des Pêches et des Océans).</p>
-    <p>Les droits d’auteur sur les données sont et demeurent la propriété de Sa Majesté le Roi du chef du Canada et ne doivent pas être vendus, concédés sous licence, loués, cédés ou donnés à un tiers.</p>
-    <p>L’incorporation de ces données dans ce produit ne constitue aucunement une approbation du produit par le Service hydrographique du Canada, le ministère des Pêches et des Océans ou Sa Majesté le Roi du chef du Canada.</p>
-    <p><a href="https://www.marees.gc.ca/fr/accord-de-licence" rel="noopener">Accord de licence</a></p>
-    <p>Météo maritime : <a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>. Ton navigateur la lit directement à la source, qui voit donc ton adresse IP.</p>
+    <p><button class="link" type="button" popovertarget="about">Droits d’auteur sur les données de marée</button></p>
   </div>
 </main>
 <footer>
   <a href="https://github.com/benoitliard" rel="noopener">
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub
   </a>
 </footer>
+<div id="about" class="panel" popover role="dialog" aria-labelledby="about-title" tabindex="-1" autofocus>
+  <h2 id="about-title">Sources et licences</h2>
+  <details id="about-tides">
+    <summary>Marées</summary>
+    <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
+    <p>Ce produit a été conçu par <a href="https://github.com/benoitliard" rel="noopener">benoitliard</a> à partir de données dont la propriété intellectuelle appartient au Service hydrographique du Canada (ministère des Pêches et des Océans).</p>
+    <p>Les droits d’auteur sur les données sont et demeurent la propriété de Sa Majesté le Roi du chef du Canada et ne doivent pas être vendus, concédés sous licence, loués, cédés ou donnés à un tiers.</p>
+    <p>L’incorporation de ces données dans ce produit ne constitue aucunement une approbation du produit par le Service hydrographique du Canada, le ministère des Pêches et des Océans ou Sa Majesté le Roi du chef du Canada.</p>
+    <p><a href="https://www.marees.gc.ca/fr/accord-de-licence" rel="noopener">Accord de licence</a></p>
+  </details>
+  <details>
+    <summary>Prévisions, avis, radar et maritime</summary>
+    <p><a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>.</p>
+    <p>Quantités par heure : total du bulletin officiel, réparti selon le modèle HRDPS-WEonG.</p>
+  </details>
+  <details>
+    <summary>Rivières et caméras</summary>
+    <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>.</p>
+  </details>
+  <details>
+    <summary>Vie privée</summary>
+    <p>Ton navigateur lit les données d’Environnement Canada directement à la source, qui voit donc ton adresse IP.</p>
+  </details>
+  <details>
+    <summary>Carte, police et icônes</summary>
+    <p>Rivage : Natural Earth, domaine public. Police : Barlow, <a href="barlow-OFL.txt">licence OFL</a>. Icônes : Lucide, licence ISC.</p>
+  </details>
+  <button class="plain" type="button" popovertarget="about" popovertargetaction="hide">Fermer</button>
+</div>
 <noscript>Cette app a besoin de JavaScript.</noscript>
 <script type="module" src="app.js"></script>
 </body>

@@ -1,14 +1,15 @@
 // Onglet Météo : mesures de la station.
 import { onTick, paint, replace, trouble, waiting } from './block.js';
-import { createChart, el, icon, skyIcon } from './chart.js';
-import { ageText, number, whenText } from './format.js';
+import { el, icon, skyGlyph, skyText } from './chart.js';
+import { ageText, number } from './format.js';
 import { STALE, period, readings as source, spanOf } from './readings.js';
+import { createRecord } from './record.js';
 
 const LOW_BATTERY = 'Pile faible dans la station.';
 const $ = (id) => document.getElementById(id);
 const DIRECTIONS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
 
-let charts = [];
+let record = null;
 let hovering = false;
 let shownHours = null;
 let drawn = null; // réponse déjà dessinée
@@ -50,48 +51,34 @@ function renderMeasures(data) {
   const label = { 24: '24 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)];
 
   $('temp').textContent = `${number(station.temp_c, 1)}°`;
-  $('feels').textContent = station.feels_c === null ? '' : `Ressenti ${number(station.feels_c, 1)}°`;
-  $('extremes').replaceChildren(
-    el('div', {}, el('dt', {}, 'Max. 24 h'), el('dd', {}, `${number(day.tempMax, 1)}°`)),
-    el('div', {}, el('dt', {}, 'Min. 24 h'), el('dd', {}, `${number(day.tempMin, 1)}°`)));
+  $('temp').classList.toggle('long', $('temp').textContent.length > 5);
 
   const trend = day.pressureTrend;
-  const trendText = trend === null ? '' : trend > 1 ? ', en hausse' : trend < -1 ? ', en baisse' : ', stable';
   $('tiles').replaceChildren(
-    tile('rain', 'Pluie, 24 h', `${number(day.rainTotal, 1)} mm`, `Auj. ${number(station.rain_day_mm, 1)} mm`),
-    tile('wind', 'Vent, km/h', windValue(station), `Rafales ${number(station.gust_kmh)}`),
-    tile('humidity', 'Humidité', `${number(station.humidity)} %`, `Rosée ${number(station.dewpoint_c, 1)}°`),
-    tile('pressure', 'Pression', number(kpa(station.pressure_hpa), 1), `kPa${trendText}`),
+    tile('wind', 'Vent', `${number(station.wind_kmh)} km/h`, [windName(station), `rafales ${number(station.gust_kmh)}`].filter(Boolean).join(', ')),
+    tile('rain', 'Pluie, 24 h', `${number(day.rainTotal, 1)} mm`, `aujourd’hui ${number(station.rain_day_mm, 1)}`),
+    tile('humidity', 'Humidité', `${number(station.humidity)} %`, `rosée ${number(station.dewpoint_c, 1)}°`),
+    tile('pressure', 'Pression', `${number(kpa(station.pressure_hpa), 1)} kPa`, trend === null ? '' : trend > 1 ? 'en hausse' : trend < -1 ? 'en baisse' : 'stable'),
     tile('uv', 'Indice UV', number(station.uv), uvText(station.uv)),
-    tile('lightning', 'Foudre', number(day.strikeTotal), day.strikeTotal === 1 ? 'éclair, 24 h' : 'éclairs, 24 h'));
+    tile('lightning', 'Foudre, 24 h', number(day.strikeTotal), day.strikeTotal === null ? '' : day.strikeTotal > 1 ? 'éclairs' : 'éclair'));
 
-  // Pendant la lecture d'un graphique, on ne le redessine pas sous le doigt.
-  if (!hovering || shownHours !== spanOf(history)) renderCharts(history, label);
+  // Pendant la lecture du relevé, on ne le redessine pas sous le doigt.
+  if (!hovering || shownHours !== spanOf(history)) renderRecord(history, label);
 }
 
-function tile(iconName, label, value, detail) {
-  return el('div', {}, el('dt', {}, icon(iconName), label), el('dd', {}, value), el('dd', { class: 'detail' }, detail));
-}
-
-function windValue(station) {
-  const value = el('span', {}, number(station.wind_kmh));
-  if (station.wind_dir === null || !station.wind_kmh) return value;
-  // wind_dir indique d'où vient le vent ; la flèche montre où il va.
-  const name = DIRECTIONS[Math.round(station.wind_dir / 22.5) % 16];
-  value.append(` ${name}`, el('svg', { class: 'arrow', viewBox: '0 0 18 18', 'aria-hidden': 'true' },
-    el('path', { d: 'M9 1l5 15-5-3.5L4 16z', transform: `rotate(${station.wind_dir + 180} 9 9)` })));
-  return value;
-}
+const tile = (iconName, label, value, detail) => el('div', {}, icon(iconName), el('dt', {}, label), el('dd', {}, el('b', {}, value), el('span', {}, detail)));
+/** wind_dir indique d'où vient le vent. */
+const windName = ({ wind_dir: from, wind_kmh: speed }) => (from === null || !speed ? '' : DIRECTIONS[Math.round(from / 22.5) % 16]);
 
 const kpa = (hpa) => (hpa === null ? null : hpa / 10);
-const uvText = (uv) => (uv === null ? '' : uv < 3 ? 'Faible' : uv < 6 ? 'Modéré' : uv < 8 ? 'Élevé' : uv < 11 ? 'Très élevé' : 'Extrême');
+const uvText = (uv) => (uv === null ? '' : uv < 3 ? 'faible' : uv < 6 ? 'modéré' : uv < 8 ? 'élevé' : uv < 11 ? 'très élevé' : 'extrême');
 
 /** Tout ce qui dépend de l'heure ou de l'état de la lecture. */
 function renderState() {
   const { data, failing, loading } = source.state;
   const now = Date.now() / 1000;
   const station = data?.station;
-  for (const id of ['now', 'extremes', 'tiles', 'ranges', 'charts', 'measures-title', 'updated']) $(id).hidden = !station;
+  for (const id of ['now', 'say', 'tiles', 'measures', 'charts']) $(id).hidden = !station;
   paint($('station-state'), () => {
     const messages = [];
     if (data?.demo) messages.push(el('p', {}, 'Données simulées'));
@@ -101,19 +88,28 @@ function renderState() {
     else if (!station) messages.push(el('p', {}, 'En attente de la première lecture du hub.'));
     if (station) {
       if (now - station.lastSeen > STALE && !failing) messages.push(el('p', {}, `Aucune lecture depuis ${ageText(now - station.lastSeen)}. Vérifie le hub et la station.`));
-      if (/low/i.test(station.battery || '')) messages.push(el('p', {}, icon('battery'), LOW_BATTERY));
     }
     return messages.length ? [el('div', { class: 'notice' }, ...messages)] : [];
   });
-  if (!station) return;
+  const low = /low/i.test(station?.battery || '');
+  $('updated').hidden = !low;
+  $('updated').textContent = low ? LOW_BATTERY : '';
+  if (!station) {
+    $('origin').textContent = `Station de Baie-Saint-Paul${failing || data ? ' : aucune mesure' : ''}`;
+    return;
+  }
   const age = now - station.lastSeen;
   const old = age > STALE;
-  $('now').classList.toggle('old', old);
-  $('tiles').classList.toggle('old', old);
-  $('origin').textContent = old ? `Ancienne mesure, ${whenText(station.lastSeen, now)}` : 'Mesuré ici';
-  $('updated').textContent = `Dernière lecture de la station il y a ${ageText(age)}`;
+  for (const id of ['now', 'say', 'tiles']) $(id).classList.toggle('old', old);
+  $('origin').textContent = old ? `Station de Baie-Saint-Paul muette. Ancienne mesure, il y a ${ageText(age)}` : `Station de Baie-Saint-Paul, il y a ${ageText(age)}`;
   // Station muette ou injoignable : l'état du ciel n'est plus connu.
-  paint($('sky'), () => skyIcon(old ? null : data.sky));
+  const sky = old ? null : data.sky;
+  paint($('sky'), () => (skyText(sky) ? [skyGlyph(sky)] : []));
+  const { tempMin, tempMax } = data.day;
+  paint($('say'), () => [
+    [skyText(sky), station.feels_c === null ? null : `Ressenti ${number(station.feels_c, 1)}°`].filter(Boolean).map((text) => `${text}. `).join(''),
+    ...(Number.isFinite(tempMin) && Number.isFinite(tempMax) ? [el('span', {}, `Entre ${number(tempMin, 1)}° et ${number(tempMax, 1)}° depuis 24 heures.`)] : []),
+  ]);
 }
 
 /** Barres de pluie : par heure sur 24 h, par jour local au-delà. */
@@ -132,34 +128,17 @@ function rainRows({ from, to, rain }, daily) {
   return rows;
 }
 
-function renderCharts(history, period) {
+function renderRecord(history, label) {
   const span = spanOf(history);
   shownHours = span;
-  const view = { from: history.from, to: history.to, step: history.step, hours: span };
   const format = new Intl.DateTimeFormat('fr-CA', span === 24
     ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
     : { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const rows = history.points.map((p) => ({ ...p, end: p.t + history.step, pressure: kpa(p.pressure), label: format.format(p.t * 1000) }));
-  const { stats } = history;
-  const specs = [
-    { icon: 'temperature', title: 'Température', unit: '°C', decimals: 1, minSpan: 4, band: ['tempMin', 'tempMax'], rows,
-      series: [{ key: 'temp', label: 'Température', color: 'orange' }] },
-    { icon: 'rain', title: span === 24 ? 'Pluie par heure' : 'Pluie par jour', unit: 'mm', decimals: 1, bars: true, floor: 0, minSpan: 2,
-      summary: `Total ${period} : ${number(stats.rainTotal, 1)} mm`, rows: rainRows(history, span > 24),
-      series: [{ key: 'amount', label: 'Pluie', color: 'blue' }] },
-    { icon: 'wind', title: 'Vent', unit: 'km/h', decimals: 0, floor: 0, minSpan: 10, rows,
-      series: [{ key: 'wind', label: 'Moyen', color: 'aqua' }, { key: 'gust', label: 'Rafales', color: 'yellow' }] },
-    { icon: 'humidity', title: 'Humidité', unit: '%', decimals: 0, floor: 0, minSpan: 20, rows,
-      series: [{ key: 'humidity', label: 'Humidité', color: 'green' }] },
-    { icon: 'pressure', title: 'Pression', unit: 'kPa', decimals: 1, minSpan: 1, rows,
-      series: [{ key: 'pressure', label: 'Pression', color: 'violet' }] },
-  ];
-  charts = specs.map((spec) => createChart(spec, view, (t) => {
-    hovering = t !== null;
-    charts.forEach((chart) => chart.show(t));
-  }));
-  replace($('charts'), charts.map((chart) => chart.card)); // garde un tableau ouvert et le focus
-  charts.forEach((chart) => chart.draw());
+  const points = history.points.map((p) => ({ ...p, end: p.t + history.step, pressure: kpa(p.pressure), label: format.format(p.t * 1000) }));
+  record = createRecord({ from: history.from, to: history.to, step: history.step, hours: span }, points, rainRows(history, span > 24),
+    `Pluie, total ${label} : ${number(history.stats.rainTotal, 1)} mm`, (value) => { hovering = value; });
+  replace($('charts'), [record.card]); // garde les tableaux ouverts et le focus
+  record.draw();
 }
 
 $('ranges').addEventListener('change', (event) => {
@@ -171,4 +150,4 @@ $('ranges').addEventListener('change', (event) => {
 
 source.subscribe(render);
 onTick(render);
-new ResizeObserver(() => charts.forEach((chart) => chart.draw())).observe($('charts'));
+new ResizeObserver(() => record?.draw()).observe($('charts'));
