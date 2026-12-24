@@ -1,4 +1,4 @@
-// App web publique, en lecture seule : fichiers statiques et API JSON.
+// App web publique : fichiers statiques et API JSON. Seule écriture possible : s'abonner aux alertes.
 import http from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -18,7 +18,7 @@ const SECURITY_HEADERS = {
   'x-robots-tag': 'noindex',
 };
 
-export function createAppServer(config, store, log = console) {
+export function createAppServer(config, store, log = console, push = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
 
@@ -34,6 +34,14 @@ export function createAppServer(config, store, log = console) {
     if (route === 'GET /api/rivers' || route === 'GET /api/rivers/brief') {
       const view = riversView(store, undefined, route.endsWith('/brief'));
       return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
+    }
+    if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });
+    if (push && (route === 'POST /api/push/subscribe' || route === 'POST /api/push/unsubscribe')) {
+      const body = await readJson(req);
+      if (!body) return json(res, 400, { error: 'Demande invalide.' });
+      if (route.endsWith('/unsubscribe')) { push.unsubscribe(body.endpoint); return json(res, 200, {}); }
+      const status = await push.subscribe(body);
+      return json(res, status, status < 300 ? {} : { error: 'Abonnement impossible.' });
     }
     if (CAMERA_ROUTES.has(route)) {
       const image = store.image(CAMERA_ROUTES.get(route));
@@ -56,6 +64,22 @@ export function createAppServer(config, store, log = console) {
       json(res, 500, { error: 'Erreur du serveur.' });
     });
   });
+}
+
+/** Petit objet JSON du même site, ou null. */
+async function readJson(req) {
+  if (req.headers['content-type'] !== 'application/json') return null; // un autre site ne peut pas l'envoyer sans accord CORS
+  let text = '';
+  for await (const chunk of req.setEncoding('utf8')) {
+    text += chunk;
+    if (text.length > 4000) return null;
+  }
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 function json(res, status, value) {

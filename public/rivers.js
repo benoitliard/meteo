@@ -1,7 +1,8 @@
 // Onglet Rivières : niveaux et caméras de la Ville de Baie-Saint-Paul.
-import { OLD_LEVEL, overview, riverState } from './alert.js';
+import { OLD_LEVEL, overview, riverState, titleOf } from './alert.js';
 import { createChart, el, icon } from './chart.js';
 import { ageText, number } from './format.js';
+import { setupPush } from './push.js';
 
 const REFRESH = 60_000;
 const HOUR = 3600;
@@ -30,6 +31,7 @@ export function showRivers(visible) {
   if (visible === active) { if (visible) { wanted = true; reveal(); } return; }
   active = visible;
   if (!visible) return;
+  setupPush($('push'));
   wanted = true;
   if (!data) {
     try { data = JSON.parse(localStorage.getItem(CACHE)); } catch { localStorage.removeItem(CACHE); }
@@ -148,10 +150,6 @@ function renderSummary() {
 }
 
 const lower = (label) => label.charAt(0).toLowerCase() + label.slice(1);
-const plain = (name) => name.toLowerCase().replace(/[^\p{L}]+/gu, ' ');
-
-/** Le titre de la Ville omet parfois le cours d'eau. */
-const titleOf = ({ title, river }) => (!river || plain(title).includes(plain(river)) ? title : `${river} – ${title.charAt(0).toLowerCase()}${title.slice(1)}`);
 
 function stationCard(station, open) {
   const level = station.level;

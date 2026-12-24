@@ -9,6 +9,8 @@ export function loadConfig(env = process.env) {
     forward: env.FORWARD_ACURITE ? env.FORWARD_ACURITE === '1' : production,
     forwardUrl: env.FORWARD_URL || 'https://atlasapi.myacurite.com',
     rivers: env.RIVERS !== '0',
+    // Adresse du site, exigée par les services d'envoi. Sans elle, pas de notifications.
+    appUrl: env.APP_URL || (production ? '' : 'https://example.com'),
     latitude: coordinate(env.LATITUDE, 90),
     longitude: coordinate(env.LONGITUDE, 180),
     appHost: env.APP_HOST || '127.0.0.1',

@@ -60,6 +60,11 @@ export function openStore(path) {
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS river_page (id INTEGER PRIMARY KEY CHECK (id = 1), stations TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS river_sources (source TEXT PRIMARY KEY, checked INTEGER NOT NULL, ok INTEGER, error TEXT);
+    CREATE TABLE IF NOT EXISTS push_keys (id INTEGER PRIMARY KEY CHECK (id = 1), keys TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS push_subscribers (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, since INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS river_notified (
+      station TEXT PRIMARY KEY, tier INTEGER NOT NULL, sent_tier INTEGER NOT NULL, sent_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS river_images (
       camera INTEGER PRIMARY KEY, -- une seule image par caméra : le disque est petit
       image BLOB NOT NULL,
@@ -207,7 +212,31 @@ export function openStore(path) {
   const readImage = db.prepare('SELECT image FROM river_images WHERE camera = ?').pluck();
   const image = (camera) => readImage.get(camera) ?? null;
 
+  const readKeys = db.prepare('SELECT keys FROM push_keys').pluck();
+  const insertKeys = db.prepare('INSERT OR IGNORE INTO push_keys (id, keys) VALUES (1, ?)');
+  function pushKeys(create) {
+    if (!readKeys.get()) insertKeys.run(JSON.stringify(create()));
+    return JSON.parse(readKeys.get());
+  }
+  const insertSubscriber = db.prepare(`
+    INSERT INTO push_subscribers (endpoint, p256dh, auth, since) VALUES (?, ?, ?, ?)
+    ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`);
+  const addSubscriber = ({ endpoint, keys }, ts) => insertSubscriber.run(endpoint, keys.p256dh, keys.auth, ts);
+  const findSubscriber = db.prepare('SELECT 1 FROM push_subscribers WHERE endpoint = ?').pluck();
+  const deleteSubscriber = db.prepare('DELETE FROM push_subscribers WHERE endpoint = ?');
+  const countSubscribers = db.prepare('SELECT count(*) FROM push_subscribers').pluck();
+  const allSubscribers = db.prepare('SELECT endpoint, p256dh, auth FROM push_subscribers');
+  const readNotified = db.prepare('SELECT tier, sent_tier AS sentTier, sent_at AS sentAt FROM river_notified WHERE station = ?');
+  const writeNotified = db.prepare('INSERT OR REPLACE INTO river_notified (station, tier, sent_tier, sent_at) VALUES (?, ?, ?, ?)');
+
   return {
+    pushKeys, addSubscriber,
+    hasSubscriber: (endpoint) => findSubscriber.get(endpoint) === 1,
+    removeSubscriber: (endpoint) => deleteSubscriber.run(endpoint),
+    subscriberCount: () => countSubscribers.get(),
+    subscribers: () => allSubscribers.all().map(({ endpoint, ...keys }) => ({ endpoint, keys })),
+    notified: (station) => readNotified.get(station) ?? { tier: 0, sentTier: 0, sentAt: 0 },
+    setNotified: (station, { tier, sentTier, sentAt }) => writeNotified.run(station, tier, sentTier, sentAt),
     save, saveMany, current, history, lastDay, recentSky,
     saveRivers, rivers, riverReadings, sourceResult, source, saveImage, imageInfo, image,
     close: () => db.close(),

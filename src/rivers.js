@@ -121,7 +121,7 @@ async function download(fetcher, url, { timeout, limit, type }) {
   return Buffer.concat(chunks);
 }
 
-export function createRivers(store, { fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
+export function createRivers(store, { onLevels = async () => {}, fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
   async function attempt(source, work) {
     try {
       await work();
@@ -141,6 +141,8 @@ export function createRivers(store, { fetcher = fetch, log = console, clock = ()
     const known = new Set(stations.map((s) => s.id));
     const missing = store.rivers()?.stations.filter((s) => !known.has(s.id) && s.ts > now - FORGET) ?? [];
     store.saveRivers([...stations, ...missing]);
+    // Sans attendre : l'envoi des notifications ne retarde pas la prochaine lecture.
+    onLevels(riversView(store, now, true).stations).catch((error) => log.error('Notifications :', error));
   }
 
   async function refreshCamera({ id }) {

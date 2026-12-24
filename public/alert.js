@@ -24,3 +24,9 @@ export function overview(stations, now) {
     below: states.filter(({ state }) => state.kind === 'below').length,
   };
 }
+
+const plain = (name) => name.toLowerCase().replace(/[^\p{L}]+/gu, ' ');
+
+/** Le titre de la Ville omet parfois le cours d'eau. */
+export const titleOf = ({ title, river }) => (!river || plain(title).includes(plain(river))
+  ? title : `${river} – ${title.charAt(0).toLowerCase()}${title.slice(1)}`);
