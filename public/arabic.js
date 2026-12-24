@@ -197,7 +197,7 @@ export const ARABIC = {
   'neige (cm)': 'ثلج (سم)',
   '% : probabilité de précipitations': '%: احتمال الهطول',
   'Quantités du bulletin officiel : milieu de la fourchette, jour et nuit.': 'كميات النشرة الرسمية: منتصف النطاق، نهارًا وليلًا.',
-  '« ~ » : ensemble de modèles. Quantité médiane, et probabilité d’au moins 1 mm en 24 h.': '«~»: مجموعة نماذج. الكمية الوسيطة، واحتمال هطول 1 مم على الأقل خلال 24 ساعة.',
+  '« ~ » : modèles, sans total officiel. Du scénario médian à un scénario fort, en pointillé. Probabilité d’au moins 1 mm en 24 h.': '«~»: نماذج، دون مجموع رسمي. من السيناريو الوسيط إلى سيناريو قوي، بخط متقطع. احتمال هطول 1 مم على الأقل خلال 24 ساعة.',
   '« – » : valeur inconnue.': '«–»: قيمة غير معروفة.',
   'nuit ': 'ليلًا ',
   '{name} : ': '{name}: ',

@@ -232,7 +232,7 @@ export const TEXTS = {
   'neige (cm)': ['snow (cm)', 'nieve (cm)'],
   '% : probabilité de précipitations': ['%: chance of precipitation', '%: probabilidad de precipitación'],
   'Quantités du bulletin officiel : milieu de la fourchette, jour et nuit.': ['Official forecast amounts: middle of the range, day and night.', 'Cantidades del boletín oficial: punto medio del rango, día y noche.'],
-  '« ~ » : ensemble de modèles. Quantité médiane, et probabilité d’au moins 1 mm en 24 h.': ['“~”: set of model runs. Median amount, and chance of at least 1 mm in 24 h.', '«~»: conjunto de modelos. Cantidad mediana y probabilidad de al menos 1 mm en 24 h.'],
+  '« ~ » : modèles, sans total officiel. Du scénario médian à un scénario fort, en pointillé. Probabilité d’au moins 1 mm en 24 h.': ['“~”: models, no official total. From the median scenario to a strong one, dashed. Chance of at least 1 mm in 24 h.', '«~»: modelos, sin total oficial. Del escenario mediano a uno fuerte, en línea discontinua. Probabilidad de al menos 1 mm en 24 h.'],
   '« – » : valeur inconnue.': ['“–”: unknown value.', '«–»: valor desconocido.'],
   'nuit ': ['night ', 'noche '],
   '{name} : ': ['{name}: ', '{name}: '],

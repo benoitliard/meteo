@@ -1,5 +1,5 @@
 // Quantités de pluie et de neige. Par heure : le total officiel, réparti selon le modèle HRDPS-WEonG.
-// Par jour : le total officiel, sinon la médiane de l'ensemble GEPS.
+// Par jour : le total officiel, sinon une fourchette tirée de l'ensemble GEPS et du modèle global GDPS.
 // Sans DOM : importé aussi par les tests.
 import { lang, labelOf, locale, officialOf, tr } from './lang.js';
 import { createSource, get } from './source.js';
@@ -117,7 +117,7 @@ export function parseAmount(text, key) {
 }
 
 /** `wanted()` rend { issued, groups } : les clés de chaque heure visible. Une période complète s'affiche avant la suivante. */
-export function createAmounts(wanted, options = {}, fetcher = undefined) {
+export function createAmounts(wanted, options = {}, fetcher = undefined, relay = async () => null) {
   const read = (key, run, signal) => get(amountUrl(key, run), (text) => parseAmount(text, key), fetcher)(signal);
   const missing = ({ issued, groups }) => {
     const known = source.valuesFor(issued);
@@ -138,6 +138,11 @@ export function createAmounts(wanted, options = {}, fetcher = undefined) {
       const { issued } = want;
       const known = source.state.data?.issued === issued ? source.state.data : null;
       if (partial?.issued !== issued) partial = { issued, run: known?.run ?? runOf(issued), values: { ...known?.values } };
+      // Notre serveur a souvent déjà tout lu. Un même calcul pour tout le bulletin : les parts restent cohérentes.
+      const ready = missing(want).some((key) => !(key in partial.values)) ? await relay().catch(() => null) : null;
+      if (ready?.issued === issued && (ready.run === partial.run || !Object.keys(partial.values).length)) {
+        partial = { issued, run: ready.run, values: { ...partial.values, ...ready.values } };
+      }
       const mine = partial;
       const queue = missing(want).filter((key) => !(key in mine.values));
       if (queue.length && !Object.keys(mine.values).length) {
@@ -194,7 +199,7 @@ export function officialPart(forecast, issued) {
 }
 
 /**
- * Une barre par jour : { from, chance, amounts: [{ kind, value }] }. `model` : valeur de l'ensemble, pas du bulletin.
+ * Une barre par jour : { from, chance, amounts: [{ kind, value, high }] }. `model` : valeur des modèles, pas du bulletin.
  * Le bulletin passe d'abord. value null : inconnue, jamais zéro. undefined : en attente.
  */
 export function planDays({ issued, days, hours }, values = {}) {
@@ -217,37 +222,64 @@ export function planDays({ issued, days, hours }, values = {}) {
       });
       return { from, to, chance, amounts };
     }
-    // L'ensemble donne l'eau, sans le type : le bulletin le dit, sinon la température. 1 mm d'eau fait environ 1 cm de neige.
     const temp = (day ?? night).temp;
-    const kind = kinds.length === 1 ? kinds[0] : temp !== null && temp <= 1 ? 'snow' : 'rain';
-    return { from, to, chance, amounts: [{ kind, value: values[`amount ${to}`], model: true }] };
+    const likely = kinds.length === 1 ? kinds[0] : temp !== null && temp <= 1 ? 'snow' : 'rain';
+    return { from, to, chance, amounts: ranges(likely, ...['amount', 'high', 'rain', 'snow'].map((name) => values[`${name} ${to}`])) };
   });
 }
 
-const ENSEMBLE = { chance: 'GEPS.DIAG.24_PRMM.ERGE1', amount: 'GEPS.DIAG.24_PRMM.ERC50' }; // au moins 1 mm en 24 h ; médiane
+/**
+ * Du scénario médian à un scénario fort : la médiane seule cacherait une tempête possible mais incertaine.
+ * Le haut est le plus grand du 90e centile et du modèle global. L'ensemble donne l'eau sans le type : le modèle
+ * global la partage, sinon `likely`. 1 mm d'eau fait environ 1 cm de neige.
+ */
+function ranges(likely, median, strong, rain, snow) {
+  if (median === undefined || median === null) return [{ kind: likely, value: median, model: true }];
+  const global = { rain: rain ?? 0, snow: snow ?? 0 };
+  const sum = global.rain + global.snow;
+  const amounts = ['rain', 'snow'].map((kind) => {
+    const share = sum >= 1 ? global[kind] / sum : Number(kind === likely);
+    const value = median * share;
+    return { kind, value, high: Math.max(value, (strong ?? 0) * share, global[kind]), model: true };
+  });
+  const shown = amounts.filter(({ high }) => high >= 1);
+  return shown.length ? shown : amounts.filter(({ kind }) => kind === likely);
+}
+
+const ENSEMBLE = {
+  chance: 'GEPS.DIAG.24_PRMM.ERGE1', // au moins 1 mm en 24 h
+  amount: 'GEPS.DIAG.24_PRMM.ERC50', // médiane
+  high: 'GEPS.DIAG.24_PRMM.ERC90', // un scénario sur dix dépasse
+  rain: 'GDPS_15km_Rain-Accum24h', snow: 'GDPS_15km_Snow-Accum24h', // modèle global, en mm d'eau
+};
 export function outlookUrl(key) {
   const [name, t] = key.split(' ');
   return `${GEOMET}&layers=${ENSEMBLE[name]}&query_layers=${ENSEMBLE[name]}&crs=EPSG:4326&bbox=47.39,-70.56,47.49,-70.46&width=11&height=11&i=5&j=5`
     + `&info_format=application/json&time=${iso(Number(t))}`;
 }
-const parseOutlook = (text) => {
+export const parseOutlook = (text) => {
   if (text.includes('code="NoMatch"')) return null;
-  const value = JSON.parse(text).features[0].properties.value;
+  const { features } = JSON.parse(text);
+  if (!features) return null; // la source répond parfois « {} »
+  const { value } = features[0].properties;
   if (!Number.isFinite(value) || value < 0) throw new Error('valeur inattendue');
   return value;
 };
 
+/** Valeurs de l'ensemble que le bulletin ne donne pas. */
+export const needed = (city) => planDays(city).flatMap(({ to, chance, amounts }) => [
+  ...(chance.model ? [`chance ${to}`] : []), ...(amounts.some(({ model }) => model) ? ['amount', 'high', 'rain', 'snow'].map((name) => `${name} ${to}`) : [])]);
+
 /** `wanted()` rend le bulletin affiché, ou null. Seules les valeurs que le bulletin ne donne pas sont lues.
  * La source est lente : `onValue` est appelé à chaque valeur reçue. */
-export function createOutlook(wanted, onValue = () => {}, options = {}, fetcher = undefined) {
+export function createOutlook(wanted, onValue = () => {}, options = {}, fetcher = undefined, relay = async () => null) {
   let partial = {}; // gardé après un échec : rien n'est lu deux fois
-  const needed = (city) => planDays(city).flatMap(({ to, chance, amounts }) => [
-    ...(chance.model ? [`chance ${to}`] : []), ...(amounts.some(({ model }) => model) ? [`amount ${to}`] : [])]);
   const source = createSource({
-    key: 'ec-jours-v1', every: RUN, timeout: 60,
+    key: 'ec-jours-v2', every: HOUR / 2, timeout: 60, // notre serveur suit les nouveaux calculs
     async load(signal) {
       const city = wanted();
       const mine = partial;
+      if (city) Object.assign(mine, (await relay().catch(() => null))?.days);
       const queue = city ? needed(city).filter((key) => !(key in mine)) : [];
       const reader = async () => {
         while (queue.length) {

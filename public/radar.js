@@ -30,7 +30,13 @@ let timer = null; // animation en cours
 let loading = null; // AbortController du chargement demandé : l'heure ou un autre zoom
 let ui = null;
 
-const readTimes = get(TIMES_URL, parseTimes);
+// Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
+const readRelay = get('api/radar', (text) => {
+  const list = JSON.parse(text);
+  if (!list.length) throw new Error('aucune heure');
+  return list;
+});
+const readTimes = (signal) => readRelay(AbortSignal.timeout(5000)).catch(() => get(TIMES_URL, parseTimes)(signal));
 // La lecture réussit seulement si la dernière image arrive aussi. Pas de copie sur l'appareil.
 const times = createSource({
   every: 6 * 60, timeout: 40,
@@ -108,9 +114,14 @@ function fetchImage(t, level, signal) {
   const reading = new Promise((resolve, reject) => {
     const image = el('img', { alt: '' });
     image.addEventListener('load', () => { images.set(key, image); resolve(); });
-    image.addEventListener('error', () => reject(new Error('image illisible')));
+    let direct = false;
+    image.addEventListener('error', () => {
+      if (direct || signal.aborted) return reject(new Error('image illisible'));
+      direct = true;
+      image.src = radarUrl(t, VIEWS[level].bbox);
+    });
     signal.addEventListener('abort', () => { image.removeAttribute('src'); reject(signal.reason); });
-    image.src = radarUrl(t, VIEWS[level].bbox);
+    image.src = `api/radar/${level}/${t}.png`;
   }).finally(() => pending.delete(key));
   pending.set(key, reading);
   return reading;
