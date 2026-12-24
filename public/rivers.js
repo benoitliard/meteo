@@ -136,8 +136,10 @@ function notice() {
     if (ok === null && !unreadable) nodes.push(el('p', {}, tr('Première lecture des niveaux en cours. Elle prend environ une minute.')));
     else if (ok === null || unreadable || age > WATCH_LIFE) {
       // Le serveur réessaie seul, à son rythme : un bouton ne changerait rien.
-      nodes.push(el('p', { class: 'when warn' }, `${tr('Niveaux illisibles sur le site de la Ville pour le moment.')}${ok === null ? '' : tr(' Dernière lecture réussie il y a {age}.', { age: ageText(age) })}`),
-        el('p', { class: 'when' }, tr('Nouvel essai toutes les 15 minutes. '), el('a', { href: PAGE, rel: 'noopener' }, tr('Voir la page de la Ville'))));
+      nodes.push(el('p', { class: 'blind' }, tr('L’app ne reçoit pas les niveaux de la Ville en ce moment.')),
+        el('p', {}, tr('Elle ne peut envoyer aucune alerte. Consulte la page de la Ville et ses avis officiels. En cas d’urgence, compose le 911.')),
+        el('a', { class: 'go', href: PAGE, rel: 'noopener' }, tr('Voir les niveaux sur le site de la Ville')),
+        el('p', { class: 'when' }, `${tr('Nouvel essai toutes les 15 minutes.')}${ok === null ? '' : tr(' Dernière lecture réussie il y a {age}.', { age: ageText(age) })}`));
     }
   }
   return nodes.length ? [el('div', { class: 'notice' }, ...nodes)] : [];
