@@ -162,7 +162,7 @@ function summary() {
   if (!stations.length) return [el('h1', { class: 'lead' }, title), el('p', {}, tr('Aucun niveau reçu de la Ville.'))];
   const details = [tr('{n} stations, selon les dernières mesures de la Ville.', { n: stations.length })];
   if (unknown.length) details.push(tr('État inconnu pour {n} : mesure absente ou vieille de plus de 3 h.', { n: unknown.length }));
-  details.push(tr('Barre : niveau sur l’échelle publiée par la Ville. Trait : premier seuil, ou seuil atteint.'));
+  details.push(tr('Échelle publiée par la Ville : le trait marque le niveau, chaque couleur commence à un seuil.'));
   return [el('h1', { class: 'lead' }, title), el('p', {}, details.join(' '))];
 }
 
@@ -170,7 +170,7 @@ const lower = (label) => label.charAt(0).toLowerCase() + label.slice(1);
 
 function stationCard(station, open) {
   const level = station.level;
-  const details = el('details', { 'data-keep': `details ${station.id}` }, el('summary', {}, tr('Graphiques et seuils')));
+  const details = el('details', { 'data-keep': `details ${station.id}` }, el('summary', {}, tr('Graphiques')));
   const fill = () => {
     if (details.children.length === 1) details.append(...fullView());
     charts.set(station.id, details.charts);
@@ -187,6 +187,7 @@ function stationCard(station, open) {
     ...(level === null ? [] : [...gauge(station), stateLine(station)]),
     ...(trendText(station) ? [el('p', { class: 'when' }, trendText(station))] : []),
     aging(() => measureText(station)),
+    ...(station.thresholds.length ? [thresholdList(station)] : []),
     details);
 
   function fullView() {
@@ -212,8 +213,6 @@ function stationCard(station, open) {
     return [
       el('p', { class: 'place', ...cityText }, station.place),
       ...details.charts.map((chart) => chart.card),
-      el('dl', { class: 'thresholds' }, ...station.thresholds.map((t) => el('div', passed(t) ? { class: 'passed' } : {},
-        el('dt', {}, `${tr(t.label)}${passed(t) ? tr(', dépassé') : ''}`), el('dd', {}, metres(t.value))))),
       ...notes.map((note) => el('p', { class: 'notes', ...(tr(note) === note ? cityText : {}) }, tr(note))),
     ];
   }
@@ -262,17 +261,37 @@ function stateLine(station) {
   return node;
 }
 
+/** Couleur d'un seuil d'alerte. Un repère de marée n'en a pas. */
+const tint = (t) => (t.alert && t.color ? `var(--tier-${t.color})` : 'var(--tier-none)');
+
+/** Tous les seuils de la station. Une mesure trop ancienne ne permet pas de dire qu'un seuil est dépassé. */
+function thresholdList(station) {
+  const list = el('dl', { class: 'thresholds' });
+  const update = () => {
+    const known = riverState(station, seconds()).kind !== 'unknown';
+    list.replaceChildren(...station.thresholds.map((t) => {
+      const passed = known && t.alert && station.level >= t.value;
+      return el('div', passed ? { class: 'passed' } : {},
+        el('dt', {}, el('i', { style: `background: ${tint(t)}`, 'aria-hidden': 'true' }), `${tr(t.label)}${passed ? tr(', dépassé') : ''}`),
+        el('dd', {}, metres(t.value)));
+    }));
+  };
+  update();
+  ages.push(update);
+  return list;
+}
+
 /**
- * Barre sur l'échelle que la Ville publie pour la station. Le trait : seuil atteint, ou premier seuil.
+ * Échelle que la Ville publie pour la station. Chaque couleur commence à un seuil ; le trait marque le niveau.
  * Hors de cette échelle, une barre tromperait : seuls les chiffres restent.
  */
-function gauge({ level, min, max, thresholds, tier }) {
+function gauge({ level, min, max, thresholds }) {
   if (min === null || max === null || max <= min || level < min || level > max) return [];
-  const mark = thresholds.filter((t) => t.alert)[Math.max(0, (tier ?? 0) - 1)];
+  const zones = thresholds.filter((t) => t.alert && t.value < max).sort((a, b) => a.value - b.value);
   const percent = (value) => `${(((value - min) / (max - min)) * 100).toFixed(1)}%`;
   return [
-    el('div', { class: 'gauge', 'aria-hidden': 'true' }, el('i', { style: `width: ${percent(level)}` }),
-      ...(mark && mark.value > min && mark.value < max ? [el('u', { style: `left: ${percent(mark.value)}` })] : [])),
+    el('div', { class: 'gauge', 'aria-hidden': 'true' }, ...zones.map((t) => el('i', { style: `left: ${percent(Math.max(min, t.value))}; background: ${tint(t)}` })),
+      el('u', { style: `left: ${percent(level)}` })),
     el('div', { class: 'ends', 'aria-hidden': 'true' }, el('span', {}, metres(min)), el('span', {}, metres(max))),
   ];
 }

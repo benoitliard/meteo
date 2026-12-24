@@ -345,10 +345,10 @@ export const TEXTS = {
   'Aucun niveau reçu de la Ville.': ['No level received from the Town.', 'Ningún nivel recibido de la ciudad.'],
   '{n} stations, selon les dernières mesures de la Ville.': ['{n} stations, based on the Town’s latest measurements.', '{n} estaciones, según las últimas mediciones de la ciudad.'],
   'État inconnu pour {n} : mesure absente ou vieille de plus de 3 h.': ['State unknown for {n}: measurement missing or more than 3 h old.', 'Estado desconocido en {n}: medición ausente o de hace más de 3 h.'],
-  'Barre : niveau sur l’échelle publiée par la Ville. Trait : premier seuil, ou seuil atteint.': [
-    'Bar: level on the scale published by the Town. Mark: first threshold, or threshold reached.',
-    'Barra: nivel en la escala publicada por la ciudad. Marca: primer umbral, o umbral alcanzado.'],
-  'Graphiques et seuils': ['Charts and thresholds', 'Gráficos y umbrales'],
+  'Échelle publiée par la Ville : le trait marque le niveau, chaque couleur commence à un seuil.': [
+    'Scale published by the Town: the mark shows the level, each color starts at a threshold.',
+    'Escala publicada por la ciudad: la marca indica el nivel, cada color empieza en un umbral.'],
+  Graphiques: ['Charts', 'Gráficos'],
   Niveau: ['Level', 'Nivel'],
   'Mesures, 7 jours': ['Measurements, 7 days', 'Mediciones, 7 días'],
   'Par jour, 30 jours': ['Per day, 30 days', 'Por día, 30 días'],

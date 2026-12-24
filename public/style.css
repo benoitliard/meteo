@@ -1,18 +1,20 @@
 /* Barlow, © 2017 The Barlow Project Authors, licence OFL 1.1 : barlow-OFL.txt */
 @font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(barlow-400.woff2) format("woff2"); }
 @font-face { font-family: Barlow; font-weight: 700; font-display: swap; src: url(barlow-700.woff2) format("woff2"); }
-/* Bleu : eau. Jaune : avis officiel. Rouge : seuil dépassé. Le reste est neutre. */
+/* Bleu : eau. Jaune : avis officiel. Rouge : seuil dépassé. Paliers des rivières : du vert au rouge. Le reste est neutre. */
 :root {
   color-scheme: light dark;
   --page: #fff; --ink: #14202b; --soft: #566370; --line: #d5dbe0; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */
   --alert: #ffd23c; --on-alert: #14202b; --danger: #b3261e; --on-danger: #fff;
   --sea: #dcebf6; --shore: #566370;
+  --tier-none: #bdccd4; --tier-green: #18a295; --tier-yellow: #f3ca49; --tier-orange: #e8833a; --tier-red: #d63a32;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #0f161c; --ink: #e9eef2; --soft: #98a5b0; --line: #2a353f; --water: #6db4ea; --wash: #17334a; --edge: #fff;
     --alert: #f2c230; --danger: #ff8a80; --on-danger: #14202b;
     --sea: #17334a; --shore: #98a5b0;
+    --tier-none: #4a5a67;
   }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -185,16 +187,16 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .station .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .station h2, .station h3 { font-size: 18px; }
 .station .level { font-size: 18px; white-space: nowrap; }
-.gauge { position: relative; height: 10px; margin: 12px 0 6px; background: var(--wash); }
-.gauge i { position: absolute; inset: 0 auto 0 0; background: var(--water); }
-.gauge u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
+.gauge { position: relative; height: 10px; margin: 12px 0 6px; background: var(--tier-none); }
+.gauge i { position: absolute; inset: 0; }
+.gauge u { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--ink); box-shadow: 0 0 0 2px var(--page); }
 .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
-.over .gauge i { background: var(--danger); }
 .over .state { color: var(--danger); font-weight: 700; }
 .stale .gauge { opacity: .4; }
 .stale .state, .stale .level { color: var(--soft); }
-.thresholds { margin-top: 12px; font-size: 16px; }
-.thresholds div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.thresholds { margin-top: 10px; font-size: 15px; }
+.thresholds div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.thresholds i { display: inline-block; width: 10px; height: 10px; margin-inline-end: 8px; border-radius: 50%; }
 .thresholds dd { font-weight: 700; white-space: nowrap; }
 .thresholds .passed { color: var(--danger); }
 .notes { margin-top: 8px; }
