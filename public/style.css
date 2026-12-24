@@ -4,13 +4,13 @@
 /* Bleu : eau. Jaune : avis officiel. Rouge : seuil dépassé. Le reste est neutre. */
 :root {
   color-scheme: light dark;
-  --page: #fff; --ink: #14202b; --soft: #566370; --line: #d5dbe0; --water: #1b6aa8; --wash: #dcebf6;
+  --page: #fff; --ink: #14202b; --soft: #566370; --line: #d5dbe0; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */
   --alert: #ffd23c; --on-alert: #14202b; --danger: #b3261e; --on-danger: #fff;
   --sea: #dcebf6; --shore: #566370;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0f161c; --ink: #e9eef2; --soft: #98a5b0; --line: #2a353f; --water: #6db4ea; --wash: #17334a;
+    --page: #0f161c; --ink: #e9eef2; --soft: #98a5b0; --line: #2a353f; --water: #6db4ea; --wash: #17334a; --edge: #fff;
     --alert: #f2c230; --danger: #ff8a80; --on-danger: #14202b;
     --sea: #17334a; --shore: #98a5b0;
   }
@@ -108,18 +108,21 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; margin
 .hours b { font-size: 20px; }
 .hours .bar { display: flex; align-items: flex-end; width: 100%; height: 45px; margin-top: 4px; border-bottom: 1px solid var(--line); }
 .hours .bar i { width: calc(100% - 3px); background: var(--water); }
-.hours .bar.snow i { background: var(--wash); border: 1.5px solid var(--water); border-bottom: 0; }
+.hours .bar.snow i { background: #fff; border: 1.5px solid var(--edge); border-bottom: 0; }
 .hours .amount { min-height: 1.4em; font-size: 15px; white-space: nowrap; }
 .hours .amount small { font-size: 13px; color: var(--soft); }
 .outlook { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 4px; }
 .outlook li { display: grid; grid-template-rows: auto auto 57px; align-content: start; justify-items: center; gap: 4px; text-align: center; }
 .outlook .hour, .outlook .chance { font-size: 14px; color: var(--soft); }
 .outlook .bars { display: flex; justify-content: center; align-items: flex-end; gap: 3px; width: 100%; border-bottom: 1px solid var(--line); }
-.outlook .bars i { flex: 0 1 16px; }
-.outlook .amount { font-size: 14px; line-height: 1.15; white-space: nowrap; }
+.outlook .reach { flex: 0 1 16px; display: flex; align-items: flex-end; }
+.outlook .wide { outline: 1px dashed var(--water); outline-offset: -1px; }
+.outlook .wide:has(.snow) { outline-color: var(--edge); }
+.outlook .reach i { width: 100%; }
+.outlook .amount { font-size: 14px; line-height: 1.15; }
 .outlook .amount small { font-size: 12px; color: var(--soft); }
 .outlook .rain, .keys .rain { background: var(--water); }
-.outlook .snow, .keys .snow { background: var(--wash); border: 1.5px solid var(--water); }
+.outlook .snow, .keys .snow { background: #fff; border: 1.5px solid var(--edge); }
 .outlook .snow { border-bottom: 0; }
 .outlook .snow[style*="height: 0px"] { border: 0; }
 .keys i { display: inline-block; width: 12px; height: 12px; margin-inline: 0 5px; vertical-align: -1px; }

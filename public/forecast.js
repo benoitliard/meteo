@@ -19,13 +19,15 @@ const alerts = createSource({ key: `ec-avis-v3-${lang}`, load: get(ALERTS_URL, p
 
 const COLUMN = 58; // px par heure
 let reach = 0; // heures déjà vues : les quantités suivantes attendent le défilement
+// Copie de notre serveur, commune à tous. Sans elle, l'app lit la source, plus lente.
+const relay = () => get('api/forecast', JSON.parse)(AbortSignal.timeout(5000));
 const amounts = createAmounts(() => {
   const forecast = upcoming(city.state.data, seconds());
   if (!forecast) return null;
   const hours = forecast.hours.slice(0, reach);
   return { issued: forecast.issued, groups: hours.map((hour) => keysFor(hour, planHour(hour, forecast.precipitation ?? []))) };
-});
-const outlook = createOutlook(() => upcoming(city.state.data, seconds()), () => drawForecast());
+}, {}, undefined, relay);
+const outlook = createOutlook(() => upcoming(city.state.data, seconds()), () => drawForecast(), {}, undefined, relay);
 const drawForecast = () => paint($('forecast'), () => forecastCard(upcoming(city.state.data, seconds()), seconds()));
 function look() {
   const box = document.querySelector('.hours');
@@ -152,20 +154,25 @@ function dayChart(forecast) {
   const days = planDays(forecast, outlook.values());
   const waits = !outlook.state.failing;
   const top = { mm: 10, cm: 5 };
-  for (const { kind, value } of days.flatMap(({ amounts }) => amounts)) if (value) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value);
+  for (const { kind, value, high } of days.flatMap(({ amounts }) => amounts)) if (value) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value, high ?? 0);
   const text = ({ value, model }, format) => (value === undefined && waits ? '…' : value === null || value === undefined ? '–' : `${model ? '~' : ''}${format(value)}`);
   const size = (value) => (value >= 10 ? number(value) : value < 0.1 ? '0' : number(value, value % 1 ? 1 : 0));
+  const tall = (kind, value) => (value >= 0.1 ? Math.max(2, (value / top[KINDS[kind][2]]) * 56).toFixed(1) : 0);
+  const wide = ({ value, high }) => high >= 1 && Math.round(high) > Math.round(value);
+  // Les isolats gardent « ~0–29 » dans cet ordre en arabe.
+  const amountText = (amount) => (wide(amount) ? `\u2066~${number(amount.value)}–${number(amount.high)}\u2069` : text(amount, size));
   const all = days.flatMap(({ chance, amounts }) => [chance, ...amounts]);
   return [
     el('ul', { class: 'outlook', 'aria-label': tr('Prochains jours : pluie, neige et probabilité de précipitations') }, ...days.map(({ from, chance, amounts }) => el('li', {},
       el('span', { class: 'hour' }, weekday(from)),
       el('span', { class: 'chance' }, text(chance, number), ' %', el('span', { class: 'sr' }, tr(' de probabilité de précipitations'))),
-      el('span', { class: 'bars' }, ...amounts.map(({ kind, value }) => el('i', { class: kind, style: `height: ${value >= 0.1 ? Math.max(2, (value / top[KINDS[kind][2]]) * 56).toFixed(1) : 0}px` }))),
-      ...amounts.map((amount) => el('span', { class: 'amount' }, text(amount, size), ' ', el('small', {}, KINDS[amount.kind][2]), el('span', { class: 'sr' }, FULL[amount.kind])))))),
+      el('span', { class: 'bars' }, ...amounts.map((amount) => el('span', { class: `reach${wide(amount) ? ' wide' : ''}`, style: `height: ${tall(amount.kind, wide(amount) ? amount.high : amount.value)}px` },
+        el('i', { class: amount.kind, style: `height: ${tall(amount.kind, amount.value)}px` })))),
+      ...amounts.map((amount) => el('span', { class: 'amount' }, amountText(amount), ' ', el('small', {}, KINDS[amount.kind][2]), el('span', { class: 'sr' }, FULL[amount.kind])))))),
     el('p', { class: 'when note keys' }, el('span', {}, el('i', { class: 'rain' }), tr('pluie (mm)')), ' ', el('span', {}, el('i', { class: 'snow' }), tr('neige (cm)')), ' ', el('span', {}, tr('% : probabilité de précipitations'))),
     el('p', { class: 'when note' }, [
       days.some(({ amounts }) => amounts.some(({ value, model }) => value && !model)) && tr('Quantités du bulletin officiel : milieu de la fourchette, jour et nuit.'),
-      all.some(({ model }) => model) && tr('« ~ » : ensemble de modèles. Quantité médiane, et probabilité d’au moins 1 mm en 24 h.'),
+      all.some(({ model }) => model) && tr('« ~ » : modèles, sans total officiel. Du scénario médian à un scénario fort, en pointillé. Probabilité d’au moins 1 mm en 24 h.'),
       all.some(({ value }) => value === null || (value === undefined && !waits)) && tr('« – » : valeur inconnue.'),
     ].filter(Boolean).join(' ')),
   ];

@@ -243,6 +243,50 @@ export function parseStations(html: string): Station[] {
   });
 }
 
+const GEOMET = 'https://geo.weather.gc.ca/geomet';
+const BULLETIN = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items/qc-165?f=json';
+const LAYERS = /^(Radar_1km_SfcPrecipType|HRDPS-WEonG_2\.5km_(LiquidPrecip|SolidSnow|FreezingPrecip)CondAmt|GEPS\.DIAG\.24_PRMM\.(ERGE1|ERC50|ERC90)|GDPS_15km_(Rain|Snow)-Accum24h)$/;
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$/;
+/** Liste fermée : ce pont ne lit que les couches et les formats de l'app. */
+const GEOMET_QUERY: Record<string, RegExp> = {
+  service: /^WMS$/, version: /^1\.3\.0$/, request: /^Get(FeatureInfo|Map|Capabilities)$/,
+  layer: LAYERS, layers: LAYERS, query_layers: LAYERS, styles: /^SfcPrecipType_Dis_Fr$/,
+  crs: /^EPSG:(4326|3857)$/, bbox: /^(-?\d{1,8}(\.\d{1,4})?,){3}-?\d{1,8}(\.\d{1,4})?$/,
+  width: /^(11|700)$/, height: /^(11|700)$/, i: /^5$/, j: /^5$/,
+  info_format: /^application\/json$/, format: /^image\/png$/, transparent: /^true$/,
+  time: TIME, dim_reference_time: TIME,
+};
+
+export function geometUrl(query: URLSearchParams): string | null {
+  const pairs = [...query];
+  const known = pairs.every(([name, value]) => Object.hasOwn(GEOMET_QUERY, name) && GEOMET_QUERY[name]?.test(value));
+  // Sans couche, GetCapabilities rendrait 40 Mo.
+  if (!known || new Set(query.keys()).size !== pairs.length || !(query.has('layer') || query.has('layers'))) return null;
+  if (query.get('request') === 'GetCapabilities' && !query.has('layer')) return null;
+  return `${GEOMET}?${query}`;
+}
+
+/** Transmet la réponse sans la garder : le serveur de l'app garde sa propre copie. */
+async function relay(url: string): Promise<Response> {
+  try {
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'station-meteo/1.0' } });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return json({ error: `réponse ${response.status}` }, 502);
+    }
+    return new Response(response.body, {
+      headers: {
+        'Content-Type': response.headers.get('Content-Type') ?? 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ message: 'Environnement Canada injoignable', error: message(error) }));
+    return json({ error: 'source injoignable' }, 502);
+  }
+}
+
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 async function download(url: string, type: string, timeout: number, limit: number): Promise<Uint8Array> {
@@ -361,11 +405,16 @@ async function mayRefresh(request: Request, env: Env): Promise<boolean> {
 
 export default {
   async fetch(request, env): Promise<Response> {
-    const { origin, pathname } = new URL(request.url);
+    const { origin, pathname, searchParams } = new URL(request.url);
     if (request.method !== 'GET') return json({ error: 'méthode refusée' }, 405);
 
     const camera = CAMERA_IDS.find((id) => pathname === `/camera/${id}`);
     if (camera !== undefined) return serveImage(env, camera);
+    if (pathname === '/bulletin') return relay(BULLETIN);
+    if (pathname === '/geomet') {
+      const url = geometUrl(searchParams);
+      return url ? relay(url) : json({ error: 'demande refusée' }, 400);
+    }
     if (pathname !== '/' && pathname !== '/refresh') return json({ error: 'adresse inconnue' }, 404);
     if (pathname === '/refresh' && !await mayRefresh(request, env)) return json({ error: 'accès refusé' }, 401);
 

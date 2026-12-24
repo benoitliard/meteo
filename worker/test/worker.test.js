@@ -4,7 +4,9 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
-import worker, { parseStations } from '../dist/index.js';
+import { amountUrl, outlookUrl } from '../../public/amounts.js';
+import { TIMES_URL, radarUrl } from '../../public/ec.js';
+import worker, { geometUrl, parseStations } from '../dist/index.js';
 
 // Existe dans Workers, pas dans Node.
 crypto.subtle.timingSafeEqual ??= (a, b) => timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -124,4 +126,28 @@ test('refuse les autres adresses et protège /refresh si un secret existe', asyn
   assert.equal((await get('/refresh', { headers: { authorization: 'Bearer autre' } })).status, 401);
   assert.equal(city.calls, 0);
   assert.equal((await get('/refresh', { headers: { authorization: 'Bearer secret' } })).status, 200);
+});
+
+test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', async () => {
+  const t = Date.parse('2026-12-28T12:00:00Z') / 1000;
+  const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), ...['chance', 'amount', 'high', 'rain', 'snow'].map((name) => outlookUrl(`${name} ${t}`)),
+    ...['rain', 'snow', 'freezing'].map((kind) => amountUrl(`${kind} ${t}`, t - 86400))];
+  const asked = [];
+  globalThis.fetch = async (url) => { asked.push(url); return new Response('ok', { headers: { 'content-type': 'image/png' } }); };
+  for (const url of urls) {
+    const response = await get(url.replace('https://geo.weather.gc.ca', ''));
+    assert.equal(response.status, 200, url);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    assert.deepEqual([...new URL(asked.at(-1)).searchParams], [...new URL(url).searchParams]);
+    assert.equal(new URL(asked.at(-1)).origin, 'https://geo.weather.gc.ca');
+  }
+  const base = new URL(urls[1]).search;
+  for (const bad of ['', '?request=GetCapabilities', `${base}&layers=Autre`, `${base}&url=https://exemple.test`, base.replace('width=700', 'width=9000'),
+    base.replace('Radar_1km_SfcPrecipType', 'Autre'), `${base}&constructor=1`]) {
+    assert.equal(geometUrl(new URLSearchParams(bad)), null, bad);
+    assert.equal((await get(`/geomet${bad}`)).status, 400, bad);
+  }
+  assert.equal(asked.length, urls.length);
+  globalThis.fetch = async () => new Response('', { status: 503 });
+  assert.equal((await get('/bulletin')).status, 502);
 });

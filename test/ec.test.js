@@ -193,11 +193,20 @@ test('par jour : le bulletin d’abord, puis l’ensemble, et inconnu plutôt qu
   assert.equal(days.length, 7);
   assert.deepEqual(days[0], { from: end(24), to: end(25), chance: { value: 100 }, amounts: [{ kind: 'rain', value: 50 }] });
   assert.deepEqual(days[1].amounts, [{ kind: 'rain', value: null }, { kind: 'snow', value: 1 }]);
-  assert.deepEqual([days[3].chance, days[3].amounts], [{ value: 0, model: true }, [{ kind: 'rain', value: 0.05, model: true }]]);
-  assert.deepEqual([days[4].chance, days[4].amounts], [{ value: 40, model: true }, [{ kind: 'snow', value: 0.35, model: true }]]);
+  assert.deepEqual([days[3].chance, days[3].amounts], [{ value: 0, model: true }, [{ kind: 'rain', value: 0.05, high: 0.05, model: true }]]);
+  assert.deepEqual([days[4].chance, days[4].amounts], [{ value: 40, model: true }, [{ kind: 'snow', value: 0.35, high: 0.35, model: true }]]);
   assert.equal(days[5].chance.value, null);
   assert.equal(days[5].amounts[0].value, undefined); // en attente
   assert.deepEqual(days[6].chance, { value: 60 }); // écrite dans le bulletin
+});
+
+test('une tempête possible mais incertaine se voit, avec sa pluie et sa neige', () => {
+  const to = at('2026-12-29T12:00:00Z');
+  const day = (values) => planDays(RAIN, Object.fromEntries(Object.entries(values).map(([name, value]) => [`${name} ${to}`, value])))[4].amounts;
+  const [rain, snow] = day({ amount: 0.55, high: 14.25, rain: 11.54, snow: 29.39 }); // valeurs lues le 24 décembre 2026
+  assert.deepEqual([rain.kind, Math.round(rain.value), Math.round(rain.high)], ['rain', 0, 12]);
+  assert.deepEqual([snow.kind, Math.round(snow.value), Math.round(snow.high)], ['snow', 0, 29]);
+  assert.deepEqual(day({ amount: 2, high: 8, rain: null, snow: null }), [{ kind: 'snow', value: 2, high: 8, model: true }]); // modèle global absent
 });
 
 test('la journée reste la même du bulletin de 5 h à celui de la soirée', () => {
@@ -221,11 +230,11 @@ test('ne demande à l’ensemble que ce que le bulletin ne dit pas', async () =>
   assert.equal(Object.keys(source.values()).length, seen);
   broken = false;
   await source.warm();
-  assert.equal(seen, 9);
-  assert.equal(asked.length, 9); // cinq quantités, quatre probabilités
+  assert.equal(seen, 24);
+  assert.equal(asked.length, 24); // cinq jours à quatre valeurs, quatre probabilités
   assert.deepEqual(new Set(Object.values(source.state.data)), new Set([null, 2]));
   source.want();
-  assert.equal(asked.length, 9);
+  assert.equal(asked.length, 24);
 });
 
 test('une trace de neige dans le modèle ne met pas tout le total sur une seule heure', () => {

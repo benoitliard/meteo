@@ -22,7 +22,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -46,6 +46,18 @@ export function createAppServer(config, store, log = console, push = null) {
       return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
     }
     if (route === 'GET /api/version') return json(res, 200, { version });
+    if (route === 'GET /api/forecast' || route === 'GET /api/radar') {
+      // Absent : l'app lit elle-même Environnement Canada.
+      const view = route.endsWith('/radar') ? forecast?.times() : forecast?.amounts();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune copie pour le moment.' });
+    }
+    const [, level, time] = /^GET \/api\/radar\/(\d)\/(\d{10})\.png$/.exec(route) ?? [];
+    if (time) {
+      const image = forecast?.image(Number(level), Number(time));
+      if (!image) return json(res, 404, { error: 'Aucune image pour le moment.' });
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600, immutable' });
+      return res.end(image);
+    }
     if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });
     if (push && (route === 'POST /api/push/subscribe' || route === 'POST /api/push/unsubscribe')) {
