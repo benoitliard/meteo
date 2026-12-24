@@ -1,5 +1,6 @@
-// Particules qui suivent le vent, dessinées par-dessus la carte. Avec « moins de mouvement », des flèches fixes.
+// Dessin par-dessus la carte : particules qui suivent le vent (flèches fixes avec « moins de mouvement »), ou flèches fixes du courant.
 import { el } from './chart.js';
+import { flowAt } from './flow.js';
 import { latOf, mercatorY } from './map.js';
 import { windAt } from './wind.js';
 
@@ -10,6 +11,7 @@ const PACE = 1.5; // px par seconde pour 1 km/h
 const LIFE = [1.5, 4.5]; // s
 const TRAIL = 0.35; // s : durée au bout de laquelle une trace garde un tiers de sa force
 const ARROWS = 46; // px entre deux flèches
+const ICONS = 30; // px entre deux flèches du courant : le fleuve est mince
 
 export function createParticles(map) {
   const canvas = el('canvas', { class: 'particles', 'aria-hidden': 'true' });
@@ -17,6 +19,7 @@ export function createParticles(map) {
   map.getCanvas().after(canvas);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let grid = null;
+  let river = false; // la grille montre le courant du fleuve
   let shown = false;
   let moving = false;
   let frame = 0;
@@ -43,6 +46,8 @@ export function createParticles(map) {
       Object.assign(canvas, { width: Math.round(width * ratio), height: Math.round(height * ratio) });
       Object.assign(canvas.style, { width: `${width}px`, height: `${height}px` });
     }
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (river) return;
     const [[west, south], [east, north]] = map.getBounds().toArray();
     const [top, bottom] = [mercatorY(north), mercatorY(south)];
     columns = Math.ceil(width / CELL) + 1;
@@ -57,7 +62,6 @@ export function createParticles(map) {
     const count = Math.min(MOST, Math.round(width * height / AREA));
     particles.length = Math.min(particles.length, count);
     while (particles.length < count) particles.push(born({}, random(0, LIFE[0])));
-    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
     pen.lineCap = 'round';
     pen.strokeStyle = '#fff';
   }
@@ -109,10 +113,47 @@ export function createParticles(map) {
     pen.stroke();
   }
 
+  /** Une flèche pleine par endroit, plus grande quand le courant est fort ; un point quand il est presque nul. Rien sur la terre. */
+  function icons() {
+    const [[west, south], [east, north]] = map.getBounds().toArray();
+    const [top, bottom] = [mercatorY(north), mercatorY(south)];
+    pen.fillStyle = '#fff';
+    pen.strokeStyle = 'rgb(0 0 0 / .65)';
+    pen.lineWidth = 2.5;
+    pen.lineJoin = 'round';
+    // Rangées décalées : un chenal étroit croise plus de flèches.
+    for (let row = 0; row * ICONS * 0.8 < size[1]; row++) {
+      const y = (row + 0.5) * ICONS * 0.8;
+      const lat = latOf(top + (bottom - top) * y / size[1]);
+      for (let x = row % 2 ? ICONS : ICONS / 2; x < size[0]; x += ICONS) {
+        const speeds = flowAt(grid, west + (east - west) * x / size[0], lat);
+        if (!speeds) continue;
+        const speed = Math.hypot(...speeds);
+        pen.save();
+        pen.translate(x, y);
+        pen.beginPath();
+        if (speed < 1) pen.arc(0, 0, 2.5, 0, 2 * Math.PI);
+        else {
+          pen.rotate(Math.atan2(speeds[0], speeds[1])); // 0 : vers le nord
+          const half = Math.min(13, 5 + speed * 0.6);
+          pen.moveTo(0, -half);
+          pen.lineTo(half * 0.62, half * 0.8);
+          pen.lineTo(0, half * 0.4);
+          pen.lineTo(-half * 0.62, half * 0.8);
+          pen.closePath();
+        }
+        pen.stroke();
+        pen.fill();
+        pen.restore();
+      }
+    }
+  }
+
   function refresh() {
     cancelAnimationFrame(frame);
     if (!shown || !grid || moving || document.hidden) { clear(); return; }
     measure();
+    if (river) { clear(); measure(); icons(); return; }
     if (still.matches) { clear(); measure(); arrows(); return; }
     last = performance.now();
     frame = requestAnimationFrame(step);
@@ -125,11 +166,12 @@ export function createParticles(map) {
   document.addEventListener('visibilitychange', refresh);
 
   return {
-    /** Même grille, même état : rien ne recommence. */
-    show(next) {
+    /** Même grille, même état : rien ne recommence. `flow` : grille du courant, montrée en flèches fixes. */
+    show(next, flow = false) {
       if (shown === Boolean(next) && next === grid) return;
       shown = Boolean(next);
       grid = next;
+      river = flow;
       refresh();
     },
   };

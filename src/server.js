@@ -1,6 +1,7 @@
 import { loadConfig } from './config.js';
 import { openStore } from './db.js';
 import { createAppServer } from './app.js';
+import { createCurrents } from './currents.js';
 import { createForecast } from './forecast.js';
 import { createIngestServer } from './ingest.js';
 import { createPush } from './push.js';
@@ -12,7 +13,8 @@ const config = loadConfig();
 const store = openStore(config.dbPath);
 const push = config.appUrl ? createPush(store, config.appUrl) : null;
 const forecast = createForecast({ worker: config.riversUrl });
-const app = createAppServer(config, store, console, push, forecast);
+const currents = createCurrents();
+const app = createAppServer(config, store, console, push, forecast, currents);
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
@@ -23,7 +25,7 @@ ingest.listen(config.ingestPort, config.ingestHost, () => console.log(
   `Réception : ${config.tlsCert ? 'https' : 'http'}://${config.ingestHost}:${config.ingestPort}`
   + ` (retransmission à AcuRite : ${config.forward ? 'oui' : 'non'})`));
 if (config.rivers) rivers.start();
-if (config.tides) { tides.start(); water.start(); }
+if (config.tides) { tides.start(); water.start(); currents.start(); }
 forecast.start();
 
 // Une source externe ne doit jamais arrêter la réception du hub.
@@ -34,6 +36,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     rivers.stop();
     tides.stop();
     water.stop();
+    currents.stop();
     forecast.stop();
     app.close();
     ingest.close();

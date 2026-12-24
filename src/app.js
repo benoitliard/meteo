@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { CAMERAS, riversView } from './rivers.js';
 import { skyCondition } from './sky.js';
 import { tidesView } from './tides.js';
@@ -23,7 +24,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null, forecast = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -52,6 +53,10 @@ export function createAppServer(config, store, log = console, push = null, forec
       const view = { forecast: forecast?.amounts, radar: forecast?.times, wind: forecast?.wind }[route.split('/').at(-1)]?.();
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune copie pour le moment.' });
     }
+    if (route === 'GET /api/current') {
+      const view = currents?.view();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune prévision pour le moment.' });
+    }
     const [, level, time] = /^GET \/api\/radar\/(\d)\/(\d{10})\.png$/.exec(route) ?? [];
     if (time) {
       const image = forecast?.image(Number(level), Number(time));
@@ -65,6 +70,14 @@ export function createAppServer(config, store, log = console, push = null, forec
       if (!grid) return json(res, 404, { error: 'Aucune grille pour le moment.' });
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=21600, immutable' });
       return res.end(grid);
+    }
+    const [, flowRun, flowHour] = /^GET \/api\/current\/(\d{10})\/(\d{10})\.bin$/.exec(route) ?? [];
+    if (flowHour) {
+      const grid = currents?.grid(Number(flowRun), Number(flowHour));
+      if (!grid) return json(res, 404, { error: 'Aucune grille pour le moment.' });
+      const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=21600, immutable', vary: 'accept-encoding', ...(gzip ? { 'content-encoding': 'gzip' } : {}) });
+      return res.end(gzip ? grid : gunzipSync(grid));
     }
     if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (route === 'GET /api/water') return json(res, 200, waterView(store));

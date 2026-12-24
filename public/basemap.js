@@ -1,5 +1,6 @@
 // Carte MapLibre GL JS (https://maplibre.org, licence BSD-3-Clause : maplibre-LICENSE.txt), servie par ce site.
 // Rivage, lacs, rivières et limites : Natural Earth 1:10m (https://www.naturalearthdata.com), domaine public.
+import { FLOW_BOX } from './flow.js';
 import { PLACES, VIEWS, boxOf, cornersOf } from './map.js';
 import { tr } from './lang.js';
 import { WIND_BOX } from './wind.js';
@@ -24,6 +25,7 @@ function style() {
     { id: 'land', type: 'fill', source: 'land', filter: only('land') },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
+    { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'radar-next', type: 'raster', source: 'radar-next', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'river', type: 'line', source: 'land', filter: only('river'), minzoom: 6.5, paint: { 'line-width': 0.7, 'line-opacity': 0.6 } },
@@ -44,6 +46,7 @@ function style() {
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(([name, ...coordinates], rank) => (
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      current: { type: 'image', coordinates: cornersOf(FLOW_BOX) },
       radar: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
       'radar-next': { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
     },

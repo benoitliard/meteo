@@ -422,6 +422,17 @@ export const ARABIC = {
   'https://ogsl.ca/': 'https://ogsl.ca/en/',
   'Température mesurée : Service hydrographique du Canada, station 03100.': 'الحرارة المقيسة: الهيئة الهيدروغرافية الكندية، المحطة 03100.',
   'Température prévue : modèle CIOPS-East, Environnement et Changement climatique Canada.': 'الحرارة المتوقعة: نموذج CIOPS-East، وزارة البيئة وتغير المناخ الكندية.',
+  'Carte du courant prévu, {when}': 'خريطة التيار المتوقع، {when}',
+  'Carte sans prévision du courant': 'خريطة دون توقعات للتيار',
+  'Aucun courant prévu à cet endroit.': 'لا توجد توقعات للتيار في هذا المكان.',
+  'Courant prévu devant Cap-aux-Corbeaux : {current}.': 'التيار المتوقع قبالة Cap-aux-Corbeaux: {current}.',
+  'Courant prévu au point choisi : {current}.': 'التيار المتوقع في النقطة المختارة: {current}.',
+  '{v} vers {direction}': '{v} نحو {direction}',
+  'Prévision en surface, modèle STLE200': 'توقعات سطح الماء، نموذج STLE200',
+  'Prévision du courant injoignable.': 'تعذّر الوصول إلى توقعات التيار.',
+  'Chargement du courant…': 'جارٍ تحميل التيار…',
+  'Touche le fleuve pour lire le courant à un autre endroit.': 'اضغط على النهر لقراءة التيار في مكان آخر.',
+  'Courant : prévision du modèle STLE200, en surface. Ne l’utilise pas pour la navigation.': 'التيار: توقعات نموذج STLE200 لسطح الماء. لا تستخدمها للملاحة.',
 };
 
 /** Arabe des libellés courts d'Environnement Canada, clé : l'anglais officiel. Mêmes règles que SPANISH. */

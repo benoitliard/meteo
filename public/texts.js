@@ -475,6 +475,17 @@ export const TEXTS = {
   'https://ogsl.ca/': ['https://ogsl.ca/en/', 'https://ogsl.ca/en/'],
   'Température mesurée : Service hydrographique du Canada, station 03100.': ['Measured temperature: Canadian Hydrographic Service, station 03100.', 'Temperatura medida: Servicio Hidrográfico de Canadá, estación 03100.'],
   'Température prévue : modèle CIOPS-East, Environnement et Changement climatique Canada.': ['Forecast temperature: CIOPS-East model, Environment and Climate Change Canada.', 'Temperatura prevista: modelo CIOPS-East, Medio Ambiente y Cambio Climático de Canadá.'],
+  'Carte du courant prévu, {when}': ['Forecast current map, {when}', 'Mapa de la corriente prevista, {when}'],
+  'Carte sans prévision du courant': ['Map without a current forecast', 'Mapa sin pronóstico de la corriente'],
+  'Aucun courant prévu à cet endroit.': ['No current forecast at this point.', 'Sin pronóstico de corriente en este punto.'],
+  'Courant prévu devant Cap-aux-Corbeaux : {current}.': ['Forecast current off Cap-aux-Corbeaux: {current}.', 'Corriente prevista frente a Cap-aux-Corbeaux: {current}.'],
+  'Courant prévu au point choisi : {current}.': ['Forecast current at the chosen point: {current}.', 'Corriente prevista en el punto elegido: {current}.'],
+  '{v} vers {direction}': ['{v} toward {direction}', '{v} hacia {direction}'],
+  'Prévision en surface, modèle STLE200': ['Surface forecast, STLE200 model', 'Pronóstico en superficie, modelo STLE200'],
+  'Prévision du courant injoignable.': ['Current forecast unreachable.', 'Pronóstico de la corriente inaccesible.'],
+  'Chargement du courant…': ['Loading the current…', 'Cargando la corriente…'],
+  'Touche le fleuve pour lire le courant à un autre endroit.': ['Tap the river to read the current somewhere else.', 'Toca el río para leer la corriente en otro lugar.'],
+  'Courant : prévision du modèle STLE200, en surface. Ne l’utilise pas pour la navigation.': ['Current: surface forecast from the STLE200 model. Do not use it for navigation.', 'Corriente: pronóstico en superficie del modelo STLE200. No la uses para la navegación.'],
 };
 
 /**

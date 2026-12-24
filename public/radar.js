@@ -1,13 +1,15 @@
-// Carte : le radar d'Environnement Canada (la dernière heure) ou le vent prévu (les 48 prochaines heures).
+// Carte : le radar d'Environnement Canada (la dernière heure), le vent prévu (48 h) ou le courant prévu du fleuve.
 import { createView, paint, trouble, warmer } from './block.js';
 import { el } from './chart.js';
+import { POINT } from './current.js';
 import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
+import { FLOW_BOX, FLOW_SCALE, flowAt, flowColors, towardOf } from './flow.js';
 import { ageText, directionName, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createWind } from './windmap.js';
+import { createFlow, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -27,7 +29,7 @@ const LEGEND = [
 
 const images = new Map(); // « zoom heure » -> <img> chargée ; en mémoire seulement
 const pending = new Map(); // même clé -> lecture en cours
-let mode = 'radar'; // ou « wind »
+let mode = 'radar'; // ou une clé de FORECASTS
 let zoom = 0; // rang dans VIEWS de l'image radar affichée
 let zoomFailed = false;
 let shown = null; // heure de l'image affichée
@@ -36,8 +38,37 @@ let loading = null; // AbortController du chargement demandé : l'heure ou un au
 let ui = null;
 let map = null; // carte prête
 let mapFailed = false;
-let point = HOME; // lieu dont le vent est écrit
-const wind = createWind(() => { if (mode === 'wind') update(); });
+let framed = false; // la carte s'est déjà approchée du fleuve
+const NEAR = [-70.85, 47.18, -70.05, 47.66]; // le fleuve entre Petite-Rivière-Saint-François et Saint-Irénée
+
+const redraw = (name) => () => { if (mode === name) update(); };
+/** Couches prévues, lues heure par heure de la même façon. `point` : lieu dont la valeur est écrite. */
+const FORECASTS = {
+  wind: {
+    line: createWind(redraw('wind')), point: HOME, box: WIND_BOX, size: [260, 360], colors: windColors, scale: SCALE, marks: [0, 20, 40, 60, 80, 100],
+    at: windAt, decimals: 0,
+    label: (when) => (when ? tr('Carte du vent prévu, {when}', { when }) : tr('Carte sans prévision de vent')),
+    say: (value, speeds, home) => tr(home ? 'Vent prévu à Baie-Saint-Paul : {wind}.' : 'Vent prévu au point choisi : {wind}.',
+      { wind: Math.hypot(...speeds) < 1 ? value : `${value} ${directionName(fromOf(speeds))}` }),
+    about: (run, now) => tr('Prévision calculée il y a {age}', { age: ageText(now - run) }),
+    missing: () => tr('Prévision de vent indisponible pour le moment.'), failing: () => tr('Prévision de vent injoignable.'),
+    loading: () => tr('Chargement du vent…'), hint: () => tr('Touche la carte pour lire le vent à un autre endroit.'),
+  },
+  current: {
+    line: createFlow(redraw('current')), point: POINT.toReversed(), box: FLOW_BOX, size: [1076, 990], colors: flowColors, scale: FLOW_SCALE, marks: [0, 4, 8, 12, 16],
+    at: flowAt, decimals: 1,
+    label: (when) => (when ? tr('Carte du courant prévu, {when}', { when }) : tr('Carte sans prévision du courant')),
+    say: (value, speeds, home) => (!speeds ? tr('Aucun courant prévu à cet endroit.')
+      : tr(home ? 'Courant prévu devant Cap-aux-Corbeaux : {current}.' : 'Courant prévu au point choisi : {current}.',
+        { current: Math.hypot(...speeds) < 1 ? value : tr('{v} vers {direction}', { v: value, direction: directionName(towardOf(speeds)) }) })),
+    about: () => tr('Prévision en surface, modèle STLE200'),
+    missing: () => tr('Prévision du courant indisponible pour le moment.'), failing: () => tr('Prévision du courant injoignable.'),
+    loading: () => tr('Chargement du courant…'), hint: () => tr('Touche le fleuve pour lire le courant à un autre endroit.'),
+  },
+};
+for (const layer of Object.values(FORECASTS)) layer.home = layer.point;
+const line = () => FORECASTS[mode]?.line;
+const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); };
 
 // Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
 const readRelay = get('api/radar', (text) => {
@@ -70,7 +101,7 @@ export function show(value) {
   visible = value;
   if (visible) ui ??= build();
   else halt();
-  wind.source.setActive(visible && mode === 'wind');
+  activate();
   view(visible);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
@@ -90,9 +121,9 @@ function build() {
   const button = el('button', { type: 'button' });
   const slider = el('input', { type: 'range', min: 0, step: 1 });
   const legend = el('div');
-  button.addEventListener('click', () => (mode === 'wind' ? wind.toggle() : toggle()));
+  button.addEventListener('click', () => (line() ? line().toggle() : toggle()));
   slider.addEventListener('input', () => {
-    if (mode === 'wind') { wind.choose(wind.times()[slider.value]); return; }
+    if (line()) { line().choose(line().times()[slider.value]); return; }
     stop();
     shown = ready()[slider.value] ?? shown;
     update();
@@ -104,7 +135,7 @@ function build() {
     return el('label', {}, input, el('span', {}, text));
   };
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
-    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent'))),
+    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant'))),
     time, status,
     el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider)),
     el('div', { class: 'controls' }, button, slider), legend);
@@ -119,14 +150,15 @@ async function loadMap(container) {
     const ready = await createMap(container);
     const particles = createParticles(ready.map);
     const label = el('div', { class: 'wind-pin' });
-    const pin = new ready.Marker({ element: label, anchor: 'bottom' }).setLngLat(point);
+    const pin = new ready.Marker({ element: label, anchor: 'bottom' }).setLngLat(HOME);
     ready.map.on('click', ({ lngLat }) => {
-      if (mode !== 'wind') return;
-      point = [lngLat.lng, lngLat.lat];
+      if (!line()) return;
+      FORECASTS[mode].point = [lngLat.lng, lngLat.lat];
       update();
     });
     ready.map.on('moveend', () => { matchZoom(); update(); });
     map = { ...ready, particles, label, pin };
+    frame();
   } catch (error) {
     console.warn('Carte :', error);
     mapFailed = true;
@@ -138,9 +170,18 @@ async function loadMap(container) {
 function changeMode(name) {
   halt();
   mode = name;
-  wind.source.setActive(visible && mode === 'wind');
+  activate();
   if (mode === 'radar') matchZoom();
+  frame();
   update();
+}
+
+/** Le fleuve est mince : à la première ouverture du courant, la carte s'en approche. */
+function frame() {
+  if (!map || mode !== 'current' || framed) return;
+  framed = true;
+  const [west, , east] = map.view();
+  if (east - west > 1.5) map.map.fitBounds(NEAR, { duration: still.matches ? 0 : 800 });
 }
 
 const keyOf = (level, t) => `${level} ${t}`;
@@ -244,14 +285,14 @@ function stop() {
 /** La vue est cachée : ni animation ni téléchargement. */
 function halt() {
   stop();
-  wind.stop();
+  for (const layer of Object.values(FORECASTS)) layer.line.stop();
   loading?.abort(new Error('vue cachée'));
   loading = null;
 }
 
 function update() {
   if (!ui) return;
-  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(mode === 'wind' ? windLegend() : radarLegend()); }
+  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(line() ? scaleLegend(FORECASTS[mode]) : radarLegend()); }
   if (map) {
     ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
     // La région entière est visible : la carte ne s'éloigne plus.
@@ -259,7 +300,7 @@ function update() {
     const [minWest, , maxEast] = boxOf(VIEWS.at(-1));
     ui.wider.disabled = east - west >= (maxEast - minWest) * 0.99;
   } else ui.closer.disabled = ui.wider.disabled = true;
-  if (mode === 'wind') updateWind(); else updateRadar();
+  if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
 }
 
 function setBusy(busy, text) {
@@ -288,7 +329,7 @@ function updateRadar() {
   const complete = list.length > 1;
   const { failing } = times.state;
   const image = images.get(keyOf(zoom, shown));
-  setLayer('wind', null, () => null);
+  for (const name of Object.keys(FORECASTS)) setLayer(name, null, () => null);
   setRadar(image ? keyOf(zoom, shown) : null, image);
   map?.particles.show(null);
   map?.pin.remove();
@@ -314,55 +355,53 @@ function setSlider(list, value, label) {
   ui.slider.setAttribute('aria-valuetext', ui.time.textContent);
 }
 
-function updateWind() {
+function updateForecast(layer) {
   const now = seconds();
-  const { failing } = wind.source.state;
-  const view = wind.shown();
-  const list = wind.times();
+  const { source, playing, wanted, failed } = layer.line;
+  const { failing } = source.state;
+  const view = layer.line.shown();
   setRadar(null);
-  setLayer('wind', view ? `${view.run} ${view.t}` : null, () => (view ? windImage(view.grid) : null), WIND_BOX);
-  map?.particles.show(view?.grid ?? null);
+  for (const [name, other] of Object.entries(FORECASTS)) if (other !== layer) setLayer(name, null, () => null);
+  setLayer(mode, view ? `${view.run} ${view.t}` : null, () => (view ? colorImage(layer, view.grid) : null), layer.box);
+  map?.particles.show(view?.grid ?? null, layer === FORECASTS.current);
 
-  const speeds = view && windAt(view.grid, ...point);
-  const value = view && `${number(Math.hypot(...speeds))} km/h`;
+  const speeds = view && layer.at(view.grid, ...layer.point);
+  const value = speeds && `${number(Math.hypot(...speeds), layer.decimals)} km/h`;
   if (map && view) {
-    map.label.replaceChildren(value);
-    map.pin.setLngLat(point).addTo(map.map);
+    map.label.replaceChildren(value ?? '–');
+    map.pin.setLngLat(layer.point).addTo(map.map);
   } else map?.pin.remove();
 
   ui.time.textContent = view ? whenText(view.t, now, true) : failing ? '–' : '\u00a0';
-  setLabel(view ? tr('Carte du vent prévu, {when}', { when: whenText(view.t, now) }) : tr('Carte sans prévision de vent'));
+  setLabel(layer.label(view && whenText(view.t, now)));
   paint(ui.status, () => {
-    if (!view) return [failing ? trouble(wind.source, 'wind', tr('Prévision de vent indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
-    const calm = Math.hypot(...speeds) < 1;
-    const text = tr(point === HOME ? 'Vent prévu à Baie-Saint-Paul : {wind}.' : 'Vent prévu au point choisi : {wind}.', { wind: calm ? value : `${value} ${directionName(fromOf(speeds))}` });
-    const lines = [el('p', { class: 'wind-now' }, text)];
-    if (failing) lines.push(trouble(wind.source, 'wind', tr('Prévision de vent injoignable.')));
-    else if (wind.failed) lines.push(el('p', { class: 'when warn' }, tr('Cette heure ne s’est pas chargée.')));
-    else lines.push(el('p', { class: 'when' }, tr('Prévision calculée il y a {age}', { age: ageText(now - view.run) })));
+    if (!view) return [failing ? trouble(source, mode, layer.missing()) : el('p', { class: 'when' }, '\u00a0')];
+    const lines = [el('p', { class: 'wind-now' }, layer.say(value, speeds, layer.point === layer.home))];
+    if (failing) lines.push(trouble(source, mode, layer.failing()));
+    else if (failed) lines.push(el('p', { class: 'when warn' }, tr('Cette heure ne s’est pas chargée.')));
+    else lines.push(el('p', { class: 'when' }, layer.about(view.run, now)));
     return lines;
   });
-  setBusy(!wind.playing && (wind.wanted !== null || (!view && !failing)), tr('Chargement du vent…'));
-  ui.button.textContent = tr(wind.playing ? 'Pause' : 'Animer');
+  setBusy(!playing && (wanted !== null || (!view && !failing)), layer.loading());
+  ui.button.textContent = tr(playing ? 'Pause' : 'Animer');
   ui.button.disabled = !view;
-  setSlider(list, wind.wanted ?? view?.t, tr('Heure de la prévision'));
+  setSlider(layer.line.times(), wanted ?? view?.t, tr('Heure de la prévision'));
 }
 
-function windImage(grid) {
-  const [width, height] = [260, 360];
+function colorImage({ size: [width, height], colors }, grid) {
   const canvas = el('canvas', { width, height });
-  canvas.getContext('2d').putImageData(new ImageData(windColors(grid, width, height), width, height), 0, 0);
+  canvas.getContext('2d').putImageData(new ImageData(colors(grid, width, height), width, height), 0, 0);
   return canvas;
 }
 
 const radarLegend = () => el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
   el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`))));
 
-function windLegend() {
-  const top = SCALE.at(-1)[0];
-  const stops = SCALE.map(([speed, color]) => `rgb(${color}) ${speed / top * 100}%`).join(', ');
+function scaleLegend({ scale, marks, hint }) {
+  const top = scale.at(-1)[0];
+  const stops = scale.map(([speed, color]) => `rgb(${color}) ${speed / top * 100}%`).join(', ');
   return el('div', { class: 'wind-legend' },
     el('div', { class: 'bar', style: `background: linear-gradient(to right, ${stops})` }),
-    el('div', { class: 'ends' }, ...[0, 20, 40, 60, 80].map((speed) => el('span', {}, String(speed))), el('span', {}, '100 km/h')),
-    el('p', { class: 'when' }, tr('Touche la carte pour lire le vent à un autre endroit.')));
+    el('div', { class: 'ends' }, ...marks.map((speed) => el('span', {}, speed === top ? `${speed} km/h` : String(speed)))),
+    el('p', { class: 'when' }, hint()));
 }
