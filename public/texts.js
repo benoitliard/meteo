@@ -25,6 +25,8 @@ export const TEXTS = {
     'Estas mediciones vienen de una estación meteorológica local en Baie-Saint-Paul. Envía sus mediciones cada 5 minutos.'],
   'La station et les prévisions peuvent donc être un peu différentes.': [
     'The station and the forecasts can therefore differ slightly.', 'Por eso, la estación y los pronósticos pueden diferir un poco.'],
+  'Partager l’app': ['Share the app', 'Compartir la app'],
+  'Lien copié': ['Link copied', 'Enlace copiado'],
   Fermer: ['Close', 'Cerrar'],
   Relevé: ['Readings', 'Registro'],
   'Période du relevé': ['Period shown', 'Período del registro'],
@@ -328,6 +330,8 @@ export const TEXTS = {
   '{label} : niveau redescendu à {gap} sous le seuil': ['{label}: level back down to {gap} below the threshold', '{label}: el nivel bajó a {gap} por debajo del umbral'],
   'Caméra : {name}': ['Camera: {name}', 'Cámara: {name}'],
   'Image indisponible pour le moment.': ['Image unavailable right now.', 'Imagen no disponible por ahora.'],
+  'Enregistrer la photo': ['Save the photo', 'Guardar la foto'],
+  'Agrandir ou réduire la photo': ['Enlarge or shrink the photo', 'Ampliar o reducir la foto'],
   '{name}, agrandir l’image': ['{name}, enlarge the image', '{name}, ampliar la imagen'],
   'Caméra injoignable.': ['Camera unreachable.', 'Cámara inaccesible.'],
   'Première image en cours de lecture.': ['Reading the first image.', 'Leyendo la primera imagen.'],

@@ -5,6 +5,7 @@ import { createView, onTick, paint, replace, trouble, waiting, warmer } from './
 import { createChart, el, icon } from './chart.js';
 import { ageText, atTime, dayClock, dayLabel, number } from './format.js';
 import { lang, tr } from './lang.js';
+import { openPhoto } from './photo.js';
 import { createSource, get } from './source.js';
 
 const HOUR = 3600;
@@ -292,7 +293,13 @@ function cameraCard(camera) {
       button.addEventListener('click', load);
       replace(holder, [el('p', { class: 'when warn' }, tr('Image indisponible pour le moment.')), button]);
     });
-    replace(holder, [el('a', { href: url, target: '_blank', rel: 'noopener', 'data-keep': `image ${camera.id}`, 'aria-label': tr('{name}, agrandir l’image', { name: tr(camera.name) }) }, image)]);
+    const link = el('a', { href: url, target: '_blank', rel: 'noopener', 'data-keep': `image ${camera.id}`, 'aria-label': tr('{name}, agrandir l’image', { name: tr(camera.name) }) }, image);
+    link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || !window.HTMLDialogElement) return; // le lien ordinaire sert
+      event.preventDefault();
+      openPhoto({ url, title: tr(camera.name), since: camera.since, opener: () => document.querySelector(`#cameras [data-keep="image ${camera.id}"]`) });
+    });
+    replace(holder, [link]);
   };
   load();
   ages.push(() => { if (navigator.onLine && seconds() >= next) load(); });

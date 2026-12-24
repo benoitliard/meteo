@@ -76,6 +76,21 @@ for (const panel of document.querySelectorAll('[popover]')) {
   });
 }
 
+// Le menu de partage du téléphone, sinon le lien copié.
+$('share').addEventListener('click', async () => {
+  const url = `${location.origin}${location.pathname}`;
+  const label = $('share-label');
+  try {
+    if (navigator.share) return await navigator.share({ title: document.title, url });
+    await navigator.clipboard.writeText(url);
+    label.textContent = tr('Lien copié');
+  } catch (error) {
+    if (error.name === 'AbortError') return; // menu fermé sans choisir
+    label.textContent = url; // à copier à la main
+  }
+  setTimeout(() => { label.textContent = tr('Partager l’app'); }, 5000);
+});
+
 // Une app restée en arrière-plan garde son ancien code : à son retour, elle se recharge si le serveur a une autre version.
 const CHECK = 60 * 60 * 1000; // ms entre deux vérifications
 const LATE = 3000; // ms : plus tard, la personne utilise déjà l'app
@@ -92,7 +107,7 @@ document.addEventListener('visibilitychange', async () => {
     if (!response.ok) return;
     const { version: latest } = await response.json();
     if (latest === version) checked = Date.now();
-    else if (latest && !touched && !document.hidden && !document.querySelector(':popover-open')) location.reload();
+    else if (latest && !touched && !document.hidden && !document.querySelector(':popover-open, dialog[open]')) location.reload();
   } catch { /* hors connexion : prochain retour */ }
 });
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // l'app marche aussi sans lui
