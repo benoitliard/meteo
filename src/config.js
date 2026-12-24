@@ -10,6 +10,8 @@ export function loadConfig(env = process.env) {
     forwardUrl: env.FORWARD_URL || 'https://atlasapi.myacurite.com',
     rivers: env.RIVERS !== '0',
     tides: env.TIDES !== '0',
+    // Adresse du Worker Cloudflare. Vide : l'app lit elle-même le site de la Ville.
+    riversUrl: (env.RIVERS_URL || '').replace(/\/+$/, ''),
     // Adresse du site, exigée par les services d'envoi. Sans elle, pas de notifications.
     appUrl: env.APP_URL || (production ? '' : 'https://example.com'),
     latitude: coordinate(env.LATITUDE, 90),

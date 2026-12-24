@@ -1,0 +1,19 @@
+{
+  "name": "hydro-baie-saint-paul",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "check": "wrangler types && tsc --noEmit",
+    "test": "wrangler deploy --dry-run --outdir dist && node --test test/*.test.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}

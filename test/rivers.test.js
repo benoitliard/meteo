@@ -99,6 +99,37 @@ test('garde le dernier résultat valide quand la Ville est en panne', async () =
   assert.deepEqual(view().levels, { ok: state.now, failing: false });
 });
 
+test('prend les niveaux et les images chez le Worker, et voit quand sa copie vieillit', async () => {
+  const WORKER = 'https://hydro.example.workers.dev';
+  const store = openStore(':memory:');
+  const iso = (seconds) => new Date(seconds * 1000).toISOString();
+  const state = { now: NOW, fetchedAt: NOW - 600 };
+  const data = () => ({
+    fetchedAt: iso(state.fetchedAt),
+    stations: parseStations(HTML).map(({ id, level, ts, place, ...details }) => ({
+      id, location: place, waterLevel: { current: level, updatedAt: iso(ts) }, details: { ...details, surtitle: '' },
+    })),
+  });
+  const urls = [];
+  const fetcher = async (url) => {
+    urls.push(url);
+    if (url === `${WORKER}/`) return Response.json(data());
+    return new Response(Buffer.from([0xff, 0xd8, 0xff]), { headers: { 'content-type': 'image/jpeg', 'x-fetched-at': iso(state.fetchedAt) } });
+  };
+  const rivers = createRivers(store, { worker: WORKER, fetcher, log: QUIET, clock: () => state.now });
+  const view = () => riversView(store, state.now);
+  await rivers.refresh();
+  assert.deepEqual(urls.sort(), [`${WORKER}/`, ...CAMERAS.map(({ id }) => `${WORKER}/camera/${id}`)].sort());
+  assert.deepEqual(store.rivers().stations, parseStations(HTML));
+  assert.deepEqual([view().levels.failing, view().cameras.some((c) => c.failing)], [false, false]);
+
+  state.now += 3600; // le Worker répond encore, mais il ne reçoit plus rien de la Ville
+  await rivers.refresh();
+  assert.deepEqual(view().levels, { ok: NOW, failing: true });
+  assert.ok(view().cameras.every((c) => c.failing && c.since === NOW));
+  assert.equal(view().stations.length, 6);
+});
+
 test('garde un temps la station qui disparaît de la page', async () => {
   const { state, rivers, view } = setup();
   await rivers.refresh();

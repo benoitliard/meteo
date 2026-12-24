@@ -6,6 +6,7 @@ set -euo pipefail
 : "${APP_DOMAIN:?}" "${HUB_DOMAIN:?}" "${HUB_ID:?}" "${LATITUDE:?}" "${LONGITUDE:?}"
 # Autres noms du site (séparés par des espaces), redirigés vers APP_DOMAIN.
 REDIRECT_DOMAINS=${REDIRECT_DOMAINS:-}
+RIVERS_URL=${RIVERS_URL:-}
 export DEBIAN_FRONTEND=noninteractive
 
 echo '== Paquets'
@@ -50,6 +51,7 @@ HUB_ID=$HUB_ID
 LATITUDE=$LATITUDE
 LONGITUDE=$LONGITUDE
 FORWARD_ACURITE=1
+RIVERS_URL=$RIVERS_URL
 DB_PATH=/var/lib/meteo/meteo.db
 APP_URL=https://$APP_DOMAIN
 APP_HOST=127.0.0.1

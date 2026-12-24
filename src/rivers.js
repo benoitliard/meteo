@@ -1,6 +1,7 @@
 // Rivières de Baie-Saint-Paul : niveaux et caméras publiés par la Ville.
 // Le serveur lit la page de la Ville en arrière-plan. L'app ne sert que le dernier résultat gardé en BD :
 // une source lente ou en panne ne retarde ni l'app ni la réception du hub.
+// Avec RIVERS_URL, il prend plutôt les données et les images gardées par le Worker Cloudflare (dossier worker/).
 import { createHash } from 'node:crypto';
 
 const SITE = 'https://www.baiesaintpaul.com';
@@ -15,7 +16,9 @@ export const CAMERAS = [
 const cameraUrl = (id) => `${SITE}/blanko/stations/camera/snapshot/${id}`;
 
 const EVERY = 15 * 60_000; // la Ville annonce une image toutes les 15 minutes
-const PAGE_TIMEOUT = 90_000; // la page met de 20 à 40 s à répondre
+const WORKER_EVERY = 5 * 60_000; // le Worker répond vite : passer souvent réduit le retard ajouté par ce relais
+const WORKER_STALE = 45 * 60; // s : trois lectures manquées par le Worker
+const PAGE_TIMEOUT = 300_000; // la page met de 20 à 40 s à répondre, parfois plus de 160 s
 const IMAGE_TIMEOUT = 30_000;
 const PAGE_LIMIT = 1_000_000 /* la page fait 210 ko */;
 const IMAGE_LIMIT = 3_000_000;
@@ -104,13 +107,32 @@ export function parseStations(html) {
   });
 }
 
-export async function download(fetcher, url, { timeout, limit, type }) {
+/** Stations du Worker -> forme gardée en BD, la même que celle de `parseStations`. */
+export function fromWorker({ stations }) {
+  return stations.map(({ id, location, waterLevel, details }) => ({
+    id,
+    river: details.river,
+    title: details.title,
+    place: details.surtitle || location || '',
+    level: waterLevel.current,
+    ts: waterLevel.updatedAt === null ? null : Date.parse(waterLevel.updatedAt) / 1000,
+    min: details.min,
+    max: details.max,
+    thresholds: details.thresholds,
+    notes: details.notes,
+    daily: details.daily,
+  }));
+}
+
+/** `check` reçoit les en-têtes et lève une erreur pour refuser la réponse. */
+export async function download(fetcher, url, { timeout, limit, type, check = () => {} }) {
   const response = await fetcher(url, {
     redirect: 'error', signal: AbortSignal.timeout(timeout), headers: { 'user-agent': 'station-meteo/1.0', accept: type },
   });
   const refuse = async (reason) => { await response.body?.cancel(); throw new Error(reason); };
   if (!response.ok) return refuse(`réponse ${response.status}`);
   if (!(response.headers.get('content-type') || '').startsWith(type)) return refuse('type de contenu inattendu');
+  try { check(response.headers); } catch (error) { return refuse(error.message); }
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body) {
@@ -121,7 +143,7 @@ export async function download(fetcher, url, { timeout, limit, type }) {
   return Buffer.concat(chunks);
 }
 
-export function createRivers(store, { onLevels = async () => {}, fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
+export function createRivers(store, { worker = '', onLevels = async () => {}, fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
   async function attempt(source, work) {
     try {
       await work();
@@ -132,9 +154,23 @@ export function createRivers(store, { onLevels = async () => {}, fetcher = fetch
     }
   }
 
+  /** Le Worker sert sa dernière copie même quand la Ville est en panne : son âge révèle la panne. */
+  function checkAge(fetchedAt) {
+    if (!(clock() - Date.parse(fetchedAt) / 1000 < WORKER_STALE)) throw new Error(`copie du Worker trop ancienne (${fetchedAt})`);
+  }
+
+  async function readLevels() {
+    if (!worker) {
+      const body = await download(fetcher, PAGE, { timeout: PAGE_TIMEOUT, limit: PAGE_LIMIT, type: 'text/html' });
+      return { stations: parseStations(body.toString('utf8')) };
+    }
+    const body = await download(fetcher, `${worker}/`, { timeout: IMAGE_TIMEOUT, limit: PAGE_LIMIT, type: 'application/json' });
+    const data = JSON.parse(body.toString('utf8'));
+    return { stations: fromWorker(data), fetchedAt: data.fetchedAt };
+  }
+
   async function refreshLevels() {
-    const html = (await download(fetcher, PAGE, { timeout: PAGE_TIMEOUT, limit: PAGE_LIMIT, type: 'text/html' })).toString('utf8');
-    const stations = parseStations(html);
+    const { stations, fetchedAt } = await readLevels();
     if (!stations.some((s) => s.level !== null && s.ts !== null)) throw new Error('aucun niveau lisible dans la page');
     const now = clock();
     for (const station of stations) if (station.ts > now + 3600) station.ts = null; // heure impossible
@@ -143,10 +179,16 @@ export function createRivers(store, { onLevels = async () => {}, fetcher = fetch
     store.saveRivers([...stations, ...missing]);
     // Sans attendre : l'envoi des notifications ne retarde pas la prochaine lecture.
     onLevels(riversView(store, now, true).stations).catch((error) => log.error('Notifications :', error));
+    // Après l'enregistrement : chaque mesure porte sa propre heure, donc une copie ancienne reste utile.
+    if (worker) checkAge(fetchedAt);
   }
 
   async function refreshCamera({ id }) {
-    const image = await download(fetcher, cameraUrl(id), { timeout: IMAGE_TIMEOUT, limit: IMAGE_LIMIT, type: 'image/jpeg' });
+    const url = worker ? `${worker}/camera/${id}` : cameraUrl(id);
+    const image = await download(fetcher, url, {
+      timeout: IMAGE_TIMEOUT, limit: IMAGE_LIMIT, type: 'image/jpeg',
+      check: (headers) => { if (worker) checkAge(headers.get('x-fetched-at')); },
+    });
     if (image.readUIntBE(0, 3) !== 0xffd8ff) throw new Error("l'image n'est pas un JPEG");
     // La Ville date chaque copie de l'instant où on la demande, même si la caméra est figée.
     // Seul un contenu différent prouve qu'une nouvelle image est arrivée.
@@ -162,7 +204,7 @@ export function createRivers(store, { onLevels = async () => {}, fetcher = fetch
   let stopped = false;
   async function loop() {
     await refresh().catch((error) => log.error('Rivières :', error));
-    if (!stopped) timer = setTimeout(loop, EVERY); // après la réponse : jamais deux lectures à la fois
+    if (!stopped) timer = setTimeout(loop, worker ? WORKER_EVERY : EVERY); // après la réponse : jamais deux lectures à la fois
   }
   return {
     refresh,

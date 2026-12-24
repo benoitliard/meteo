@@ -1,0 +1,17 @@
+name = "hydro-baie-saint-paul"
+main = "src/index.ts"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[[kv_namespaces]]
+binding = "HYDRO_KV"
+id = "c6c969c9f3a048fb96fc3cbb7a3aa86f"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
