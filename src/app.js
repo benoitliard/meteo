@@ -1,4 +1,5 @@
 // App web publique : fichiers statiques et API JSON. Seule écriture possible : s'abonner aux alertes.
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -25,6 +26,10 @@ const SECURITY_HEADERS = {
 export function createAppServer(config, store, log = console, push = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
+  // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
+  const hash = createHash('sha256');
+  for (const name of [...files].sort()) hash.update(`${name}\0`).update(readFileSync(join(PUBLIC, name)));
+  const version = hash.digest('hex').slice(0, 16);
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://app');
@@ -39,6 +44,7 @@ export function createAppServer(config, store, log = console, push = null) {
       const view = riversView(store, undefined, route.endsWith('/brief'));
       return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
     }
+    if (route === 'GET /api/version') return json(res, 200, { version });
     if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });
     if (push && (route === 'POST /api/push/subscribe' || route === 'POST /api/push/unsubscribe')) {
@@ -58,7 +64,9 @@ export function createAppServer(config, store, log = console, push = null) {
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (!['GET', 'HEAD'].includes(req.method) || !files.has(name)) return json(res, 404, { error: 'Introuvable.' });
     res.writeHead(200, { 'content-type': TYPES[extname(name)] || 'application/octet-stream', 'cache-control': 'no-cache' });
-    res.end(req.method === 'HEAD' ? undefined : readFileSync(join(PUBLIC, name)));
+    if (req.method === 'HEAD') return res.end();
+    const content = readFileSync(join(PUBLIC, name));
+    res.end(name === 'index.html' ? content.toString().replace('<meta name="version" content="">', `<meta name="version" content="${version}">`) : content);
   }
 
   // Un visiteur trop lent ne garde pas sa connexion.

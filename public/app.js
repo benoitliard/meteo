@@ -75,4 +75,24 @@ for (const panel of document.querySelectorAll('[popover]')) {
     if (event.newState === 'closed' && document.activeElement === document.body) opener?.focus({ preventScroll: true });
   });
 }
+
+// Une app restée en arrière-plan garde son ancien code : à son retour, elle se recharge si le serveur a une autre version.
+const CHECK = 60 * 60 * 1000; // ms entre deux vérifications
+const LATE = 3000; // ms : plus tard, la personne utilise déjà l'app
+const version = document.querySelector('meta[name="version"]')?.content;
+let checked = -Infinity;
+let touched = false; // la personne a touché l'app depuis son retour
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return;
+  touched = false;
+  if (!version || Date.now() - checked < CHECK) return;
+  try {
+    const response = await fetch('api/version', { signal: AbortSignal.timeout(LATE) });
+    if (!response.ok) return;
+    const { version: latest } = await response.json();
+    if (latest === version) checked = Date.now();
+    else if (latest && !touched && !document.hidden && !document.querySelector(':popover-open')) location.reload();
+  } catch { /* hors connexion : prochain retour */ }
+});
 navigator.serviceWorker?.register('sw.js').catch(() => {}); // l'app marche aussi sans lui

@@ -191,4 +191,8 @@ test("sert l'app et l'API en lecture seule, sans mot de passe", async () => {
   assert.equal((await fetch(`${base}/api/weather?hours=5`)).status, 400);
   assert.equal((await fetch(`${base}/api/weather`, { method: 'POST' })).status, 404);
   assert.equal((await fetch(`${base}/..%2fpackage.json`)).status, 404);
+  // La page porte la même version que le serveur : sinon l'app se rechargerait à chaque retour.
+  const { version } = await (await fetch(`${base}/api/version`)).json();
+  assert.match(version, /^[0-9a-f]{16}$/);
+  assert.ok((await (await fetch(base)).text()).includes(`<meta name="version" content="${version}">`));
 });
