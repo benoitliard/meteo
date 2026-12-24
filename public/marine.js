@@ -1,5 +1,5 @@
 // Météo maritime d'Environnement Canada, dans l'onglet Fleuve.
-import { createView, paint, retryButton, trouble, waiting } from './block.js';
+import { createView, paint, retryButton, trouble, waiting, warmer } from './block.js';
 import { el } from './chart.js';
 import { MARINE_CHECK, MARINE_URL, marineForecast, parseMarine, verified } from './ec.js';
 import { whenText } from './format.js';
@@ -9,6 +9,7 @@ import { createSource, get } from './source.js';
 const $ = (id) => document.getElementById(id);
 const marine = createSource({ key: `ec-maritime-v3-${lang}`, load: get(MARINE_URL, parseMarine), every: 10 * 60, stamp: (data) => data.issued });
 
+export const warm = warmer(marine);
 export const show = createView([marine], () => {
   const now = Date.now() / 1000;
   const { data } = marine.state;

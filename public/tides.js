@@ -1,6 +1,6 @@
 // Marées, dans l'onglet Fleuve : prédictions et mesures du Service hydrographique du Canada.
 import { parseTides } from './api.js';
-import { createView, paint, replace, trouble, waiting } from './block.js';
+import { createView, paint, replace, trouble, waiting, warmer } from './block.js';
 import { createChart, el, icon } from './chart.js';
 import { ageText, atTime, clock, dayClock, number } from './format.js';
 import { tr } from './lang.js';
@@ -18,6 +18,7 @@ let charts = [];
 let drawn = null; // données dessinées
 let drawnAt = 0;
 
+export const warm = warmer(source);
 export const show = createView([source], () => {
   const { data, failing } = source.state;
   paint($('tides-notice'), () => (failing

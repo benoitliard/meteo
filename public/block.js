@@ -68,6 +68,9 @@ export function onTick(update) {
   document.addEventListener('visibilitychange', safe);
 }
 
+/** Lit d'avance les sources d'un bloc, l'une après l'autre. */
+export const warmer = (...sources) => async () => { for (const source of sources) await source.warm(); };
+
 /** Relie des sources à un rendu. `also` : sources lues par un autre bloc. La fonction rendue montre ou cache la vue. */
 export function createView(sources, render, also = []) {
   let visible = false;

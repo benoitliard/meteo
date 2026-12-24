@@ -1,6 +1,6 @@
 // Prévisions et avis officiels d'Environnement Canada, dans l'onglet Météo. Deux sources, deux blocs.
 import { KINDS, amountsAt, createAmounts, keysFor, planHour } from './amounts.js';
-import { createView, paint, retryButton, trouble, waiting } from './block.js';
+import { createView, paint, retryButton, trouble, waiting, warmer } from './block.js';
 import { el, skyGlyph } from './chart.js';
 import { ALERTS_URL, CITY_URL, activeAlerts, parseAlerts, parseCity, upcoming, verified } from './ec.js';
 import { hourText, number, whenText } from './format.js';
@@ -33,6 +33,7 @@ function look() {
 }
 $('forecast').addEventListener('scroll', look, true);
 
+export const warm = warmer(city, alerts);
 export const show = createView([city, alerts, amounts], () => {
   const now = seconds();
   const shown = activeAlerts(alerts.state.data, now);

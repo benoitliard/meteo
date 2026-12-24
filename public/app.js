@@ -8,6 +8,7 @@ const BLOCKS = {
 const $ = (id) => document.getElementById(id);
 let tr = (text) => text; // sans le module de langue, l'app reste en français
 const views = new Map();
+const warmers = new Map();
 
 // « #rivieres/station » vise une carte
 const currentTab = () => Object.keys(TABS).find((tab) => location.hash.split('/')[0] === tab) ?? '#meteo';
@@ -40,10 +41,27 @@ function missing(name) {
 window.addEventListener('hashchange', () => { scrollTo(0, 0); showTab(); });
 showTab();
 import('./lang.js').then((module) => { tr = module.tr; module.translatePage(); }).catch((error) => console.warn('Langue :', error));
-for (const name of Object.keys(BLOCKS)) {
-  import(`./${name}.js`).then((module) => { views.set(name, module.show); show(name); })
-    .catch((error) => { console.warn(`Bloc ${name} :`, error); missing(name); });
+const loaded = Object.keys(BLOCKS).map((name) => import(`./${name}.js`)
+  .then((module) => { views.set(name, module.show); warmers.set(name, module.warm); show(name); })
+  .catch((error) => { console.warn(`Bloc ${name} :`, error); missing(name); }));
+
+/** Lit d'avance les autres onglets, une source à la fois, après l'onglet affiché. Une donnée encore fraîche n'est pas relue. */
+let warming = false;
+async function warmTabs() {
+  if (warming || document.hidden || navigator.connection?.saveData) return;
+  warming = true;
+  const names = [...warmers.keys()];
+  const here = (name) => BLOCKS[name][0] === currentTab();
+  for (const name of [...names.filter(here), ...names.filter((name) => !here(name))]) {
+    if (document.hidden) break; // la suite attend le retour de la personne
+    try { await warmers.get(name)?.(); } catch (error) { console.warn(`Préchargement ${name} :`, error); }
+  }
+  warming = false;
 }
+Promise.all(loaded).then(() => {
+  warmTabs();
+  document.addEventListener('visibilitychange', warmTabs);
+});
 // Fermée en touchant à côté, une bulle perd le focus : il revient au bouton qui l'a ouverte.
 let opener = null;
 document.addEventListener('click', (event) => {

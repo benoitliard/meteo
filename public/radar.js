@@ -1,5 +1,5 @@
 // Radar météo d'Environnement Canada : la dernière image, puis une heure d'animation à la demande.
-import { createView, paint, trouble } from './block.js';
+import { createView, paint, trouble, warmer } from './block.js';
 import { el } from './chart.js';
 import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
 import { ageText, whenText } from './format.js';
@@ -45,6 +45,7 @@ const times = createSource({
 });
 
 const view = createView([times], update);
+export const warm = warmer(times); // la dernière image seulement : la source interdit les rafales
 export function show(visible) {
   if (visible) ui ??= build();
   else halt();

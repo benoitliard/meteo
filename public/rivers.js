@@ -1,7 +1,7 @@
 // Onglet Rivières : niveaux et caméras de la Ville de Baie-Saint-Paul.
 import { OLD_LEVEL, WATCH_LIFE, overview, riverState, titleOf, watching } from './alert.js';
 import { parseRivers } from './api.js';
-import { createView, onTick, paint, replace, trouble, waiting } from './block.js';
+import { createView, onTick, paint, replace, trouble, waiting, warmer } from './block.js';
 import { createChart, el, icon } from './chart.js';
 import { ageText, atTime, dayClock, dayLabel, number } from './format.js';
 import { lang, tr } from './lang.js';
@@ -40,6 +40,7 @@ const unverified = () => { const { at } = newest(); return at === null || second
 const failing = () => full.state.failing || brief.state.failing;
 
 const view = createView([full], render);
+export const warm = warmer(full);
 export function show(visible) {
   if (visible) wanted = true;
   if (visible === active) { if (visible) reveal(); return; }

@@ -19,6 +19,10 @@ export const TEXTS = {
     'una estación meteorológica local, instalada en Baie-Saint-Paul. Envía sus mediciones cada 5 minutos.'],
   'Prévisions, avis et radar :': ['Forecasts, alerts and radar:', 'Pronósticos, avisos y radar:'],
   'Environnement et Changement climatique Canada.': ['Environment and Climate Change Canada.', 'Environment and Climate Change Canada (servicio oficial).'],
+  'Mesures en ce moment et relevé': ['Current conditions and readings', 'Mediciones actuales y registro'],
+  'Ces mesures viennent d’une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.': [
+    'These readings come from a local weather station in Baie-Saint-Paul. It sends its readings every 5 minutes.',
+    'Estas mediciones vienen de una estación meteorológica local en Baie-Saint-Paul. Envía sus mediciones cada 5 minutos.'],
   'La station et les prévisions peuvent donc être un peu différentes.': [
     'The station and the forecasts can therefore differ slightly.', 'Por eso, la estación y los pronósticos pueden diferir un poco.'],
   Fermer: ['Close', 'Cerrar'],

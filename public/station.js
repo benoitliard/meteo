@@ -1,5 +1,5 @@
 // Onglet Météo : mesures de la station.
-import { onTick, paint, replace, trouble, waiting } from './block.js';
+import { onTick, paint, replace, trouble, waiting, warmer } from './block.js';
 import { el, icon, skyGlyph, skyText } from './chart.js';
 import { ageText, clock, dayClock, dayLabel, hourText, number } from './format.js';
 import { lang, tr } from './lang.js';
@@ -16,6 +16,7 @@ let drawn = null; // réponse déjà dessinée
 let broken = false; // une donnée imprévue a interrompu le dessin
 let active = false;
 
+export const warm = warmer(source);
 export function show(visible) {
   if (visible === active) return;
   active = visible;

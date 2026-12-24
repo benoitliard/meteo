@@ -24,10 +24,10 @@ function localCopy() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 
-const live = new Set();
+const sources = new Set(); // toutes, même inactives : chacune sait si l'app est cachée
 function wakeAll() {
   const hidden = document.hidden;
-  for (const source of live) source.pause(hidden);
+  for (const source of sources) source.pause(hidden);
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', wakeAll);
@@ -50,6 +50,7 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
   let paused = typeof document !== 'undefined' && document.hidden;
   let timer;
   let current = null; // lecture en cours
+  let ended = Promise.resolve(); // fin de la lecture en cours
   let tried = -Infinity;
   let next = -Infinity;
   let failures = 0;
@@ -97,10 +98,13 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
     next = Math.max(clock() + wait, held);
   }
 
-  async function run() {
+  const run = () => { ended = read(); return ended; };
+
+  async function read() {
     clearTimer(timer);
     current?.abort(new Error('remplacée'));
     const mine = new AbortController();
+    const early = !active;
     current = mine;
     tried = clock();
     state.loading = true;
@@ -112,7 +116,9 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
       const data = await Promise.race([load(mine.signal), stopped]);
       if (current === mine) accept(data);
     } catch (error) {
-      if (current === mine) refuse(error);
+      // Un préchargement raté reste muet : l'ouverture de l'onglet refait un essai tout de suite.
+      if (current === mine && (active || !early)) refuse(error);
+      else if (current === mine && error?.retryAfter) { held = clock() + Math.min(error.retryAfter, 3600); next = held; }
     } finally {
       clearTimer(limit);
       if (current === mine) {
@@ -128,7 +134,12 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
     state,
     subscribe(listener) { listeners.add(listener); },
     /** Une source inactive ne lit rien. */
-    setActive(value) { active = value; if (value) live.add(source); else live.delete(source); schedule(); },
+    setActive(value) { active = value; schedule(); },
+    /** Lit d'avance une source inactive, si sa donnée n'est plus fraîche. Se termine avec la lecture, sans jamais échouer. */
+    warm() {
+      if (current) return ended;
+      return paused || clock() < next ? Promise.resolve() : run();
+    },
     /** Appelé quand l'app est cachée ou revient, et au retour du réseau. */
     pause(value) {
       paused = value;
@@ -144,5 +155,6 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
     /** Les paramètres ont changé : la lecture en cours ne compte plus. */
     reload: run,
   };
+  sources.add(source);
   return source;
 }

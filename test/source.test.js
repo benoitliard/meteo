@@ -145,6 +145,56 @@ test('se met en pause, puis reprend au retour du réseau ou de l’app', async (
   assert.equal(calls, before + 1);
 });
 
+test('lit d’avance une source inactive, une seule fois, sans annoncer de panne', async () => {
+  const { options, advance } = world();
+  let calls = 0;
+  let up = false;
+  const source = createSource({ load: async () => { calls += 1; if (!up) throw new Error('réseau'); return [calls]; }, every: 60 }, options);
+  source.pause(true);
+  await source.warm(); // app cachée : rien
+  assert.equal(calls, 0);
+  source.pause(false);
+  await source.warm();
+  assert.deepEqual([calls, source.state.failing, source.state.loading], [1, false, false]);
+  await advance(600);
+  assert.equal(calls, 1, 'pas de nouvel essai en arrière-plan');
+  up = true;
+  await Promise.all([source.warm(), source.warm()]);
+  await source.warm();
+  assert.equal(calls, 2, 'donnée fraîche : pas relue');
+  source.setActive(true);
+  await advance(30);
+  assert.equal(calls, 2, 'l’onglet ouvert se sert de la lecture faite d’avance');
+  await advance(31);
+  assert.equal(calls, 3);
+});
+
+test('un onglet ouvert pendant la lecture d’avance reprend ses essais, et Retry-After est respecté', async () => {
+  const { options, advance } = world();
+  let calls = 0;
+  let fail;
+  const source = createSource({ load: () => { calls += 1; return new Promise((_, reject) => { fail = reject; }); }, every: 60 }, options);
+  source.warm();
+  source.setActive(true);
+  await advance(1);
+  assert.equal(calls, 1);
+  fail(new Error('réseau'));
+  await advance(0);
+  assert.equal(source.state.failing, true);
+  await advance(16);
+  assert.equal(calls, 2);
+
+  const limited = world();
+  calls = 0;
+  const other = createSource({ load: get('x', JSON.parse, async () => { calls += 1; return new Response('', { status: 429, headers: { 'retry-after': '1800' } }); }), every: 60 }, limited.options);
+  await other.warm();
+  other.setActive(true);
+  await limited.advance(1700);
+  assert.equal(calls, 1);
+  await limited.advance(200);
+  assert.equal(calls, 2);
+});
+
 test('une réponse lente ou plus ancienne ne remplace pas une plus récente', async () => {
   const { options, advance } = world();
   const waiting = [];
