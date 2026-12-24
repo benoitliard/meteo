@@ -88,7 +88,7 @@ cat > /etc/letsencrypt/renewal-hooks/deploy/meteo <<EOF
 set -e
 install -o root -g meteo -m 640 /etc/letsencrypt/live/$HUB_DOMAIN/fullchain.pem /etc/meteo/hub-cert.pem
 install -o root -g meteo -m 640 /etc/letsencrypt/live/$HUB_DOMAIN/privkey.pem /etc/meteo/hub-key.pem
-systemctl try-restart meteo
+if systemctl is-active --quiet meteo; then systemctl restart meteo; fi
 systemctl reload nginx
 EOF
 chmod 755 /etc/letsencrypt/renewal-hooks/deploy/meteo
