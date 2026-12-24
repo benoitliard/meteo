@@ -1,13 +1,13 @@
 /* Barlow, © 2017 The Barlow Project Authors, licence OFL 1.1 : barlow-OFL.txt */
 @font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(barlow-400.woff2) format("woff2"); }
 @font-face { font-family: Barlow; font-weight: 700; font-display: swap; src: url(barlow-700.woff2) format("woff2"); }
-/* Bleu : eau. Jaune : avis officiel. Rouge : seuil dépassé. Paliers des rivières : du vert au rouge. Le reste est neutre. */
+/* Bleu : eau. Jaune : avis officiel. Rouge : seuil dépassé. Paliers des rivières : couleurs de la Ville. Le reste est neutre. */
 :root {
   color-scheme: light dark;
   --page: #fff; --ink: #14202b; --soft: #566370; --line: #d5dbe0; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */
   --alert: #ffd23c; --on-alert: #14202b; --danger: #b3261e; --on-danger: #fff;
   --sea: #dcebf6; --shore: #566370;
-  --tier-none: #bdccd4; --tier-green: #18a295; --tier-yellow: #f3ca49; --tier-orange: #e8833a; --tier-red: #d63a32;
+  --tier-none: #bdccd4; --tier-green: #18a295; --tier-yellow: #12766f; --tier-orange: #f3ca49; --tier-red: #fc5854; /* couleurs du cadran de la Ville ; ses classes « yellow » et « orange » s’affichent en vert foncé et en jaune */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -188,7 +188,7 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .station h2, .station h3 { font-size: 18px; }
 .station .level { font-size: 18px; white-space: nowrap; }
 .gauge { position: relative; height: 10px; margin: 12px 0 6px; background: var(--tier-none); }
-.gauge i { position: absolute; inset: 0; }
+.gauge i { position: absolute; inset: 0; border-left: 1px solid var(--page); } /* sépare les deux verts */
 .gauge u { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--ink); box-shadow: 0 0 0 2px var(--page); }
 .ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
 .over .state { color: var(--danger); font-weight: 700; }
