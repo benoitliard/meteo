@@ -5,8 +5,9 @@ import { createSource, get } from './source.js';
 export const STALE = 15 * 60; // secondes sans nouvelle lecture avant d'avertir
 export const period = { hours: 24 }; // période choisie pour le relevé
 export const spanOf = (history) => Math.round((history.to - history.from) / 3600);
+// Relue souvent : une nouvelle mesure du hub s'affiche presque aussitôt dans l'app ouverte.
 export const readings = createSource({
-  key: 'meteo-v3', every: 60, stamp: (data) => data.history?.to ?? null,
+  key: 'meteo-v3', every: 15, stamp: (data) => data.history?.to ?? null,
   load: get(() => `api/weather?hours=${period.hours}`, parseWeather),
   keep: (data) => data.station !== null && spanOf(data.history) === 24,
 });
