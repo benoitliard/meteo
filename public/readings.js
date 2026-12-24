@@ -12,6 +12,17 @@ export const readings = createSource({
   keep: (data) => data.station !== null && spanOf(data.history) === 24,
 });
 
+/**
+ * La station se tait-elle ? Une vieille copie gardée sur l'appareil ne le prouve pas : au réveil de l'app, elle est
+ * vieille parce que l'app dormait. Il faut que la dernière lecture réussie du serveur l'ait déjà trouvée muette,
+ * ou que deux lectures de suite échouent : un téléphone qui se réveille est souvent quelques secondes sans réseau.
+ */
+export function isSilent({ data, at, failing, failures }, now) {
+  if (!data?.station) return Boolean(failing || data);
+  const { lastSeen } = data.station;
+  return now - lastSeen > STALE && (failures > 1 || at - lastSeen > STALE);
+}
+
 /** Pluie mesurée depuis une heure donnée, ou null si elle est inconnue ou si le pluviomètre peut geler. */
 export function rainSince(from, now) {
   const { data } = readings.state;

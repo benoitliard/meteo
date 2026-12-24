@@ -35,7 +35,7 @@ if (typeof document !== 'undefined') {
 }
 
 /**
- * state : { data, at: heure de la dernière lecture réussie, failing, loading }
+ * state : { data, at: heure de la dernière lecture réussie, failing, failures: échecs de suite, loading }
  * load(signal) rend les données ou lance une erreur. every, timeout : secondes.
  * stamp(data) : heure de publication ; une réponse plus ancienne ne remplace pas une plus récente.
  * keep(data) : faux pour ne pas garder de copie sur l'appareil.
@@ -44,7 +44,7 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
   storage = localCopy(), clock = () => Date.now() / 1000, random = Math.random,
   setTimer = (...args) => setTimeout(...args), clearTimer = (id) => clearTimeout(id),
 } = {}) {
-  const state = { data: null, at: null, failing: false, loading: false };
+  const state = { data: null, at: null, failing: false, failures: 0, loading: false };
   const listeners = new Set();
   let active = false;
   let paused = typeof document !== 'undefined' && document.hidden;
@@ -53,7 +53,6 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
   let ended = Promise.resolve(); // fin de la lecture en cours
   let tried = -Infinity;
   let next = -Infinity;
-  let failures = 0;
   let held = -Infinity; // la source a demandé d'attendre jusque-là (Retry-After)
 
   try {
@@ -83,17 +82,16 @@ export function createSource({ key = null, load, every, timeout = TIMEOUT, stamp
     const [fresh, known] = stamp && state.data ? [stamp(data), stamp(state.data)] : [];
     // Une réponse lente peut être plus ancienne que ce qui est affiché. Une date future ne bloque pas la suite.
     if (!(fresh < known && known <= clock() + 600)) state.data = data;
-    Object.assign(state, { at: clock(), failing: false });
-    failures = 0;
+    Object.assign(state, { at: clock(), failing: false, failures: 0 });
     next = clock() + every;
     if (!key || !keep(state.data)) return;
     try { storage?.setItem(key, JSON.stringify({ at: state.at, data: state.data })); } catch { /* stockage plein ou refusé */ }
   }
 
   function refuse(error) {
-    failures += 1;
+    state.failures += 1;
     state.failing = true;
-    const wait = Math.min(LONGEST_RETRY, FIRST_RETRY * 2 ** (failures - 1)) * (0.8 + 0.4 * random());
+    const wait = Math.min(LONGEST_RETRY, FIRST_RETRY * 2 ** (state.failures - 1)) * (0.8 + 0.4 * random());
     held = clock() + Math.min(error?.retryAfter ?? 0, 3600);
     next = Math.max(clock() + wait, held);
   }

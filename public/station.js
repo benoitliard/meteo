@@ -5,7 +5,7 @@ import { city } from './city.js';
 import { hourNow } from './ec.js';
 import { ageText, clock, dayClock, dayLabel, directionName, hourText, number } from './format.js';
 import { lang, tr } from './lang.js';
-import { STALE, period, readings as source, spanOf } from './readings.js';
+import { STALE, isSilent, period, readings as source, spanOf } from './readings.js';
 import { createRecord } from './record.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,7 +84,7 @@ function renderState() {
   const now = Date.now() / 1000;
   const station = data?.station;
   // Station muette, injoignable ou vide : la prévision officielle de l'heure la remplace, et le dit.
-  const silent = station ? now - station.lastSeen > STALE : Boolean(failing || data);
+  const silent = isSilent(source.state, now);
   const relay = silent ? hourNow(city.state.data, now) : null;
   for (const id of ['now', 'say']) $(id).hidden = !station && !relay;
   $('tiles').hidden = !station || Boolean(relay);
@@ -108,7 +108,7 @@ function renderState() {
     for (const id of ['now', 'say']) $(id).classList.remove('old');
     showTemp(`${number(relay.temp)}°`);
     paint($('sky'), () => (relay.sky ? [skyGlyph(relay.sky)] : []));
-    paint($('say'), () => [relay.condition ? `${relay.condition}. ` : '', el('span', {}, station
+    paint($('say'), () => [relay.condition ? `${relay.condition}. ` : '', el('span', {}, station && !failing
       ? tr('Station muette depuis {age}. Voici la prévision officielle en attendant.', { age: ageText(now - station.lastSeen) })
       : tr('La station ne répond pas. Voici la prévision officielle en attendant.'))]);
     $('origin').textContent = tr('Prévision d’Environnement Canada pour {hour}', { hour: hourText(new Date(relay.t * 1000).getHours()) });
@@ -122,7 +122,7 @@ function renderState() {
   const age = now - station.lastSeen;
   const old = age > STALE;
   for (const id of ['now', 'say', 'tiles']) $(id).classList.toggle('old', old);
-  $('origin').textContent = tr(old ? 'Station de Baie-Saint-Paul muette. Ancienne mesure, il y a {age}' : 'Station de Baie-Saint-Paul, il y a {age}', { age: ageText(age) });
+  $('origin').textContent = tr(silent ? 'Station de Baie-Saint-Paul muette. Ancienne mesure, il y a {age}' : 'Station de Baie-Saint-Paul, il y a {age}', { age: ageText(age) });
   // Station muette ou injoignable : l'état du ciel n'est plus connu.
   const sky = old ? null : data.sky;
   paint($('sky'), () => (skyText(sky) ? [skyGlyph(sky)] : []));

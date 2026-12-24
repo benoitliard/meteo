@@ -382,3 +382,16 @@ test('quantités par heure : la période visible s’affiche avant la suivante',
   await advance(1);
   assert.deepEqual([...new Set(seen)], [0, 4, 8]);
 });
+
+test('au réveil, une vieille copie ne fait pas passer la station pour muette', async () => {
+  const { isSilent } = await import('../public/readings.js');
+  const now = START;
+  const state = (seen, read, failures = 0) => ({ data: { station: { lastSeen: now - seen } }, at: now - read, failing: failures > 0, failures });
+  assert.equal(isSilent(state(7200, 7000), now), false); // copie de deux heures, pas encore relue
+  assert.equal(isSilent(state(7200, 7000, 1), now), false); // réseau absent un instant
+  assert.equal(isSilent(state(7200, 7000, 2), now), true); // serveur vraiment injoignable
+  assert.equal(isSilent(state(7200, 5), now), true); // le serveur confirme : plus de lecture du hub
+  assert.equal(isSilent(state(300, 5, 3), now), false); // mesure encore récente
+  assert.equal(isSilent({ data: null, at: null, failing: true, failures: 1 }, now), true); // rien à montrer
+  assert.equal(isSilent({ data: null, at: null, failing: false, failures: 0 }, now), false);
+});
