@@ -1,5 +1,5 @@
 // Photo de caméra en grand, dans l'app. Toucher la photo l'agrandit ; un bouton l'enregistre.
-import { el } from './chart.js';
+import { el, icon } from './chart.js';
 import { tr } from './lang.js';
 
 // Sur iPhone et iPad, seul le menu de partage peut mettre une image dans Photos. Ailleurs, un téléchargement suffit.
@@ -20,7 +20,7 @@ export function openPhoto({ url, title, since, opener }) {
   const image = el('img', { src: url, alt: tr('Caméra : {name}', { name: title }) });
   const zoom = el('button', { type: 'button', class: 'photo-zoom', 'aria-pressed': 'false', 'aria-label': tr('Agrandir ou réduire la photo') }, image);
   const save = el('a', { class: 'plain', href: url, download: name }, tr('Enregistrer la photo'));
-  const close = el('button', { type: 'button', class: 'plain' }, tr('Fermer'));
+  const close = el('button', { type: 'button', class: 'close', 'aria-label': tr('Fermer') }, icon('close'));
   const status = el('p', { class: 'when warn', role: 'status', hidden: '' });
   const dialog = el('dialog', { class: 'photo', 'aria-label': title },
     el('div', { class: 'photo-view' }, zoom), el('div', { class: 'photo-bar' }, el('strong', {}, title), status, save, close));

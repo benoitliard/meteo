@@ -25,6 +25,7 @@ export const TEXTS = {
     'Estas mediciones vienen de una estación meteorológica local en Baie-Saint-Paul. Envía sus mediciones cada 5 minutos.'],
   'La station et les prévisions peuvent donc être un peu différentes.': [
     'The station and the forecasts can therefore differ slightly.', 'Por eso, la estación y los pronósticos pueden diferir un poco.'],
+  'Installer l’app': ['Install the app', 'Instalar la app'],
   'Partager l’app': ['Share the app', 'Compartir la app'],
   'Lien copié': ['Link copied', 'Enlace copiado'],
   Fermer: ['Close', 'Cerrar'],

@@ -8,6 +8,7 @@ import { createRecord } from './record.js';
 
 const $ = (id) => document.getElementById(id);
 const DIRECTIONS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
+const WIND = { en: { O: 'W' }, ar: { N: ' شمال', S: ' جنوب', E: ' شرق', O: ' غرب' } }[lang] ?? {};
 
 let record = null;
 let hovering = false;
@@ -69,7 +70,7 @@ function renderMeasures(data) {
 
 const tile = (iconName, label, value, detail) => el('div', {}, icon(iconName), el('dt', {}, label), el('dd', {}, el('b', {}, value), el('span', {}, detail)));
 /** wind_dir indique d'où vient le vent. */
-const windName = ({ wind_dir: from, wind_kmh: speed }) => (from === null || !speed ? '' : DIRECTIONS[Math.round(from / 22.5) % 16].replaceAll('O', lang === 'en' ? 'W' : 'O'));
+const windName = ({ wind_dir: from, wind_kmh: speed }) => (from === null || !speed ? '' : DIRECTIONS[Math.round(from / 22.5) % 16].replace(/./g, (letter) => WIND[letter] ?? letter).trim());
 
 const kpa = (hpa) => (hpa === null ? null : hpa / 10);
 const uvText = (uv) => (uv === null ? '' : tr(uv < 3 ? 'faible' : uv < 6 ? 'modéré' : uv < 8 ? 'élevé' : uv < 11 ? 'très élevé' : 'extrême'));

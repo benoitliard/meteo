@@ -24,7 +24,7 @@ export function validSubscription(value) {
   return { endpoint: url.href, keys: { p256dh: keys.p256dh, auth: keys.auth }, lang: LANGS.includes(value.lang) ? value.lang : 'fr' };
 }
 
-const LOCALES = { fr: ['fr-CA', { hourCycle: 'h23' }], en: ['en-CA', { hour12: true }], es: ['es', { hourCycle: 'h23' }] };
+const LOCALES = { fr: ['fr-CA', { hourCycle: 'h23' }], en: ['en-CA', { hour12: true }], es: ['es', { hourCycle: 'h23' }], ar: ['ar-u-nu-latn', { hourCycle: 'h23' }] };
 
 export function alertMessage(station, state, lang = 'fr') {
   const tr = (text, values) => translate(lang, text, values);

@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="lang.js">
 <link rel="modulepreload" href="texts.js">
+<link rel="modulepreload" href="arabic.js">
 </head>
 <body>
 <nav id="tabs" aria-label="Sections">
@@ -39,11 +40,11 @@
   <button id="source" type="button" popovertarget="info"><span id="origin">Station de Baie-Saint-Paul</span><span class="sr">. D’où viennent ces données ?</span>
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
   <div id="info" class="panel" popover role="dialog" aria-labelledby="info-title" tabindex="-1" autofocus>
+    <button class="close" type="button" popovertarget="info" popovertargetaction="hide" aria-label="Fermer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     <h2 id="info-title">D’où viennent les données ?</h2>
     <p><b>En ce moment :</b> une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.</p>
     <p><b>Prévisions, avis et radar :</b> Environnement et Changement climatique Canada.</p>
     <p>La station et les prévisions peuvent donc être un peu différentes.</p>
-    <button class="plain" type="button" popovertarget="info" popovertargetaction="hide">Fermer</button>
   </div>
   <dl id="tiles" hidden></dl>
   <section id="forecast"></section>
@@ -91,11 +92,13 @@
   </div>
 </main>
 <div id="about" class="panel" popover role="dialog" aria-label="Menu" tabindex="-1" autofocus>
+  <button class="close" type="button" popovertarget="about" popovertargetaction="hide" aria-label="Fermer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
   <h2 id="langs-title">Langue</h2>
   <div id="langs" role="group" aria-labelledby="langs-title">
-    <button type="button" data-lang="fr" lang="fr">Français</button>
-    <button type="button" data-lang="en" lang="en">English</button>
-    <button type="button" data-lang="es" lang="es">Español</button>
+    <button type="button" data-lang="fr" lang="fr" aria-label="Français">FR</button>
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    <button type="button" data-lang="es" lang="es" aria-label="Español">ES</button>
+    <button type="button" data-lang="ar" lang="ar" aria-label="العربية">AR</button>
   </div>
   <h2>Sources et licences</h2>
   <details>
@@ -128,9 +131,9 @@
     <summary>Carte, police et icônes</summary>
     <p>Rivage : Natural Earth, domaine public. Police : Barlow, <a href="barlow-OFL.txt">licence OFL</a>. Icônes : Lucide, licence ISC.</p>
   </details>
+  <button id="install" class="github" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Installer l’app</button>
   <button id="share" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span id="share-label" role="status">Partager l’app</span></button>
   <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
-  <button class="plain" type="button" popovertarget="about" popovertargetaction="hide">Fermer</button>
 </div>
 <noscript>Cette app a besoin de JavaScript.</noscript>
 <script type="module" src="app.js"></script>

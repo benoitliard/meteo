@@ -1,6 +1,6 @@
 // Éléments de page, icônes et graphiques SVG à courbes.
 import { hourText, monthDay, number, weekday } from './format.js';
-import { locale, tr } from './lang.js';
+import { locale, shown, shownInChart, tr } from './lang.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const HEIGHT = 160;
@@ -11,9 +11,11 @@ export function el(name, attributes = {}, ...children) {
   const node = svg ? document.createElementNS(NS, name) : document.createElement(name);
   for (const [key, value] of Object.entries(attributes)) {
     // La CSP bloque l'attribut style, mais pas la propriété.
-    if (key === 'style') node.style.cssText = value; else node.setAttribute(key, value);
+    if (key === 'style') node.style.cssText = value;
+    else node.setAttribute(key, key.startsWith('aria-') ? shown(String(value)) : value);
   }
-  node.append(...children);
+  // Un texte officiel (attribut lang) n'est jamais modifié.
+  node.append(...children.map((child) => (typeof child === 'string' && !attributes.lang ? (name === 'text' ? shownInChart : shown)(child) : child)));
   return node;
 }
 
@@ -33,6 +35,7 @@ const ICONS = {
   overflow: 'M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86zM12 8v4M12 16h.01',
   unknown: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01',
   info: 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0M12 11v6M12 7.5v.01',
+  close: 'M18 6L6 18M6 6l12 12',
   battery: 'M22 14v-4M6 14v-4M4 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
 };
 

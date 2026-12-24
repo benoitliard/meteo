@@ -76,6 +76,18 @@ for (const panel of document.querySelectorAll('[popover]')) {
   });
 }
 
+// Chrome choisit seul quand il propose l'installation, et souvent ne le fait pas : le menu garde un bouton.
+// L'événement arrive seulement si l'app peut être installée et ne l'est pas déjà.
+let installer = null;
+const offerInstall = (event) => { installer = event; $('install').hidden = !event; };
+window.addEventListener('beforeinstallprompt', offerInstall);
+window.addEventListener('appinstalled', () => offerInstall(null));
+$('install').addEventListener('click', () => {
+  const event = installer;
+  offerInstall(null); // une demande ne sert qu'une fois ; Chrome en envoie une autre après un refus
+  event?.prompt()?.catch((error) => console.warn('Installation :', error));
+});
+
 // Le menu de partage du téléphone, sinon le lien copié.
 $('share').addEventListener('click', async () => {
   const url = `${location.origin}${location.pathname}`;

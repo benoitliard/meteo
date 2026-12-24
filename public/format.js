@@ -1,17 +1,19 @@
 // Nombres, heures et durées, dans la langue de l'app.
-import { lang, locale, tr } from './lang.js';
+import { lang, locale, shown, tr } from './lang.js';
 
 export const number = (v, decimals = 0) => (v === null || v === undefined ? '–'
   : v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).replace('-', '−'));
 
 export function ageText(seconds) {
-  if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`;
-  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
-  if (seconds < 129600) return `${Math.round(seconds / 3600)} h`;
-  return tr('{n} jours', { n: Math.round(seconds / 86400) });
+  if (seconds < 90) return shown(`${Math.max(0, Math.round(seconds))} s`);
+  if (seconds < 5400) return shown(`${Math.round(seconds / 60)} min`);
+  if (seconds < 129600) return shown(`${Math.round(seconds / 3600)} h`);
+  const n = Math.round(seconds / 86400);
+  if (lang === 'ar' && n <= 10) return n === 2 ? 'يومين' : `${n} أيام`; // duel et petit pluriel
+  return tr('{n} jours', { n });
 }
 
-// L'anglais du Canada compte sur 12 heures ; le français et l'espagnol, sur 24.
+// L'anglais du Canada compte sur 12 heures ; les autres langues, sur 24.
 const cycle = lang === 'en' ? { hour12: true } : { hourCycle: 'h23' };
 const minutes = { hour: lang === 'fr' ? '2-digit' : 'numeric', minute: '2-digit', ...cycle };
 const formatter = (options) => { const format = new Intl.DateTimeFormat(locale, options); return (t) => format.format(t * 1000); };
@@ -21,8 +23,8 @@ export const dayClock = formatter({ weekday: 'short', day: 'numeric', ...minutes
 export const dayLabel = formatter({ weekday: 'short', day: 'numeric', month: 'short' });
 export const weekday = formatter({ weekday: 'short' });
 export const monthDay = formatter({ day: 'numeric', month: 'short' });
-/** « 5 h », « 5 a.m. » */
-export const hourText = (hour) => (lang === 'en' ? `${hour % 12 || 12} ${hour < 12 ? 'a.m.' : 'p.m.'}` : `${hour} h`);
+/** « 5 h », « 5 a.m. », « 5:00 » */
+export const hourText = (hour) => ({ en: `${hour % 12 || 12} ${hour < 12 ? 'a.m.' : 'p.m.'}`, ar: `${hour}:00` }[lang] ?? `${hour} h`);
 
 const short = formatter({ hour: 'numeric', minute: '2-digit', ...cycle });
 const long = formatter({ weekday: 'long' });

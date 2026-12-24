@@ -43,7 +43,7 @@ function totalText(summary, kind, value) {
   const range = summary?.match(RANGE)?.[1];
   if (summary && !range) return summary;
   const amount = range ?? `${value.toLocaleString(locale)} ${KINDS[kind][2]}`;
-  return tr(kind === 'rain' ? '{amount} de pluie' : '{amount} de neige', { amount: lang === 'es' ? amount.replace(' to ', ' a ').replaceAll('.', ',') : amount });
+  return tr(kind === 'rain' ? '{amount} de pluie' : '{amount} de neige', { amount: lang === 'es' ? amount.replace(' to ', ' a ').replaceAll('.', ',') : lang === 'ar' ? amount.replace(' to ', ' إلى ') : amount });
 }
 
 /** Ce qu'il faut savoir d'une heure : sa part d'un total officiel, ou la valeur du modèle seule. */

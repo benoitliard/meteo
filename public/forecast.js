@@ -28,7 +28,7 @@ const amounts = createAmounts(() => {
 function look() {
   const box = document.querySelector('.hours');
   if (!box?.clientWidth) return;
-  reach = Math.max(reach, Math.ceil((box.scrollLeft + box.clientWidth) / COLUMN));
+  reach = Math.max(reach, Math.ceil((Math.abs(box.scrollLeft) + box.clientWidth) / COLUMN));
   amounts.want();
 }
 $('forecast').addEventListener('scroll', look, true);
@@ -126,7 +126,7 @@ function totals({ hours, precipitation = [] }, now) {
   const [{ total: { kind, spans: [{ from }] } }] = open;
   const fallen = kind === 'rain' && from <= now ? rainSince(from, now) : null;
   return [el('div', { class: 'totals' },
-    ...open.map(({ name, total }) => el('p', {}, el('b', {}, total.text), total.text.endsWith('.') ? ` (${nameOf(name)})` : `${lang === 'es' ? ',' : ''} ${nameOf(name)}`)),
+    ...open.map(({ name, total }) => el('p', {}, el('b', {}, total.text), total.text.endsWith('.') ? ` (${nameOf(name)})` : `${lang === 'es' || lang === 'ar' ? ',' : ''} ${nameOf(name)}`)),
     ...(fallen === null ? [] : [el('p', { class: 'when' }, tr('Déjà tombé à la station depuis {hour} : {v} mm', { hour: hourText(new Date(from * 1000).getHours()), v: number(fallen, 1) }))]))];
 }
 
