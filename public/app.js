@@ -1,6 +1,7 @@
 import { createChart, el, icon, skyIcon } from './chart.js';
 import { ageText, number } from './format.js';
 import { showForecast } from './forecast.js';
+import { showMarine } from './marine.js';
 import { showRivers } from './rivers.js';
 import { showTides } from './tides.js';
 
@@ -45,19 +46,20 @@ async function load() {
 }
 
 // « #rivieres/station » vise une carte
-const currentTab = () => (/^#rivieres(\/|$)/.test(location.hash) ? '#rivieres' : location.hash === '#marees' ? '#marees' : '#meteo');
+const currentTab = () => (/^#rivieres(\/|$)/.test(location.hash) ? '#rivieres' : location.hash === '#fleuve' ? '#fleuve' : '#meteo');
 
 function showTab() {
   const tab = currentTab();
   $('weather').hidden = tab !== '#meteo' || !shown;
   $('rivers').hidden = tab !== '#rivieres';
-  $('tides').hidden = tab !== '#marees';
+  $('tides').hidden = tab !== '#fleuve';
   for (const link of document.querySelectorAll('#tabs a')) {
     if (link.hash === tab) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }
   showForecast(tab === '#meteo');
   showRivers(tab === '#rivieres');
-  showTides(tab === '#marees');
+  showTides(tab === '#fleuve');
+  showMarine(tab === '#fleuve');
 }
 
 function render() {

@@ -103,7 +103,7 @@ th:first-child, td:first-child { text-align: left; font-weight: 400; }
 #stations, #cameras, #tide-stations { display: grid; gap: 10px; align-items: start; }
 .station, #cameras figure { min-width: 0; background: var(--surface); border-radius: 14px; }
 .station { padding: 14px; }
-.station h2 { font-size: 17px; line-height: 1.25; }
+.station h2, .station h3 { font-size: 17px; line-height: 1.25; }
 .station .place { font-size: 14px; color: var(--muted); }
 .now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; margin-top: 8px; }
 .now .level { font-size: 34px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
@@ -145,8 +145,8 @@ th:first-child, td:first-child { text-align: left; font-weight: 400; }
 .next dt, .next .detail { font-size: 14px; }
 .next dd { font-size: 24px; font-weight: 600; line-height: 1.25; }
 .next dd.detail { font-weight: 400; color: var(--muted); }
-#ec-alerts { display: grid; gap: 8px; }
-#ec-alerts:not(:empty) { margin-bottom: 12px; }
+#ec-alerts, #marine-alerts { display: grid; gap: 8px; }
+#ec-alerts:not(:empty), #marine-alerts:not(:empty) { margin-bottom: 12px; }
 .official { display: block; }
 .official summary { display: flex; gap: 10px; margin: 0; padding: 0; font-size: inherit; color: var(--ink); list-style: none; }
 .official summary::-webkit-details-marker { display: none; }
@@ -155,8 +155,14 @@ th:first-child, td:first-child { text-align: left; font-weight: 400; }
 .official .text { margin: 10px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .origin { font-size: 14px; color: var(--muted); }
 .part { margin: 24px 4px 10px; font-size: 20px; }
-#forecast { margin: 16px 0; padding: 14px; border-radius: 14px; background: var(--surface); }
-#forecast h2 { font-size: 20px; line-height: 1.25; }
+#marine { margin-top: 10px; }
+#marine dl { display: grid; gap: 10px; margin: 12px 0; }
+#marine dt { font-size: 14px; }
+#marine h3 { margin-top: 16px; font-size: 16px; }
+.part.first { margin-top: 4px; }
+#forecast { margin: 16px 0; }
+#forecast, #marine { padding: 14px; border-radius: 14px; background: var(--surface); }
+#forecast h2, #marine h2 { font-size: 20px; line-height: 1.25; }
 .hours { display: flex; gap: 4px; margin: 12px -14px 4px; padding: 0 14px 6px; overflow-x: auto; list-style: none; }
 .hours li { position: relative; flex: 0 0 54px; text-align: center; }
 .hours li > * { display: block; }

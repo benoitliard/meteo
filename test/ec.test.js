@@ -4,7 +4,9 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { FORECAST_LIFE, activeAlerts, createReader, parseAlerts, parseCity, skyOf, upcoming } from '../public/ec.js';
+import {
+  FORECAST_LIFE, MARINE_CHECK, activeAlerts, createReader, marineState, parseAlerts, parseCity, parseMarine, skyOf, upcoming,
+} from '../public/ec.js';
 import { createAppServer } from '../src/app.js';
 
 const fixture = (name) => readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
@@ -92,4 +94,22 @@ test('garde la dernière réponse pendant une panne et espace les lectures', asy
   const again = createReader('x', 'https://api.weather.gc.ca/', JSON.parse, 600, options);
   assert.equal(await again.refresh(), false);
   assert.deepEqual(again.state.data, [2]);
+});
+
+test('lit le bulletin maritime de la zone, sans inventer de vagues', () => {
+  const marine = parseMarine(fixture('ec-marine.json'));
+  assert.equal(marine.zone, "Beauport à L'Isle-aux-Coudres");
+  assert.equal(marine.issued, at('2026-12-24T08:00:00Z'));
+  assert.match(marine.wind, /20 à 30 noeuds/);
+  assert.deepEqual(marine.next.map(({ name }) => name), ['Samedi', 'Dimanche', 'Lundi']);
+  assert.deepEqual(marine.warnings, [{ name: 'Avertissement de coups de vent', status: 'EN VIGUEUR' }]);
+  assert.equal('waves' in marine, false);
+});
+
+test("n'affirme plus un avertissement maritime sans lecture récente", () => {
+  const data = parseMarine(fixture('ec-marine.json'));
+  assert.equal(marineState({ data, at: NOW }, NOW + 60).verified, true);
+  assert.equal(marineState({ data, at: NOW }, NOW + MARINE_CHECK).verified, false);
+  assert.equal(marineState({ data, at: NOW }, data.issued + 86401), null);
+  assert.equal(marineState({ data: null, at: null }, NOW), null);
 });

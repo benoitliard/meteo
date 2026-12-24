@@ -3,6 +3,7 @@
 const API = 'https://api.weather.gc.ca/collections';
 export const CITY_URL = `${API}/citypageweather-realtime/items/qc-165?f=json`; // Baie-Saint-Paul
 export const ALERTS_URL = `${API}/weather-alerts/items?f=json&bbox=-70.52,47.43,-70.50,47.45`;
+export const MARINE_URL = `${API}/marineweather-realtime/items/m0000091?f=json`; // Beauport à L'Isle-aux-Coudres
 const MINUTE = 60;
 const RETRY = 2 * MINUTE;
 const TIMEOUT = 20_000;
@@ -118,3 +119,30 @@ export const activeAlerts = (alerts, now) => (alerts ?? [])
 export const FORECAST_LIFE = 18 * 60 * MINUTE;
 export const upcoming = (city, now) => (city && now - city.issued < FORECAST_LIFE
   ? { ...city, hours: city.hours.filter(({ t }) => t > now) } : null);
+
+/** Bulletin maritime de la zone. Vents en nœuds, dans le texte officiel. */
+export function parseMarine(text) {
+  const { area, regularForecast, extendedForecast, warnings } = JSON.parse(text).properties;
+  const now = regularForecast.locations[0].weatherCondition;
+  if (!fr(now.wind)) throw new Error('aucun bulletin');
+  return {
+    zone: fr(area.value),
+    issued: seconds(regularForecast.issuedDatetimeUTC),
+    period: fr(now.periodOfCoverage),
+    wind: fr(now.wind),
+    weather: fr(now.weatherVisibility),
+    air: fr(now.airTemperature),
+    next: (extendedForecast?.locations?.[0]?.weatherCondition?.forecastPeriods ?? [])
+      .map(({ name, value }) => ({ name: fr(name), text: fr(value) })).filter((period) => period.name && period.text),
+    warnings: (warnings?.locations ?? []).flatMap(({ events }) => events ?? [])
+      .map(({ name, status }) => ({ name: fr(name), status: fr(status) }))
+      .filter(({ name, status }) => name && !/termin|annul/i.test(status ?? '')),
+  };
+}
+
+/** Les avertissements maritimes n'ont pas d'heure de fin : sans lecture récente, on ne les affirme plus. */
+export const MARINE_CHECK = 60 * MINUTE;
+export function marineState({ data, at }, now) {
+  if (!data || now - data.issued > 24 * 60 * MINUTE) return null;
+  return { ...data, verified: now - at < MARINE_CHECK };
+}

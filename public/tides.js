@@ -1,4 +1,4 @@
-// Onglet Marées : prédictions et mesures du Service hydrographique du Canada.
+// Marées, dans l'onglet Fleuve : prédictions et mesures du Service hydrographique du Canada.
 import { createChart, el, icon } from './chart.js';
 import { ageText, number } from './format.js';
 import { dayWord, tideState } from './tide.js';
@@ -63,7 +63,7 @@ function card(station) {
   const now = seconds();
   const state = tideState(station, now);
   return el('section', { class: 'station tide' },
-    el('h2', {}, station.name),
+    el('h3', {}, station.name),
     el('p', { class: 'place' }, station.observed
       ? `Prédiction et mesure, station ${station.code}, à environ 8 km de Cap-aux-Corbeaux`
       : `Prédiction seulement, station ${station.code}`),
