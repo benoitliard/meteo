@@ -1,6 +1,6 @@
 // Carte : le radar d'Environnement Canada (la dernière heure), le vent prévu (48 h) ou le courant prévu du fleuve.
 import { createView, paint, trouble, warmer } from './block.js';
-import { el } from './chart.js';
+import { el, icon } from './chart.js';
 import { POINT } from './current.js';
 import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
 import { FLOW_BOX, FLOW_SCALE, flowAt, flowColors, towardOf } from './flow.js';
@@ -118,7 +118,7 @@ function build() {
   const wider = zoomButton(1, 'M5 12h14', 'Voir une région plus large');
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
-  const button = el('button', { type: 'button' });
+  const button = el('button', { type: 'button', class: 'play' });
   const slider = el('input', { type: 'range', min: 0, step: 1 });
   const legend = el('div');
   button.addEventListener('click', () => (line() ? line().toggle() : toggle()));
@@ -342,9 +342,18 @@ function updateRadar() {
     return [el('p', { class: `when${old || zoomFailed ? ' warn' : ''}` }, zoomFailed ? tr('{age}. Radar injoignable.', { age }) : age || '\u00a0')];
   });
   setBusy(Boolean(loading) || (shown === null && !failing), tr('Chargement du radar…'));
-  ui.button.textContent = timer ? tr('Pause') : tr(complete || !still.matches ? 'Animer' : 'Voir la dernière heure');
+  setButton(Boolean(timer), tr(complete || !still.matches ? 'Animer' : 'Voir la dernière heure'));
   ui.button.disabled = Boolean(loading) || shown === null;
   setSlider(list, shown, tr('Heure de l’image'));
+}
+
+/** Icône seule ; son nom reste lu par un lecteur d'écran et montré au survol. */
+function setButton(playing, action) {
+  const name = playing ? tr('Pause') : action;
+  if (ui.button.title === name) return;
+  ui.button.title = name;
+  ui.button.setAttribute('aria-label', name);
+  ui.button.replaceChildren(icon(playing ? 'pause' : 'play'));
 }
 
 function setSlider(list, value, label) {
@@ -383,7 +392,7 @@ function updateForecast(layer) {
     return lines;
   });
   setBusy(!playing && (wanted !== null || (!view && !failing)), layer.loading());
-  ui.button.textContent = tr(playing ? 'Pause' : 'Animer');
+  setButton(playing, tr('Animer'));
   ui.button.disabled = !view;
   setSlider(layer.line.times(), wanted ?? view?.t, tr('Heure de la prévision'));
 }

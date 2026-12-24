@@ -262,7 +262,8 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .wind-legend .bar { height: 14px; border-radius: 3px; }
 .wind-legend .when { margin-top: 10px; }
 .controls { display: flex; align-items: center; gap: 12px; }
-.controls button { flex: none; }
+.controls button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; }
+.controls .icon { width: 24px; height: 24px; fill: currentColor; }
 .controls input { flex: 1; min-width: 0; height: 44px; accent-color: var(--water); }
 .legend { margin-top: 18px; font-size: 16px; }
 .legend div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
