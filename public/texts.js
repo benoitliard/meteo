@@ -27,9 +27,9 @@ export const TEXTS = {
   '24 h': ['24 h', '24 h'],
   '7 jours': ['7 days', '7 días'],
   '30 jours': ['30 days', '30 días'],
-  'Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien.': [
-    'Rain and snow detected by radar around Baie-Saint-Paul. No colour means the radar detects nothing.',
-    'Lluvia y nieve detectadas por radar alrededor de Baie-Saint-Paul. Sin color, el radar no detecta nada.'],
+  'Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien. Hors de la portée des radars, la carte reste aussi sans couleur.': [
+    'Rain and snow detected by radar around Baie-Saint-Paul. No colour means the radar detects nothing. Areas out of radar range also have no colour.',
+    'Lluvia y nieve detectadas por radar alrededor de Baie-Saint-Paul. Sin color, el radar no detecta nada. Fuera del alcance de los radares, el mapa tampoco tiene color.'],
   Notifications: ['Notifications', 'Notificaciones'],
   Caméras: ['Cameras', 'Cámaras'],
   'Cette page n’est pas un service d’alerte.': ['This page is not an emergency alert service.', 'Esta página no es un servicio de alerta.'],
@@ -241,7 +241,8 @@ export const TEXTS = {
     'Radar unavailable right now. The map says nothing about precipitation.', 'Radar no disponible por ahora. El mapa no dice nada sobre las precipitaciones.'],
   '{age}. Radar injoignable.': ['{age}. Radar unreachable.', '{age}. Radar inaccesible.'],
   'Chargement du radar…': ['Loading the radar…', 'Cargando el radar…'],
-  'Chargement {n}/{total}': ['Loading {n}/{total}', 'Cargando {n}/{total}'],
+  'Agrandir la carte': ['Zoom in', 'Acercar el mapa'],
+  'Voir une région plus large': ['Zoom out', 'Alejar el mapa'],
   Pause: ['Pause', 'Pausa'],
   Animer: ['Play', 'Animar'],
   'Voir la dernière heure': ['See the last hour', 'Ver la última hora'],

@@ -4,7 +4,7 @@ import { el } from './chart.js';
 import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
 import { ageText, whenText } from './format.js';
 import { tr } from './lang.js';
-import { BBOX, LAKES, LAND, PLACES } from './map.js';
+import { VIEWS } from './map.js';
 import { createSource, get } from './source.js';
 
 const STEP = 500; // ms par image
@@ -21,10 +21,12 @@ const LEGEND = [
   ['Grêle', ['#fec007'], 'grêle et pluie'],
 ];
 
-const images = new Map(); // heure -> <img> chargée ; en mémoire seulement
+const images = new Map(); // « zoom heure » -> <img> chargée ; en mémoire seulement
+let zoom = 0; // rang dans VIEWS
+let zoomFailed = false;
 let shown = null; // heure de l'image affichée
 let timer = null; // animation en cours
-let loading = null; // AbortController du chargement de l'heure
+let loading = null; // AbortController du chargement demandé : l'heure ou un autre zoom
 let ui = null;
 
 const readTimes = get(TIMES_URL, parseTimes);
@@ -34,10 +36,10 @@ const times = createSource({
   async load(signal) {
     const list = await readTimes(signal);
     const follow = shown === null || shown === ready().at(-1);
-    await fetchImage(list.at(-1), signal);
+    await fetchImage(list.at(-1), zoom, signal);
     // Les images sorties de l'heure affichable quittent la mémoire.
-    for (const t of images.keys()) if (!list.includes(t)) images.delete(t);
-    if (!timer && (follow || !images.has(shown))) shown = ready().at(-1);
+    for (const key of images.keys()) if (!list.includes(timeOf(key))) images.delete(key);
+    if (!timer && (follow || !images.has(keyOf(zoom, shown)))) shown = ready().at(-1) ?? null;
     return list;
   },
 });
@@ -53,38 +55,55 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) halt(
 function build() {
   const layer = () => el('svg', { viewBox: '0 0 700 700', 'aria-hidden': 'true' });
   const base = layer();
-  base.append(el('path', { class: 'land', d: LAND }), el('path', { class: 'lake', d: LAKES }));
   const top = layer();
-  top.append(el('path', { class: 'shore', d: LAND }), ...PLACES.flatMap(({ name, x, y, home, right }) => [
-    el('circle', { cx: x, cy: y, r: home ? 9 : 6 }),
-    el('text', { x: x + (right ? 14 : -14), y: y + 9, 'text-anchor': right ? 'start' : 'end' }, name),
-  ]));
   const picture = el('div');
   const map = el('div', { class: 'map', role: 'img' }, base, picture, top);
+  const spinner = el('div', { class: 'spinner', role: 'status' });
+  const zoomButton = (step, d, label) => {
+    const node = el('button', { type: 'button', 'aria-label': tr(label) }, el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('path', { d })));
+    node.addEventListener('click', () => changeZoom(step));
+    return node;
+  };
+  const closer = zoomButton(-1, 'M5 12h14M12 5v14', 'Agrandir la carte');
+  const wider = zoomButton(1, 'M5 12h14', 'Voir une région plus large');
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
   const button = el('button', { type: 'button' });
   const slider = el('input', { type: 'range', min: 0, step: 1, 'aria-label': tr('Heure de l’image') });
   button.addEventListener('click', toggle);
   slider.addEventListener('input', () => { stop(); shown = ready()[slider.value] ?? shown; update(); });
-  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Radar')), time, status, map,
+  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Radar')), time, status,
+    el('div', { class: 'map-box' }, map, spinner, el('div', { class: 'zoom' }, closer, wider)),
     el('div', { class: 'controls' }, button, slider),
     el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
       el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`)))));
-  return { map, picture, time, status, button, slider };
+  return { base, top, map, picture, spinner, closer, wider, time, status, button, slider };
 }
 
-const ready = () => [...images.keys()].sort((a, b) => a - b);
+function drawMap() {
+  const { land, lakes, places } = VIEWS[zoom];
+  ui.base.replaceChildren(el('path', { class: 'land', d: land }), el('path', { class: 'lake', d: lakes }));
+  ui.top.replaceChildren(el('path', { class: 'shore', d: land }), ...places.flatMap(({ name, x, y, home, right }) => [
+    el('circle', { cx: x, cy: y, r: home ? 9 : 6 }),
+    el('text', { x: x + (right ? 14 : -14), y: y + 9, 'text-anchor': right ? 'start' : 'end' }, name),
+  ]));
+}
+
+const keyOf = (level, t) => `${level} ${t}`;
+const timeOf = (key) => Number(key.split(' ')[1]);
+/** Heures chargées pour le zoom affiché. */
+const ready = () => [...images.keys()].filter((key) => key.startsWith(`${zoom} `)).map(timeOf).sort((a, b) => a - b);
 
 /** Une heure absente ou une image cassée donne une erreur, jamais un blocage. */
-function fetchImage(t, signal) {
-  if (images.has(t)) return Promise.resolve();
+function fetchImage(t, level, signal) {
+  const key = keyOf(level, t);
+  if (images.has(key)) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const image = el('img', { alt: '' });
-    image.addEventListener('load', () => { images.set(t, image); resolve(); });
+    image.addEventListener('load', () => { images.set(key, image); resolve(); });
     image.addEventListener('error', () => reject(new Error('image illisible')));
     signal.addEventListener('abort', () => { image.removeAttribute('src'); reject(signal.reason); });
-    image.src = radarUrl(t, BBOX);
+    image.src = radarUrl(t, VIEWS[level].bbox);
   });
 }
 
@@ -99,12 +118,30 @@ async function toggle() {
   for (const t of (times.state.data ?? []).toReversed()) {
     if (mine.signal.aborted || misses === 2) break; // deux échecs de suite : inutile d'insister
     const late = setTimeout(() => mine.abort(new Error('délai dépassé')), 20_000);
-    try { await fetchImage(t, mine.signal); misses = 0; } catch { misses += 1; }
+    try { await fetchImage(t, zoom, mine.signal); misses = 0; } catch { misses += 1; }
     clearTimeout(late);
     update();
   }
   if (loading === mine) loading = null;
   if (!mine.signal.aborted && images.size > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  update();
+}
+
+/** La carte change seulement quand son image est là : une carte vide ferait croire à un temps sec. */
+async function changeZoom(step) {
+  const next = zoom + step;
+  if (loading || shown === null || !VIEWS[next]) return;
+  stop();
+  const mine = new AbortController();
+  loading = mine;
+  update();
+  const late = setTimeout(() => mine.abort(new Error('délai dépassé')), 20_000);
+  try {
+    await fetchImage(shown, next, mine.signal);
+    if (loading === mine) { zoom = next; zoomFailed = false; }
+  } catch { zoomFailed = loading === mine; } // la vue cachée n'est pas une panne
+  clearTimeout(late);
+  if (loading === mine) loading = null;
   update();
 }
 
@@ -135,20 +172,24 @@ function update() {
   if (!ui) return;
   const now = seconds();
   const list = ready();
-  const total = times.state.data?.length ?? 0;
   const complete = list.length > 1;
   const { failing } = times.state;
-  const image = images.get(shown);
+  if (ui.zoom !== zoom) { ui.zoom = zoom; drawMap(); }
+  const image = images.get(keyOf(zoom, shown));
   if (image && image.parentNode !== ui.picture) ui.picture.replaceChildren(image);
-  ui.time.textContent = shown === null ? '–' : whenText(shown, now, true);
+  ui.time.textContent = shown === null ? (failing ? '–' : '\u00a0') : whenText(shown, now, true);
   ui.map.setAttribute('aria-label', tr(shown === null ? 'Carte sans image radar' : 'Carte radar autour de Baie-Saint-Paul, {when}', { when: shown && whenText(shown, now) }));
   paint(ui.status, () => {
     const old = shown !== null && shown === list.at(-1) && now - shown > OLD;
     const age = shown === null ? '' : tr(old ? 'Image ancienne, prise il y a {age}' : 'Image prise il y a {age}', { age: ageText(now - shown) });
     if (failing) return [trouble(times, 'radar', tr(shown === null ? 'Radar indisponible pour le moment. La carte ne dit rien des précipitations.' : '{age}. Radar injoignable.', { age }))];
-    return [el('p', { class: `when${old ? ' warn' : ''}` }, age || tr('Chargement du radar…'))];
+    return [el('p', { class: `when${old || zoomFailed ? ' warn' : ''}` }, zoomFailed ? tr('{age}. Radar injoignable.', { age }) : age || '\u00a0')];
   });
-  ui.button.textContent = loading ? tr('Chargement {n}/{total}', { n: Math.min(list.length, total), total }) : timer ? tr('Pause') : tr(complete ? 'Animer' : 'Voir la dernière heure');
+  const busy = Boolean(loading) || (shown === null && !failing);
+  ui.spinner.hidden = !busy;
+  ui.spinner.textContent = busy ? tr('Chargement du radar…') : ''; // lu, jamais montré
+  for (const [button, step] of [[ui.closer, -1], [ui.wider, 1]]) button.disabled = busy || shown === null || !VIEWS[zoom + step];
+  ui.button.textContent = timer ? tr('Pause') : tr(complete ? 'Animer' : 'Voir la dernière heure');
   ui.button.disabled = Boolean(loading) || shown === null;
   ui.slider.hidden = !complete;
   ui.slider.max = list.length - 1;
