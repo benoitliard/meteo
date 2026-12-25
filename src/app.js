@@ -17,9 +17,9 @@ const TYPES = {
 };
 const CAMERA_ROUTES = new Map(CAMERAS.map(({ id }) => [`GET /api/rivers/camera/${id}`, id]));
 const SECURITY_HEADERS = {
-  // Le navigateur du visiteur lit lui-même Environnement Canada : seule source externe permise.
+  // Le navigateur du visiteur lit lui-même Environnement Canada et, au toucher d'une caméra, la vidéo de Québec 511. Rien d'autre d'externe.
   // geo.weather.gc.ca donne les heures du radar (connect-src) et ses images (img-src).
-  'content-security-policy': "default-src 'self'; connect-src 'self' https://api.weather.gc.ca https://geo.weather.gc.ca; img-src 'self' https://geo.weather.gc.ca; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'content-security-policy': "default-src 'self'; connect-src 'self' https://api.weather.gc.ca https://geo.weather.gc.ca; img-src 'self' https://geo.weather.gc.ca; media-src https://www.quebec511.info; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
 };

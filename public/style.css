@@ -291,8 +291,20 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .roads p { font-size: 16px; }
 .roads .when { font-size: 15px; }
 .roads .lines { white-space: pre-line; }
-.roads a { display: flex; align-items: center; min-height: 44px; margin: -10px 0; }
-.picked { border-bottom: 1px solid var(--line); }
+.roads .link { margin: -10px 0; text-align: start; }
+.roads .camera { display: block; }
+.roads video { display: block; width: 100%; height: auto; aspect-ratio: 352 / 240; margin: 10px 0; background: var(--wash); }
+.roads video[hidden] { display: none; }
+.all-roads { margin-top: 18px; border-top: 1px solid var(--line); }
+.all-roads > summary { display: flex; align-items: center; min-height: 44px; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
+.all-roads > summary::-webkit-details-marker { display: none; }
+.sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; max-height: calc(100dvh - 32px); margin: 0 auto; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 12px 12px 0 0; }
+.sheet::backdrop { background: rgb(10 16 22 / .5); }
+.sheet .close { position: sticky; top: 0; z-index: 1; margin-inline: auto -8px; margin-bottom: -44px; }
+.sheet .roads li:first-child { padding-inline-end: 44px; border-top: 0; }
+.sheet .roads .camera:first-child { padding-inline-end: 0; }
+.sheet .roads .camera:first-child .name { padding-inline-end: 44px; }
+@media (min-width: 720px) { .sheet { inset: 0; height: fit-content; margin: auto; border-radius: 12px; } }
 .road-clear, .road-partly, .road-covered, .road-unknown, .road-closed { border-radius: 4px; }
 .road-clear { background: var(--road-clear); }
 .road-partly { background: var(--road-partly); }

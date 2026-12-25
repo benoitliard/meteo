@@ -8,7 +8,7 @@ import { ageText, directionName, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
-import { pickedPart, roadsPanel, summary } from './roadpanel.js';
+import { openRoad, roadsLegend, roadsList, summary } from './roadpanel.js';
 import { ROADS_BOX, ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
@@ -44,7 +44,6 @@ let ui = null;
 let map = null; // carte prête
 let mapFailed = false;
 const framed = new Set(); // couches dont la carte s'est déjà approchée
-let picked = []; // routes, caméras ou avertissements touchés sur la carte
 const NEAR = [-70.85, 47.18, -70.05, 47.66]; // le fleuve entre Petite-Rivière-Saint-François et Saint-Irénée
 
 const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roads', parseRoads) });
@@ -153,8 +152,9 @@ function build() {
   const slider = el('input', { type: 'range', min: 0, step: 1 });
   const legend = el('div');
   const controls = el('div', { class: 'controls' }, slider);
-  const found = el('div', { role: 'status' }); // ce qui est touché sur la carte
+  const keys = el('div'); // légende des routes
   const list = el('div');
+  const all = el('details', { class: 'all-roads' }, el('summary', {}, tr('Voir en liste')), list);
   button.addEventListener('click', () => (line() ? line().toggle() : toggle()));
   slider.addEventListener('input', () => {
     if (line()) { line().choose(line().times()[slider.value]); return; }
@@ -172,9 +172,9 @@ function build() {
     el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant')), layer('roads', tr('Routes'))),
     time, status,
     el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider), button),
-    controls, legend, found, list);
+    controls, legend, keys, all);
   loadMap(canvas);
-  return { canvas, spinner, closer, wider, time, status, button, slider, controls, legend, found, list };
+  return { canvas, spinner, closer, wider, time, status, button, slider, controls, legend, keys, list, all };
 }
 
 /** La bibliothèque de carte pèse lourd : elle est lue à la première ouverture de l'onglet. */
@@ -186,7 +186,7 @@ async function loadMap(container) {
     const label = el('div', { class: 'wind-pin' });
     const pin = new ready.Marker({ element: label, anchor: 'bottom' }).setLngLat(HOME);
     ready.map.on('click', ({ lngLat, point }) => {
-      if (mode === 'roads') { picked = map.roadsAt(point); update(); return; }
+      if (mode === 'roads') { openRoad(roadsNow(roads.state.data, seconds()), map.roadsAt(point), seconds()); return; }
       if (!line()) return;
       FORECASTS[mode].point = [lngLat.lng, lngLat.lat];
       update();
@@ -339,7 +339,7 @@ function update() {
   if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
   const onRoads = mode === 'roads';
   for (const node of [ui.button, ui.controls]) node.hidden = onRoads;
-  for (const node of [ui.found, ui.list]) node.hidden = !onRoads;
+  for (const node of [ui.keys, ui.all]) node.hidden = !onRoads;
   if (!onRoads) setRoads(null, null);
   if (map) {
     ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
@@ -400,8 +400,10 @@ function updateRoads() {
       failing ? trouble(roads, 'routes', tr('État des routes injoignable.'))
         : el('p', { class: `when${old ? ' warn' : ''}` }, read ? tr('Québec 511, lu il y a {age}', { age: ageText(now - read) }) : 'Québec 511')];
   });
-  paint(ui.found, () => (data ? pickedPart(view, picked, now) : []));
-  paint(ui.list, () => (data ? roadsPanel(view, now) : []));
+  paint(ui.keys, () => (data ? roadsLegend(view) : []));
+  paint(ui.list, () => (data ? roadsList(view, now) : []));
+  ui.all.hidden = !data;
+  if (mapFailed) ui.all.open = true;
   setBusy(!data && !failing && loading, tr('Chargement des routes…'));
 }
 

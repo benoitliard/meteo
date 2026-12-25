@@ -4,7 +4,11 @@ import { HOME } from './map.js';
 export const ROADS_BOX = [-70.95, 46.98, -69.6, 48.14];
 export const ROADS_OLD = 30 * 60; // s sans lecture : l'app le dit
 const LIFE = 2 * 3600; // s : plus vieux, l'état est inconnu
-export const videoUrl = (id) => `https://www.quebec511.info/Carte/Fenetres/FenetreVideo.html?id=${id}`;
+const WINDOWS = 'https://www.quebec511.info/Carte/Fenetres';
+/** Page de la caméra, publiée dans les données ouvertes. Elle interdit l'iframe, mais pas la lecture de sa vidéo. */
+export const cameraPage = (id) => `${WINDOWS}/FenetreVideo.html?id=${id}`;
+/** Vidéo de quelques secondes que cette page montre en boucle. */
+export const videoUrl = (id) => `${WINDOWS}/camera.ashx?id=${id}&format=mp4`;
 
 const NAMES = ['segments', 'cameras', 'works', 'events'];
 /** Un champ absent devient « inconnu », jamais une route dégagée. */

@@ -104,6 +104,12 @@ export async function createMap(container) {
     for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, css(name));
   });
 
+  // La souris montre ce qui se touche.
+  for (const id of ['road', 'road-closed', 'road-pins']) {
+    map.on('mousemove', id, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+  }
+
   let [front, back] = ['radar', 'radar-next'];
   return {
     map,
