@@ -19,7 +19,7 @@ export const TEXTS = {
   'une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.': [
     'a local weather station in Baie-Saint-Paul. It sends its readings every 5 minutes.',
     'una estación meteorológica local, instalada en Baie-Saint-Paul. Envía sus mediciones cada 5 minutos.'],
-  'Prévisions, avis et radar :': ['Forecasts, alerts and radar:', 'Pronósticos, avisos y radar:'],
+  'Prévisions, avis, radar et soleil :': ['Forecasts, alerts, radar and sun times:', 'Pronósticos, avisos, radar y sol:'],
   'Environnement et Changement climatique Canada.': ['Environment and Climate Change Canada.', 'Environment and Climate Change Canada (servicio oficial).'],
   'Mesures en ce moment et relevé': ['Current conditions and readings', 'Mediciones actuales y registro'],
   'Ces mesures viennent d’une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.': [
@@ -41,6 +41,7 @@ export const TEXTS = {
   Relevé: ['Readings', 'Registro'],
   'Période du relevé': ['Period shown', 'Período del registro'],
   '24 h': ['24 h', '24 h'],
+  '48 h': ['48 h', '48 h'],
   '7 jours': ['7 days', '7 días'],
   '30 jours': ['30 days', '30 días'],
   'Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien. Hors de la portée des radars, la carte reste aussi sans couleur.': [
@@ -150,6 +151,10 @@ export const TEXTS = {
   'en hausse': ['rising', 'en alza'],
   'en baisse': ['falling', 'en baja'],
   stable: ['steady', 'estable'],
+  'Lever du soleil': ['Sunrise', 'Salida del sol'],
+  'Coucher du soleil': ['Sunset', 'Puesta del sol'],
+  'aujourd’hui': ['today', 'hoy'],
+  '{h} h {m} min de jour': ['{h} h {m} min of daylight', '{h} h {m} min de luz'],
   'Indice UV': ['UV index', 'Índice UV'],
   faible: ['low', 'bajo'],
   modéré: ['moderate', 'moderado'],

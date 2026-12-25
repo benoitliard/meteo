@@ -29,8 +29,14 @@ const SKY = Object.entries({
 });
 export const skyOf = (code) => SKY.find(([, codes]) => codes.includes(code))?.[0] ?? null;
 
+/** Lever et coucher du soleil publiés avec le bulletin, ou null s'il en manque un. */
+function parseSun(riseSet) {
+  const [rise, set] = [riseSet?.sunrise, riseSet?.sunset].map((value) => seconds(fr(value)));
+  return rise !== null && set > rise ? { rise, set } : null;
+}
+
 export function parseCity(text) {
-  const { forecastGroup, hourlyForecastGroup } = JSON.parse(text).properties;
+  const { forecastGroup, hourlyForecastGroup, riseSet } = JSON.parse(text).properties;
   const issued = seconds(fr(forecastGroup.timestamp));
   if (issued === null) throw new Error("heure d'émission absente");
   const days = [];
@@ -54,6 +60,7 @@ export function parseCity(text) {
   return {
     issued,
     days,
+    sun: parseSun(riseSet),
     precipitation: forecastGroup.forecasts.filter(Boolean).map((forecast) => parsePrecipitation(forecast, issued)).filter(Boolean),
     hours: (hourlyForecastGroup?.hourlyForecasts ?? []).filter(Boolean).map((hour) => ({
       t: seconds(hour.timestamp),

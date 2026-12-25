@@ -66,6 +66,8 @@ test('additionne la pluie malgré la remise à zéro de minuit', () => {
   ]);
   assert.ok(Math.abs(store.history(24, NOW).stats.rainTotal - 0.3 * 25.4) < 0.02);
   assert.equal(store.history(12, NOW), null);
+  const two = store.history(48, NOW);
+  assert.deepEqual([two.to - two.from, two.step], [48 * 3600, 1800]);
 });
 
 test('distingue remise à zéro, valeur aberrante et coupure pendant la nuit', () => {

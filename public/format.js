@@ -27,7 +27,7 @@ export const monthDay = formatter({ day: 'numeric', month: 'short' });
 export const hourText = (hour) => ({ en: `${hour % 12 || 12} ${hour < 12 ? 'a.m.' : 'p.m.'}`, ar: `${hour}:00` }[lang] ?? `${hour} h`);
 
 const short = formatter({ hour: 'numeric', minute: '2-digit', ...cycle });
-const long = formatter({ weekday: 'long' });
+export const dayName = formatter({ weekday: 'long' });
 
 /** « à 05 h 00 », « at 5:00 a.m. », « a las 5:00 », « a la 1:00 » */
 export const atTime = (t, time = clock(t)) => (lang === 'es' && new Date(t * 1000).getHours() === 1 ? `a la ${time}` : tr('à {time}', { time }));
@@ -35,7 +35,7 @@ export const atTime = (t, time = clock(t)) => (lang === 'es' && new Date(t * 100
 /** « à 5 h 00 », ou « mercredi à 16 h 00 » pour un autre jour. `bare` : l'heure seule, en titre. */
 export function whenText(t, now, bare = false) {
   if (new Date(t * 1000).toDateString() !== new Date(now * 1000).toDateString()) {
-    return `${lang === 'es' && !bare ? 'el ' : ''}${long(t)} ${atTime(t, short(t))}`;
+    return `${lang === 'es' && !bare ? 'el ' : ''}${dayName(t)} ${atTime(t, short(t))}`;
   }
   return bare ? short(t) : atTime(t, short(t));
 }

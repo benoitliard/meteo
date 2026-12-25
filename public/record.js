@@ -72,7 +72,7 @@ export function createRecord(view, points, rain, total, onHover) {
     const { name, unit, key, more, band, bars, rows, range, decimals, y, base, low, high } = lane;
     const right = width - RIGHT;
     const nodes = [
-      el('text', { class: 'k', x: LEFT, y: lane.top - 12 }, !bars ? `${name}, ${unit}` : tr(view.hours === 24 ? '{name}, {unit} par heure' : '{name}, {unit} par jour', { name, unit })),
+      el('text', { class: 'k', x: LEFT, y: lane.top - 12 }, !bars ? `${name}, ${unit}` : tr(view.hours <= 48 ? '{name}, {unit} par heure' : '{name}, {unit} par jour', { name, unit })),
       el('line', { class: 'axis', x1: LEFT, x2: right, y1: base, y2: base }),
     ];
     if (!range) return [...nodes, el('text', { x: LEFT, y: base - 14 }, tr('Aucune mesure pour cette période'))];
@@ -171,7 +171,7 @@ function table(points, rain, view) {
     details.append(
       build(tr('Mesures'), [tr('Heure'), '°C', tr('Vent, km/h'), tr('Rafales'), tr('Humidité, %'), 'kPa'], points.map((p) => [
         p.label, number(p.temp, 1), number(p.wind), number(p.gust), number(p.humidity), number(p.pressure, 1)])),
-      build(tr(view.hours === 24 ? 'Pluie par heure' : 'Pluie par jour'), [view.hours === 24 ? tr('Heure') : tr('Jour'), 'mm'], rain.map((r) => [r.label, number(r.amount, 1)])));
+      build(tr(view.hours <= 48 ? 'Pluie par heure' : 'Pluie par jour'), [view.hours <= 48 ? tr('Heure') : tr('Jour'), 'mm'], rain.map((r) => [r.label, number(r.amount, 1)])));
   });
   return details;
 }

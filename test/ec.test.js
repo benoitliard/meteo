@@ -35,7 +35,18 @@ test('regroupe jour et nuit, et garde les textes officiels', () => {
   assert.match(city.days[0].day.text, /20 à 30 mm/);
   assert.equal(city.days[6].night, undefined);
   assert.equal(city.hours.length, 24);
+  assert.deepEqual(city.sun, { rise: at('2026-12-24T12:28:00Z'), set: at('2026-12-24T20:55:00Z') });
   assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', condition: 'Pluie parfois forte', french: 'Pluie parfois forte', chance: 100 });
+});
+
+test('sans lever ou coucher du soleil, le reste du bulletin est gardé', () => {
+  for (const riseSet of [undefined, {}, { sunrise: { fr: '2026-12-24T12:28:00Z' } }, { sunrise: { fr: 'x' }, sunset: { fr: '2026-12-24T20:55:00Z' } }]) {
+    const raw = JSON.parse(fixture('ec-city.json'));
+    raw.properties.riseSet = riseSet;
+    const city = parseCity(JSON.stringify(raw));
+    assert.equal(city.sun, null);
+    assert.equal(city.days.length, 7);
+  }
 });
 
 test('un bulletin de soirée commence par la nuit', () => {

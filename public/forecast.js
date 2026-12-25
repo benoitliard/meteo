@@ -4,7 +4,7 @@ import { createView, paint, retryButton, trouble, waiting, warmer } from './bloc
 import { el, skyGlyph } from './chart.js';
 import { city } from './city.js';
 import { ALERTS_URL, activeAlerts, parseAlerts, upcoming, verified } from './ec.js';
-import { hourText, number, weekday, whenText } from './format.js';
+import { clock, dayName, hourText, number, weekday, whenText } from './format.js';
 import { lang, officialText, tr } from './lang.js';
 import { rainSince, readings } from './readings.js';
 import { createSource, get } from './source.js';
@@ -44,10 +44,27 @@ export const show = createView([city, alerts, amounts, outlook], () => {
   const shown = activeAlerts(alerts.state.data, now);
   paint($('ec-alerts'), () => shown.map((alert) => alertCard(alert, now)));
   paint($('ec-check'), () => checkLine(shown.length, now));
+  drawSun(now);
   drawForecast();
   look();
   outlook.want();
 }, [readings]);
+
+/** Lever et coucher du soleil, avec leur jour : le soir, le bulletin peut déjà donner ceux du lendemain. */
+function drawSun(now) {
+  const sun = upcoming(city.state.data, now)?.sun;
+  $('sun').hidden = !sun;
+  paint($('sun'), () => {
+    if (!sun) return [];
+    const today = new Date(sun.rise * 1000).toDateString() === new Date(now * 1000).toDateString();
+    const length = Math.round((sun.set - sun.rise) / 60);
+    const row = (glyph, label, t, detail) => el('div', {}, skyGlyph(glyph), el('dt', {}, label), el('dd', {}, el('b', {}, clock(t)), el('span', {}, detail)));
+    return [
+      row('sunrise', tr('Lever du soleil'), sun.rise, today ? tr('aujourd’hui') : dayName(sun.rise)),
+      row('sunset', tr('Coucher du soleil'), sun.set, tr('{h} h {m} min de jour', { h: Math.floor(length / 60), m: length % 60 })),
+    ];
+  });
+}
 
 /** « Aucun avis » n'est dit qu'après une vérification récente. Sinon, l'app dit qu'elle ne sait pas. */
 function checkLine(count, now) {

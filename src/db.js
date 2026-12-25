@@ -5,7 +5,7 @@ import { COLUMNS } from './parse.js';
 
 const HOUR = 3600;
 const FRESH = 30 * 60; // au-delà, une valeur n'est plus « actuelle »
-const RANGES = { 24: 900, 168: HOUR, 720: 6 * HOUR }; // heures -> pas des courbes (s)
+const RANGES = { 24: 900, 48: 1800, 168: HOUR, 720: 6 * HOUR }; // heures -> pas des courbes (s)
 
 /**
  * Convertit un cumul (pluie du jour, éclairs) en quantités par heure.

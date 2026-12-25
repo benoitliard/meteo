@@ -3,7 +3,7 @@ import { onTick, paint, replace, trouble, waiting, warmer } from './block.js';
 import { el, icon, skyGlyph, skyText } from './chart.js';
 import { city } from './city.js';
 import { hourNow } from './ec.js';
-import { ageText, clock, dayClock, dayLabel, directionName, hourText, number } from './format.js';
+import { ageText, clock, dayClock, dayLabel, directionName, hourText, number, weekday } from './format.js';
 import { lang, tr } from './lang.js';
 import { STALE, isSilent, period, readings as source, spanOf } from './readings.js';
 import { createRecord } from './record.js';
@@ -51,7 +51,7 @@ function render() {
 
 function renderMeasures(data) {
   const { station, day, history } = data;
-  const label = tr({ 24: '24 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)]);
+  const label = tr({ 24: '24 h', 48: '48 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)]);
 
   const trend = day.pressureTrend;
   $('tiles').replaceChildren(
@@ -133,14 +133,14 @@ function renderState() {
   ]);
 }
 
-/** Barres de pluie : par heure sur 24 h, par jour local au-delà. */
-function rainRows({ from, to, rain }, daily) {
+/** Barres de pluie : par heure jusqu'à 48 h, par jour local au-delà. `named` : l'heure dit aussi son jour. */
+function rainRows({ from, to, rain }, daily, named) {
   const rows = [];
   const date = new Date(from * 1000);
   if (daily) date.setHours(0, 0, 0, 0); else date.setMinutes(0, 0, 0);
   while (date / 1000 < to) {
     const t = date / 1000;
-    const text = daily ? dayLabel(t) : `${hourText(date.getHours())} – ${hourText((date.getHours() + 1) % 24)}`;
+    const text = daily ? dayLabel(t) : `${named ? `${weekday(t)} ` : ''}${hourText(date.getHours())} – ${hourText((date.getHours() + 1) % 24)}`;
     if (daily) date.setDate(date.getDate() + 1); else date.setTime(date.getTime() + 3600e3);
     const end = date / 1000;
     rows.push({ t, end, label: text, amount: rain.filter((r) => r.t >= t && r.t < end).reduce((sum, r) => sum + r.amount, 0) });
@@ -153,7 +153,7 @@ function renderRecord(history, label) {
   shownHours = span;
   const format = span === 24 ? clock : dayClock;
   const points = history.points.map((p) => ({ ...p, end: p.t + history.step, pressure: kpa(p.pressure), label: format(p.t) }));
-  record = createRecord({ from: history.from, to: history.to, step: history.step, hours: span }, points, rainRows(history, span > 24),
+  record = createRecord({ from: history.from, to: history.to, step: history.step, hours: span }, points, rainRows(history, span > 48, span > 24),
     tr('Pluie, total {period} : {v} mm', { period: label, v: number(history.stats.rainTotal, 1) }), (value) => { hovering = value; });
   replace($('charts'), [record.card]); // garde les tableaux ouverts et le focus
   record.draw();

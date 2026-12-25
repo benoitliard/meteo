@@ -74,16 +74,18 @@
     <button class="close" type="button" popovertarget="info" popovertargetaction="hide" aria-label="Fermer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     <h2 id="info-title">D’où viennent les données ?</h2>
     <p><b>En ce moment :</b> une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.</p>
-    <p><b>Prévisions, avis et radar :</b> Environnement et Changement climatique Canada.</p>
+    <p><b>Prévisions, avis, radar et soleil :</b> Environnement et Changement climatique Canada.</p>
     <p>La station et les prévisions peuvent donc être un peu différentes.</p>
   </div>
   <dl id="tiles" hidden></dl>
+  <dl id="sun" hidden></dl>
   <section id="forecast"></section>
   <div id="measures" class="head" hidden>
     <h2>Relevé</h2>
     <fieldset id="ranges">
       <legend class="sr">Période du relevé</legend>
       <label><input type="radio" name="hours" value="24" checked><span>24 h</span></label>
+      <label><input type="radio" name="hours" value="48"><span>48 h</span></label>
       <label><input type="radio" name="hours" value="168"><span>7 jours</span></label>
       <label><input type="radio" name="hours" value="720"><span>30 jours</span></label>
     </fieldset>
