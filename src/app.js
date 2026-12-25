@@ -48,18 +48,18 @@ export function createAppServer(config, store, log = console, push = null, forec
       return json(res, 200, { ...view, simulated: config.demo && !config.rivers });
     }
     if (route === 'GET /api/version') return json(res, 200, { version });
-    if (['GET /api/forecast', 'GET /api/radar', 'GET /api/wind'].includes(route)) {
+    if (['GET /api/forecast', 'GET /api/radar', 'GET /api/radar/next', 'GET /api/wind'].includes(route)) {
       // Absent : l'app lit elle-même Environnement Canada.
-      const view = { forecast: forecast?.amounts, radar: forecast?.times, wind: forecast?.wind }[route.split('/').at(-1)]?.();
+      const view = { forecast: forecast?.amounts, radar: forecast?.times, next: forecast?.next, wind: forecast?.wind }[route.split('/').at(-1)]?.();
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune copie pour le moment.' });
     }
     if (route === 'GET /api/current') {
       const view = currents?.view();
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune prévision pour le moment.' });
     }
-    const [, level, time] = /^GET \/api\/radar\/(\d)\/(\d{10})\.png$/.exec(route) ?? [];
+    const [, radarRun, level, time] = /^GET \/api\/radar\/(?:next\/(\d{10})\/)?(\d)\/(\d{10})\.png$/.exec(route) ?? [];
     if (time) {
-      const image = forecast?.image(Number(level), Number(time));
+      const image = radarRun ? forecast?.nextImage(Number(radarRun), Number(level), Number(time)) : forecast?.image(Number(level), Number(time));
       if (!image) return json(res, 404, { error: 'Aucune image pour le moment.' });
       res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600, immutable' });
       return res.end(image);

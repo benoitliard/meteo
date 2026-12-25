@@ -10,6 +10,8 @@ export const MARINE_URL = `${API}/marineweather-realtime/items/m0000091?f=json`;
 const GEOMET = 'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0';
 const LAYER = 'Radar_1km_SfcPrecipType'; // type et force des précipitations au sol
 export const TIMES_URL = `${GEOMET}&request=GetCapabilities&layer=${LAYER}`;
+const NEXT_LAYER = 'Radar_1km_RainPrecipRate-Extrapolation'; // échos du radar déplacés, environ 70 min d'avance
+export const NEXT_TIMES_URL = `${GEOMET}&request=GetCapabilities&layer=${NEXT_LAYER}`;
 const MINUTE = 60;
 
 const seconds = (iso) => {
@@ -141,14 +143,25 @@ export const MARINE_CHECK = 60 * MINUTE;
 export const FRAMES = 10; // environ une heure, par pas de 6 min
 
 /** Heures offertes par le radar, les plus récentes à la fin. Une autre heure serait refusée. */
-export function parseTimes(xml) {
+export function parseTimes(xml, most = FRAMES) {
   const range = xml.match(/<Dimension name="time"[^>]*>\s*([^<\s/]+)\/([^<\s/]+)\/PT(\d+)M\s*</);
   const [from, to, step] = range ? [seconds(range[1]), seconds(range[2]), range[3] * MINUTE] : [];
   if (!from || !to || !step || to < from) throw new Error('aucune heure');
   const times = [];
-  for (let t = to; t >= from && times.length < FRAMES; t -= step) times.unshift(t);
+  for (let t = to; t >= from && times.length < most; t -= step) times.unshift(t);
   return times;
 }
 
-export const radarUrl = (t, bbox) => `${GEOMET}&request=GetMap&layers=${LAYER}&styles=SfcPrecipType_Dis_Fr&crs=EPSG:3857`
-  + `&bbox=${bbox}&width=700&height=700&format=image/png&transparent=true&time=${new Date(t * 1000).toISOString().replace('.000', '')}`;
+/** Extrapolation la plus récente : { run, times }, sans l'heure du calcul lui-même. */
+export function parseNext(xml) {
+  const run = seconds(xml.match(/<Dimension name="reference_time"[^>]*\bdefault="([^"]+)"/)?.[1]);
+  const times = parseTimes(xml, 15).filter((t) => t > run);
+  if (!run || !times.length) throw new Error('aucune extrapolation');
+  return { run, times };
+}
+
+const iso = (t) => new Date(t * 1000).toISOString().replace('.000', '');
+const mapUrl = (layer, style, t, bbox) => `${GEOMET}&request=GetMap&layers=${layer}&styles=${style}&crs=EPSG:3857`
+  + `&bbox=${bbox}&width=700&height=700&format=image/png&transparent=true&time=${iso(t)}`;
+export const radarUrl = (t, bbox) => mapUrl(LAYER, 'SfcPrecipType_Dis_Fr', t, bbox);
+export const nextUrl = (run, t, bbox) => `${mapUrl(NEXT_LAYER, 'Radar-Rain_Dis-14colors_Fr', t, bbox)}&dim_reference_time=${iso(run)}`;

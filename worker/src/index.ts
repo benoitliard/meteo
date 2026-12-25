@@ -245,12 +245,12 @@ export function parseStations(html: string): Station[] {
 
 const GEOMET = 'https://geo.weather.gc.ca/geomet';
 const BULLETIN = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items/qc-165?f=json';
-const LAYERS = /^(Radar_1km_SfcPrecipType|HRDPS-WEonG_2\.5km_(LiquidPrecip|SolidSnow|FreezingPrecip)CondAmt|GEPS\.DIAG\.24_PRMM\.(ERGE1|ERC50|ERC90)|GDPS_15km_(Rain|Snow)-Accum24h|HRDPS-WEonG_2\.5km_WindSpeed)$/;
+const LAYERS = /^(Radar_1km_(SfcPrecipType|RainPrecipRate-Extrapolation)|HRDPS-WEonG_2\.5km_(LiquidPrecip|SolidSnow|FreezingPrecip)CondAmt|GEPS\.DIAG\.24_PRMM\.(ERGE1|ERC50|ERC90)|GDPS_15km_(Rain|Snow)-Accum24h|HRDPS-WEonG_2\.5km_WindSpeed)$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$/;
 /** Liste fermée : ce pont ne lit que les couches et les formats de l'app. */
 const GEOMET_QUERY: Record<string, RegExp> = {
   service: /^WMS$/, version: /^1\.3\.0$/, request: /^Get(FeatureInfo|Map|Capabilities)$/,
-  layer: LAYERS, layers: LAYERS, query_layers: LAYERS, styles: /^SfcPrecipType_Dis_Fr$/,
+  layer: LAYERS, layers: LAYERS, query_layers: LAYERS, styles: /^(SfcPrecipType_Dis_Fr|Radar-Rain_Dis-14colors_Fr)$/,
   crs: /^EPSG:(4326|3857)$/, bbox: /^(-?\d{1,8}(\.\d{1,4})?,){3}-?\d{1,8}(\.\d{1,4})?$/,
   width: /^(11|700)$/, height: /^(11|700)$/, i: /^5$/, j: /^5$/,
   info_format: /^application\/json$/, format: /^image\/png$/, transparent: /^true$/,

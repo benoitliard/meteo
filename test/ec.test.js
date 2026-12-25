@@ -9,6 +9,7 @@ import {
   ALERT_CHECK, FORECAST_LIFE, MARINE_CHECK, activeAlerts, marineForecast, parseAlerts, parseCity, parseMarine, parseTimes,
   radarUrl, skyOf, upcoming, verified,
 } from '../public/ec.js';
+import { tint, typesOf } from '../public/nextradar.js';
 import { createAppServer } from '../src/app.js';
 
 const fixture = (name) => readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
@@ -260,4 +261,30 @@ test('station muette : prend la prévision de l’heure en cours, jamais une vie
   assert.equal(hourNow({ issued: now - 3600, hours: [hours[2]] }, now), null);
   assert.equal(hourNow({ issued: now - 19 * 3600, hours }, now), null);
   assert.equal(hourNow(null, now), null);
+});
+
+test('l’image prévue prend la légende du radar : force prévue, type observé au même endroit', () => {
+  const side = 280;
+  const paintAll = (colorAt) => {
+    const data = new Uint8ClampedArray(side * side * 4);
+    for (let i = 0; i < side * side; i++) data.set(colorAt(i % side), i * 4);
+    return data;
+  };
+  // À l'ouest, pluie ; à l'est, neige ; au milieu, rien.
+  const seen = paintAll((x) => (x < 100 ? [0x9b, 0xfe, 0x9b, 255] : x >= 180 ? [0x7f, 0xe0, 0xec, 255] : [0, 0, 0, 0]));
+  const types = typesOf(seen, side);
+  const next = paintAll((x) => (x === 0 ? [0, 0, 0, 0] : x % 2 ? [0x99, 0xcc, 0xff, 255] : [0x00, 0xcc, 0x00, 255]));
+  const near = next.slice();
+  tint(next, side, types, 1);
+  const at = (data, x) => [...data.slice(x * 4, x * 4 + 4)];
+  assert.deepEqual(at(next, 0), [0, 0, 0, 0]);
+  assert.deepEqual(at(next, 11), [0x9b, 0xfe, 0x9b, 255]); // pluie faible
+  assert.deepEqual(at(next, 12), [0x00, 0xcc, 0x00, 255]); // pluie modérée
+  assert.deepEqual(at(next, 121), [0x9b, 0xfe, 0x9b, 255]); // sec avant : type le plus proche
+  assert.deepEqual(at(next, 271), [0x7f, 0xe0, 0xec, 255]); // neige faible
+  assert.deepEqual(at(next, 270), [0x47, 0xa4, 0xf0, 255]); // neige modérée
+  // Image quatre fois plus étroite : elle couvre de 105 à 175 sur la large.
+  tint(near, side, types, 0.25);
+  assert.deepEqual(at(near, 21), [0x9b, 0xfe, 0x9b, 255]);
+  assert.deepEqual(at(near, 271), [0x7f, 0xe0, 0xec, 255]);
 });

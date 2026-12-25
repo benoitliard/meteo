@@ -14,6 +14,8 @@ const NOW = Date.parse('2026-12-24T13:20:00Z') / 1000;
 const PNG = Buffer.from('89504e470d0a1a0a00', 'hex');
 const CITY = parseCity(fixture('ec-city.json'));
 
+const NEXT = '<Dimension name="time" default="2026-12-24T13:12:00Z">2026-12-24T13:12:00Z/2026-12-24T14:24:00Z/PT6M</Dimension>'
+  + '<Dimension name="reference_time" units="ISO8601" default="2026-12-24T13:12:00Z" multipleValues="1">2026-12-24T10:12:00Z/2026-12-24T13:12:00Z/PT6M</Dimension>';
 const value = (v, run) => new Response(JSON.stringify({ features: [{ properties: { value: v, dim_reference_time: run } }] }));
 
 function world({ answer = () => null } = {}) {
@@ -25,6 +27,7 @@ function world({ answer = () => null } = {}) {
     const special = answer(url, asked);
     if (special) return special;
     if (url.endsWith('/bulletin')) return new Response(fixture('ec-city.json'));
+    if (url.includes('GetCapabilities') && url.includes('Extrapolation')) return new Response(NEXT);
     if (url.includes('GetCapabilities')) return new Response(fixture('ec-radar.xml'));
     if (url.includes('GetMap')) return new Response(PNG, { headers: { 'content-type': 'image/png' } });
     return value(0.001, '2026-12-24T00:00:00Z');
@@ -39,10 +42,10 @@ test('lit tout par le Worker, une seule fois, puis le sert à l’app', async ()
   assert.equal(forecast.times(), null);
   await forecast.refresh();
   assert.ok(asked.every((url) => url.startsWith('https://pont.test/')));
-  assert.equal(asked.filter((url) => url.includes('GetMap')).length, 30); // dix heures, trois zooms
+  assert.equal(asked.filter((url) => url.includes('GetMap')).length, 66); // dix heures observées et douze prévues, trois zooms
   const before = asked.length;
   await forecast.refresh();
-  assert.equal(asked.length, before + 2); // bulletin et heures du radar seulement
+  assert.equal(asked.length, before + 3); // bulletin, heures du radar et de l'extrapolation seulement
 
   const app = createAppServer({}, {}, console, null, forecast).listen(0, '127.0.0.1');
   await once(app, 'listening');
@@ -53,6 +56,12 @@ test('lit tout par le Worker, une seule fois, puis le sert à l’app', async ()
   assert.equal(image.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), PNG);
   assert.equal((await fetch(`${base}/radar/9/${times[0]}.png`)).status, 404);
+  const next = await (await fetch(`${base}/radar/next`)).json();
+  assert.equal(next.run, times.at(-1));
+  assert.equal(next.times.length, 12);
+  assert.equal(next.times[0], next.run + 360);
+  assert.equal((await fetch(`${base}/radar/next/${next.run}/0/${next.times.at(-1)}.png`)).status, 200);
+  assert.equal((await fetch(`${base}/radar/next/${next.run - 360}/0/${next.times[0]}.png`)).status, 404); // autre calcul
   const ready = await (await fetch(`${base}/forecast`)).json();
   app.close();
 
@@ -66,6 +75,18 @@ test('lit tout par le Worker, une seule fois, puis le sert à l’app', async ()
   const outlook = createOutlook(() => CITY, () => {}, { storage: null }, direct, async () => ready);
   await outlook.warm();
   assert.equal(Object.keys(outlook.state.data).length, 24);
+});
+
+test('une extrapolation refusée laisse le radar intact, et un vieux calcul n’est plus servi', async () => {
+  const refused = world({ answer: (url) => (url.includes('Extrapolation') ? new Response('', { status: 400 }) : null) });
+  await refused.forecast.refresh();
+  assert.equal(refused.forecast.times().length, 10);
+  assert.equal(refused.forecast.next(), null);
+  const { forecast, wait } = world();
+  await forecast.refresh();
+  assert.equal(forecast.next().times.length, 12);
+  wait(1800);
+  assert.equal(forecast.next(), null);
 });
 
 test('un calcul pas encore publié : le précédent sert pour tout', async () => {
@@ -132,7 +153,7 @@ test('des quantités lentes ne retardent pas le radar', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { forecast, asked } = world({ answer: (url) => (url.endsWith('/bulletin') ? new Promise(() => {}) : null) });
   const settle = async () => { for (let i = 0; i < 400; i++) await new Promise(setImmediate); };
-  const radar = () => asked.filter((url) => url.includes('GetCapabilities')).length;
+  const radar = () => asked.filter((url) => url.includes('GetCapabilities') && url.includes('SfcPrecipType')).length;
   forecast.start();
   t.mock.timers.tick(1000);
   await settle();

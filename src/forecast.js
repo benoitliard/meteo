@@ -2,7 +2,7 @@
 // Ce serveur ne peut pas joindre cette source : il passe par le Worker Cloudflare (dossier worker/).
 // Tout reste en mémoire. Sans Worker, ou en panne, l'app lit elle-même la source.
 import { amountUrl, keysFor, needed, outlookUrl, parseAmount, parseOutlook, planHour, runOf } from '../public/amounts.js';
-import { TIMES_URL, parseCity, parseTimes, radarUrl, upcoming } from '../public/ec.js';
+import { NEXT_TIMES_URL, TIMES_URL, nextUrl, parseCity, parseNext, parseTimes, radarUrl, upcoming } from '../public/ec.js';
 import { VIEWS } from '../public/map.js';
 import { WIND_TIMES_URL, packWind, parseTiff, parseWindTimes, windUrl } from '../public/wind.js';
 import { download } from './rivers.js';
@@ -14,6 +14,7 @@ const TOGETHER = 3; // la source interdit les rafales
 const RUN = 6 * 3600;
 const CHECK = 10 * 60; // s entre deux recherches d'un nouveau calcul
 const WIND_LIFE = 24 * 3600;
+const NEXT_LIFE = 30 * 60; // s depuis le calcul de l'extrapolation
 const RADAR_LIFE = 12 * 60; // s sans lecture réussie : l'app essaie alors elle-même
 
 export function createForecast({ worker = '', fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
@@ -102,6 +103,11 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
 
   let radar = { at: null, times: [] };
   const images = new Map(); // « zoom heure » -> PNG
+  async function readImage(url) {
+    const image = await read(url, 'image/png', 3_000_000);
+    if (image.readUInt32BE(0) !== 0x89504e47) throw new Error("l'image n'est pas un PNG");
+    return image;
+  }
   async function refreshRadar() {
     const times = parseTimes(await text(TIMES_URL));
     // De la plus récente à la plus ancienne, une image à la fois : la vue s'ouvre dès les premières.
@@ -109,13 +115,28 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
       for (const [level, { bbox }] of VIEWS.entries()) {
         const key = `${level} ${t}`;
         if (images.has(key)) continue;
-        const image = await read(radarUrl(t, bbox), 'image/png', 3_000_000);
-        if (image.readUInt32BE(0) !== 0x89504e47) throw new Error("l'image n'est pas un PNG");
-        images.set(key, image);
+        images.set(key, await readImage(radarUrl(t, bbox)));
       }
       radar = { at: clock(), times }; // dès la plus récente ; l'app lit elle-même une image qui manque encore
     }
     for (const key of images.keys()) if (!times.includes(Number(key.split(' ')[1]))) images.delete(key);
+  }
+
+  // Extrapolation du radar, recalculée toutes les 6 min. Le nouveau calcul remplace l'ancien une fois complet.
+  let next = null; // { run, times, images : « zoom heure » -> PNG }
+  let coming = null;
+  async function refreshNext() {
+    const found = parseNext(await text(NEXT_TIMES_URL));
+    if (found.run === next?.run) return;
+    if (found.run !== coming?.run) coming = { ...found, images: new Map() };
+    for (const t of coming.times) {
+      for (const [level, { bbox }] of VIEWS.entries()) {
+        const key = `${level} ${t}`;
+        if (!coming.images.has(key)) coming.images.set(key, await readImage(nextUrl(coming.run, t, bbox)));
+      }
+    }
+    next = coming;
+    coming = null;
   }
 
   // Vent prévu, une grille par heure. Le nouveau calcul remplace l'ancien d'un coup.
@@ -145,7 +166,7 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
 
   const attempt = (name, work) => work().catch((error) => log.error(`Environnement Canada (${name}) :`, error.message));
   // Une boucle chacun : quand la source est lente, le radar n'attend ni les quantités ni le vent.
-  const jobs = [() => attempt('quantités', refreshAmounts), () => attempt('radar', refreshRadar), () => attempt('vent', refreshWind)];
+  const jobs = [() => attempt('quantités', refreshAmounts), () => attempt('radar', refreshRadar), () => attempt('extrapolation du radar', refreshNext), () => attempt('vent', refreshWind)];
   const timers = new Map();
   let stopped = !worker;
   async function loop(job) {
@@ -162,6 +183,9 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
     /** Heures du radar, ou null si la dernière lecture réussie est trop vieille. */
     times: () => (radar.times.length && clock() - radar.at < RADAR_LIFE ? radar.times : null),
     image: (level, t) => images.get(`${level} ${t}`) ?? null,
+    /** Calcul et heures de l'extrapolation du radar, ou null si elle est trop vieille. */
+    next: () => (next && clock() - next.run < NEXT_LIFE ? { run: next.run, times: next.times } : null),
+    nextImage: (run, level, t) => (next?.run === run ? next.images.get(`${level} ${t}`) : null) ?? null,
     /** Calcul et heures de vent déjà lues, ou null si le calcul est trop vieux. */
     wind: () => (wind?.grids.size && clock() - wind.run < WIND_LIFE ? { run: wind.run, times: [...wind.grids.keys()] } : null),
     windGrid: (run, t) => (wind?.run === run ? wind.grids.get(t) : null) ?? null,

@@ -246,8 +246,11 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .radar-time { padding-top: 14px; font-size: 44px; line-height: 1.1; }
 .map-box { position: relative; margin: 14px -20px; }
 .zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 8px; }
-.zoom button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); background: var(--page); border: 1px solid var(--ink); border-radius: 6px; cursor: pointer; }
-.zoom button:disabled { opacity: 1; color: var(--soft); border-color: var(--line); cursor: default; }
+.play { position: absolute; bottom: 10px; left: 10px; width: 56px; height: 56px; }
+.play .icon { width: 28px; height: 28px; fill: currentColor; }
+:is(.zoom button, .play) { display: grid; place-items: center; padding: 0; color: var(--ink); background: var(--page); border: 1px solid var(--ink); border-radius: 6px; cursor: pointer; }
+.zoom button { width: 44px; height: 44px; }
+:is(.zoom button, .play):disabled { opacity: 1; color: var(--soft); border-color: var(--line); cursor: default; }
 .spinner { position: absolute; inset: calc(50% - 26px) auto auto calc(50% - 26px); width: 52px; height: 52px; overflow: hidden; color: transparent; font-size: 0; border: 5px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin 1s linear infinite; }
 .spinner[hidden] { display: none; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -267,9 +270,7 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .wind-legend { margin-top: 18px; direction: ltr; }
 .wind-legend .bar { height: 14px; border-radius: 3px; }
 .wind-legend .when { margin-top: 10px; }
-.controls { display: flex; align-items: center; gap: 12px; }
-.controls button { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; }
-.controls .icon { width: 24px; height: 24px; fill: currentColor; }
+.controls { display: flex; align-items: center; min-height: 44px; }
 .controls input { flex: 1; min-width: 0; height: 44px; accent-color: var(--water); }
 .legend { margin-top: 18px; font-size: 16px; }
 .legend div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }

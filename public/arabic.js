@@ -266,7 +266,10 @@ export const ARABIC = {
   'Fond de carte : Natural Earth. Carte affichée avec MapLibre.': 'خريطة الأساس: Natural Earth. تُعرض الخريطة بواسطة MapLibre.',
   Pause: 'إيقاف مؤقت',
   Animer: 'تشغيل',
-  'Voir la dernière heure': 'عرض الساعة الأخيرة',
+  'Voir les autres images': 'عرض الصور الأخرى',
+  'Prévision, dans {age}': 'توقّع، بعد {age}',
+  'Prévision, maintenant': 'توقّع، الآن',
+  'La suite de l’animation, jusqu’à environ une heure, est une prévision : Environnement Canada déplace les précipitations déjà détectées. Le type, pluie ou neige, y reste celui de la dernière image au même endroit.': 'بقية الحركة، حتى نحو ساعة قادمة، توقّع: تحرّك Environment Canada الهطول المرصود بالفعل. ويبقى نوعه، مطرًا أو ثلجًا، كما في آخر صورة في المكان نفسه.',
 
   // Rivières
   'Seuil de veille active': 'عتبة المراقبة النشطة',

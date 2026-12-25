@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { amountUrl, outlookUrl } from '../../public/amounts.js';
-import { TIMES_URL, radarUrl } from '../../public/ec.js';
+import { NEXT_TIMES_URL, TIMES_URL, nextUrl, radarUrl } from '../../public/ec.js';
 import { WIND_TIMES_URL, windUrl } from '../../public/wind.js';
 import worker, { geometUrl, parseStations } from '../dist/index.js';
 
@@ -131,7 +131,7 @@ test('refuse les autres adresses et protège /refresh si un secret existe', asyn
 
 test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', async () => {
   const t = Date.parse('2026-12-28T12:00:00Z') / 1000;
-  const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), ...['chance', 'amount', 'high', 'rain', 'snow'].map((name) => outlookUrl(`${name} ${t}`)),
+  const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), NEXT_TIMES_URL, nextUrl(t - 360, t, '-8039137,5824191,-7659137,6204191'), ...['chance', 'amount', 'high', 'rain', 'snow'].map((name) => outlookUrl(`${name} ${t}`)),
     ...['rain', 'snow', 'freezing'].map((kind) => amountUrl(`${kind} ${t}`, t - 86400)),
     WIND_TIMES_URL, ...['Speed', 'Dir'].map((kind) => windUrl(kind, t - 21600, t))];
   const asked = [];

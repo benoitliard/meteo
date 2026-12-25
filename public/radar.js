@@ -1,12 +1,13 @@
-// Carte : le radar d'Environnement Canada (la dernière heure), le vent prévu (48 h) ou le courant prévu du fleuve.
+// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent prévu (48 h) ou le courant prévu du fleuve.
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
 import { POINT } from './current.js';
-import { TIMES_URL, parseTimes, radarUrl } from './ec.js';
+import { NEXT_TIMES_URL, TIMES_URL, nextUrl, parseNext, parseTimes, radarUrl } from './ec.js';
 import { FLOW_BOX, FLOW_SCALE, flowAt, flowColors, towardOf } from './flow.js';
 import { ageText, directionName, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
+import { tint, typesOf } from './nextradar.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
 import { createFlow, createWind } from './windmap.js';
@@ -27,9 +28,11 @@ const LEGEND = [
   ['Grêle', ['#fec007'], 'grêle et pluie'],
 ];
 
-const images = new Map(); // « zoom heure » -> <img> chargée ; en mémoire seulement
+const images = new Map(); // « zoom heure calcul » -> <img> chargée ; en mémoire seulement. Calcul 0 : image observée.
+let plan = { seen: [], next: null }; // heures observées, puis extrapolation { run, times } ou null
 const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou une clé de FORECASTS
+const WIDEST = VIEWS.length - 1;
 let zoom = 0; // rang dans VIEWS de l'image radar affichée
 let zoomFailed = false;
 let shown = null; // heure de l'image affichée
@@ -77,18 +80,40 @@ const readRelay = get('api/radar', (text) => {
   return list;
 });
 const readTimes = (signal) => readRelay(AbortSignal.timeout(5000)).catch(() => get(TIMES_URL, parseTimes)(signal));
+const readNext = (signal) => get('api/radar/next', JSON.parse)(AbortSignal.timeout(5000)).catch(() => get(NEXT_TIMES_URL, parseNext)(signal));
+/** Calcul dont vient l'image de cette heure ; 0 si elle est observée. */
+const runOf = (t) => (plan.next && t > plan.seen.at(-1) ? plan.next.run : 0);
 // La lecture réussit seulement si la dernière image arrive aussi. Pas de copie sur l'appareil.
 const times = createSource({
   every: 6 * 60, timeout: 40,
   async load(signal) {
-    const list = await readTimes(signal);
-    const follow = shown === null || shown === ready().at(-1);
-    await fetchImage(list.at(-1), zoom, signal);
-    // Les images sorties de l'heure affichable quittent la mémoire.
-    for (const key of images.keys()) if (!list.includes(timeOf(key))) images.delete(key);
-    if (!timer && (follow || !images.has(keyOf(zoom, shown)))) shown = ready().at(-1) ?? null;
+    // Sans extrapolation, la dernière heure s'affiche quand même.
+    const [seen, coming] = await Promise.all([readTimes(signal), readNext(AbortSignal.any([signal, AbortSignal.timeout(15_000)])).catch(() => null)]);
+    const now = seen.at(-1);
+    // Une extrapolation en retard sur le radar sert encore pour les heures qui restent.
+    const times = now - coming?.run <= OLD ? coming.times.filter((t) => t > now) : [];
+    const fresh = { seen, next: times.length ? { run: coming.run, times } : null };
+    await fetchImage(now, zoom, signal, 0);
+    // Le nouveau calcul remplace l'ancien : ses images à l'écran sont lues avant, sinon l'animation les perdrait.
+    if (fresh.next?.run !== plan.next?.run) {
+      const late = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+      const wanted = timer ? times : times.filter((t) => t === shown);
+      try {
+        if (wanted.length) await fetchImage(now, WIDEST, late, 0);
+        for (const t of wanted) await fetchImage(t, zoom, late, fresh.next.run);
+      } catch { /* l'animation continue avec les images lues */ }
+    }
+    const follow = shown === null || shown === latest();
+    plan = fresh;
+    // Les images sorties des heures affichables quittent la mémoire.
+    const all = [...seen, ...times];
+    for (const key of images.keys()) {
+      const [, t, run] = key.split(' ').map(Number);
+      if (!all.includes(t) || run !== runOf(t)) images.delete(key);
+    }
+    if (!timer && (follow || !images.has(keyOf(zoom, shown)))) shown = latest() ?? null;
     fetchOthers();
-    return list;
+    return seen;
   },
 });
 
@@ -118,7 +143,7 @@ function build() {
   const wider = zoomButton(1, 'M5 12h14', 'Voir une région plus large');
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
-  const button = el('button', { type: 'button', class: 'play' });
+  const button = el('button', { type: 'button', class: 'play' }); // dans la carte, comme le zoom
   const slider = el('input', { type: 'range', min: 0, step: 1 });
   const legend = el('div');
   button.addEventListener('click', () => (line() ? line().toggle() : toggle()));
@@ -137,8 +162,8 @@ function build() {
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
     el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant'))),
     time, status,
-    el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider)),
-    el('div', { class: 'controls' }, button, slider), legend);
+    el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider), button),
+    el('div', { class: 'controls' }, slider), legend);
   loadMap(canvas);
   return { canvas, spinner, closer, wider, time, status, button, slider, legend };
 }
@@ -184,14 +209,16 @@ function frame() {
   if (east - west > 1.5) map.map.fitBounds(NEAR, { duration: still.matches ? 0 : 800 });
 }
 
-const keyOf = (level, t) => `${level} ${t}`;
+const keyOf = (level, t, run = runOf(t)) => `${level} ${t} ${run}`;
 const timeOf = (key) => Number(key.split(' ')[1]);
 /** Heures chargées pour le zoom affiché. */
-const ready = () => [...images.keys()].filter((key) => key.startsWith(`${zoom} `)).map(timeOf).sort((a, b) => a - b);
+const ready = () => [...images.keys()].filter((key) => key.startsWith(`${zoom} `) && key === keyOf(zoom, timeOf(key))).map(timeOf).sort((a, b) => a - b);
+/** Heure de la dernière image observée et chargée. */
+const latest = () => ready().findLast((t) => !runOf(t));
 
 /** Une heure absente ou une image cassée donne une erreur, jamais un blocage. */
-function fetchImage(t, level, signal) {
-  const key = keyOf(level, t);
+function fetchImage(t, level, signal, run = runOf(t)) {
+  const key = keyOf(level, t, run);
   if (images.has(key)) return Promise.resolve();
   if (pending.has(key)) return pending.get(key);
   const reading = new Promise((resolve, reject) => {
@@ -203,10 +230,10 @@ function fetchImage(t, level, signal) {
     image.addEventListener('error', () => {
       if (direct || signal.aborted) return reject(new Error('image illisible'));
       direct = true;
-      image.src = radarUrl(t, VIEWS[level].bbox);
+      image.src = run ? nextUrl(run, t, VIEWS[level].bbox) : radarUrl(t, VIEWS[level].bbox);
     });
     signal.addEventListener('abort', give);
-    image.src = `api/radar/${level}/${t}.png`;
+    image.src = run ? `api/radar/next/${run}/${level}/${t}.png` : `api/radar/${level}/${t}.png`;
   }).finally(() => pending.delete(key));
   pending.set(key, reading);
   return reading;
@@ -231,14 +258,20 @@ async function toggle() {
   const mine = new AbortController();
   loading = mine;
   update();
-  // Une image à la fois, de la plus récente à la plus ancienne : la source interdit les téléchargements en rafale.
-  let misses = 0;
-  for (const t of (times.state.data ?? []).toReversed()) {
-    if (mine.signal.aborted || misses === 2) break; // deux échecs de suite : inutile d'insister
-    const late = setTimeout(() => mine.abort(new Error('délai dépassé')), 20_000);
-    try { await fetchImage(t, zoom, mine.signal); misses = 0; } catch { misses += 1; }
-    clearTimeout(late);
-    update();
+  // Une image à la fois, de la plus récente à la plus ancienne, puis la suite prévue : la source interdit les téléchargements en rafale.
+  const { seen, next } = plan;
+  // La prévision a besoin de la vue la plus large : elle dit où il pleut et où il neige.
+  const parts = [seen.toReversed().map((t) => [t, zoom]), next ? [[seen.at(-1), WIDEST], ...next.times.map((t) => [t, zoom])] : []];
+  for (const part of parts) {
+    let misses = 0;
+    for (const [t, level] of part) {
+      if (mine.signal.aborted || misses === 2) break; // deux échecs de suite : inutile d'insister
+      const late = setTimeout(() => mine.abort(new Error('délai dépassé')), 20_000);
+      try { await fetchImage(t, level, mine.signal); misses = 0; } catch { misses += 1; }
+      clearTimeout(late);
+      update();
+      if (misses && level === WIDEST && level !== zoom) break; // type inconnu : pas de prévision
+    }
   }
   if (loading === mine) loading = null;
   if (!mine.signal.aborted && ready().length > 1 && !still.matches) play();
@@ -320,7 +353,29 @@ function setLayer(id, key, image, box) {
 function setRadar(key, image) {
   if (!map || map.radar === key) return;
   map.radar = key;
-  map.setRadar(image, boxOf(VIEWS[zoom]), timer ? FADE : 0);
+  map.setRadar(image && runOf(shown) ? tinted(image) : image, boxOf(VIEWS[zoom]), timer ? FADE : 0);
+}
+
+function pixels(image) {
+  const canvas = el('canvas', { width: image.naturalWidth, height: image.naturalHeight });
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(image, 0, 0);
+  return { canvas, context, picture: context.getImageData(0, 0, canvas.width, canvas.height) };
+}
+
+/** Image prévue, aux couleurs de la légende. Refaite à chaque affichage : garder chaque copie remplirait la mémoire du téléphone. */
+let types = { key: null, cells: typesOf([], 0) };
+function tinted(image) {
+  const key = keyOf(WIDEST, plan.seen.at(-1));
+  if (types.key !== key && images.has(key)) { // sinon, la répartition précédente sert encore
+    const { picture } = pixels(images.get(key));
+    types = { key, cells: typesOf(picture.data, picture.width) };
+  }
+  const { canvas, context, picture } = pixels(image);
+  const width = (level) => { const [west, , east] = boxOf(VIEWS[level]); return east - west; };
+  tint(picture.data, picture.width, types.cells, width(zoom) / width(WIDEST));
+  context.putImageData(picture, 0, 0);
+  return canvas;
 }
 
 function updateRadar() {
@@ -336,16 +391,20 @@ function updateRadar() {
   ui.time.textContent = shown === null ? (failing ? '–' : '\u00a0') : whenText(shown, now, true);
   setLabel(tr(shown === null ? 'Carte sans image radar' : 'Carte radar autour de Baie-Saint-Paul, {when}', { when: shown && whenText(shown, now) }));
   paint(ui.status, () => {
-    const old = shown !== null && shown === list.at(-1) && now - shown > OLD;
-    const age = shown === null ? '' : tr(old ? 'Image ancienne, prise il y a {age}' : 'Image prise il y a {age}', { age: ageText(now - shown) });
+    const coming = shown !== null && runOf(shown) > 0;
+    const old = shown !== null && shown === latest() && now - shown > OLD;
+    const age = shown === null ? '' : coming ? comingText(shown - now) : tr(old ? 'Image ancienne, prise il y a {age}' : 'Image prise il y a {age}', { age: ageText(now - shown) });
     if (failing) return [trouble(times, 'radar', tr(shown === null ? 'Radar indisponible pour le moment. La carte ne dit rien des précipitations.' : '{age}. Radar injoignable.', { age }))];
     return [el('p', { class: `when${old || zoomFailed ? ' warn' : ''}` }, zoomFailed ? tr('{age}. Radar injoignable.', { age }) : age || '\u00a0')];
   });
   setBusy(Boolean(loading) || (shown === null && !failing), tr('Chargement du radar…'));
-  setButton(Boolean(timer), tr(complete || !still.matches ? 'Animer' : 'Voir la dernière heure'));
+  setButton(Boolean(timer), tr(complete || !still.matches ? 'Animer' : 'Voir les autres images'));
   ui.button.disabled = Boolean(loading) || shown === null;
   setSlider(list, shown, tr('Heure de l’image'));
 }
+
+/** Une prévision de radar peut être déjà passée : la source publie avec quelques minutes de retard. */
+const comingText = (wait) => (wait < 60 ? tr('Prévision, maintenant') : tr('Prévision, dans {age}', { age: ageText(wait) }));
 
 /** Icône seule ; son nom reste lu par un lecteur d'écran et montré au survol. */
 function setButton(playing, action) {

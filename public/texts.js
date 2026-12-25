@@ -280,6 +280,11 @@ export const TEXTS = {
   'Radar indisponible pour le moment. La carte ne dit rien des précipitations.': [
     'Radar unavailable right now. The map says nothing about precipitation.', 'Radar no disponible por ahora. El mapa no dice nada sobre las precipitaciones.'],
   '{age}. Radar injoignable.': ['{age}. Radar unreachable.', '{age}. Radar inaccesible.'],
+  'Prévision, dans {age}': ['Forecast, in {age}', 'Pronóstico, en {age}'],
+  'Prévision, maintenant': ['Forecast, now', 'Pronóstico, ahora'],
+  'La suite de l’animation, jusqu’à environ une heure, est une prévision : Environnement Canada déplace les précipitations déjà détectées. Le type, pluie ou neige, y reste celui de la dernière image au même endroit.': [
+    'The rest of the animation, up to about an hour ahead, is a forecast: Environment Canada moves the precipitation already detected. Its type, rain or snow, stays that of the last image at the same place.',
+    'El resto de la animación, hasta cerca de una hora, es un pronóstico: Environment Canada desplaza las precipitaciones ya detectadas. El tipo, lluvia o nieve, sigue siendo el de la última imagen en el mismo lugar.'],
   'Chargement du radar…': ['Loading the radar…', 'Cargando el radar…'],
   'Agrandir la carte': ['Zoom in', 'Acercar el mapa'],
   'Voir une région plus large': ['Zoom out', 'Alejar el mapa'],
@@ -302,7 +307,7 @@ export const TEXTS = {
   'Fond de carte : Natural Earth. Carte affichée avec MapLibre.': ['Base map: Natural Earth. Map displayed with MapLibre.', 'Mapa base: Natural Earth. Mapa mostrado con MapLibre.'],
   Pause: ['Pause', 'Pausa'],
   Animer: ['Play', 'Animar'],
-  'Voir la dernière heure': ['See the last hour', 'Ver la última hora'],
+  'Voir les autres images': ['Show the other images', 'Ver las otras imágenes'],
 
   // Rivières. Seuils : noms publiés par la Ville, en français seulement.
   'Seuil de veille active': ['Active watch threshold', 'Umbral de vigilancia activa'],
