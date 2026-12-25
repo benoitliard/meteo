@@ -1,5 +1,5 @@
 // Quantités de pluie et de neige. Par heure : le total officiel, réparti selon le modèle HRDPS-WEonG.
-// Par jour : le total officiel, sinon une fourchette tirée de l'ensemble GEPS et du modèle global GDPS.
+// Par jour : le total officiel, sinon l'écart entre quatre modèles mondiaux, lus par notre serveur (src/models.js).
 // Sans DOM : importé aussi par les tests.
 import { lang, labelOf, locale, officialOf, tr } from './lang.js';
 import { createSource, get } from './source.js';
@@ -224,33 +224,20 @@ export function planDays({ issued, days, hours }, values = {}) {
     }
     const temp = (day ?? night).temp;
     const likely = kinds.length === 1 ? kinds[0] : temp !== null && temp <= 1 ? 'snow' : 'rain';
-    return { from, to, chance, amounts: ranges(likely, ...['amount', 'high', 'rain', 'snow'].map((name) => values[`${name} ${to}`])) };
+    return { from, to, chance, amounts: ranges(likely, values[`amounts ${to}`]) };
   });
 }
 
-/**
- * Du scénario médian à un scénario fort : la médiane seule cacherait une tempête possible mais incertaine.
- * Le haut est le plus grand du 90e centile et du modèle global. L'ensemble donne l'eau sans le type : le modèle
- * global la partage, sinon `likely`. 1 mm d'eau fait environ 1 cm de neige.
- */
-function ranges(likely, median, strong, rain, snow) {
-  if (median === undefined || median === null) return [{ kind: likely, value: median, model: true }];
-  const global = { rain: rain ?? 0, snow: snow ?? 0 };
-  const sum = global.rain + global.snow;
-  const amounts = ['rain', 'snow'].map((kind) => {
-    const share = sum >= 1 ? global[kind] / sum : Number(kind === likely);
-    const value = median * share;
-    return { kind, value, high: Math.max(value, (strong ?? 0) * share, global[kind]), model: true };
-  });
+/** Du modèle le plus bas au plus haut. Une seule valeur cacherait leur désaccord, surtout près de 0 °C. */
+function ranges(likely, day) {
+  if (!day) return [{ kind: likely, value: day, model: true }]; // en attente ou inconnue
+  const amounts = ['rain', 'snow'].map((kind) => ({ kind, value: day[kind][0], high: day[kind][1], model: true }));
   const shown = amounts.filter(({ high }) => high >= 1);
   return shown.length ? shown : amounts.filter(({ kind }) => kind === likely);
 }
 
 const ENSEMBLE = {
   chance: 'GEPS.DIAG.24_PRMM.ERGE1', // au moins 1 mm en 24 h
-  amount: 'GEPS.DIAG.24_PRMM.ERC50', // médiane
-  high: 'GEPS.DIAG.24_PRMM.ERC90', // un scénario sur dix dépasse
-  rain: 'GDPS_15km_Rain-Accum24h', snow: 'GDPS_15km_Snow-Accum24h', // modèle global, en mm d'eau
 };
 export function outlookUrl(key) {
   const [name, t] = key.split(' ');
@@ -266,21 +253,23 @@ export const parseOutlook = (text) => {
   return value;
 };
 
-/** Valeurs de l'ensemble que le bulletin ne donne pas. */
+/** Valeurs des modèles que le bulletin ne donne pas. */
 export const needed = (city) => planDays(city).flatMap(({ to, chance, amounts }) => [
-  ...(chance.model ? [`chance ${to}`] : []), ...(amounts.some(({ model }) => model) ? ['amount', 'high', 'rain', 'snow'].map((name) => `${name} ${to}`) : [])]);
+  ...(chance.model ? [`chance ${to}`] : []), ...(amounts.some(({ model }) => model) ? [`amounts ${to}`] : [])]);
 
 /** `wanted()` rend le bulletin affiché, ou null. Seules les valeurs que le bulletin ne donne pas sont lues.
  * La source est lente : `onValue` est appelé à chaque valeur reçue. */
-export function createOutlook(wanted, onValue = () => {}, options = {}, fetcher = undefined, relay = async () => null) {
+export function createOutlook(wanted, onValue = () => {}, options = {}, fetcher = undefined, relay = async () => null, models = async () => null) {
   let partial = {}; // gardé après un échec : rien n'est lu deux fois
   const source = createSource({
-    key: 'ec-jours-v2', every: HOUR / 2, timeout: 60, // notre serveur suit les nouveaux calculs
+    key: 'ec-jours-v3', every: HOUR / 2, timeout: 60, // notre serveur suit les nouveaux calculs
     async load(signal) {
       const city = wanted();
       const mine = partial;
       if (city) Object.assign(mine, (await relay().catch(() => null))?.days);
-      const queue = city ? needed(city).filter((key) => !(key in mine)) : [];
+      if (city) Object.assign(mine, await models().catch(() => null));
+      const missing = () => (city ? needed(city).filter((key) => !(key in mine)) : []);
+      const queue = missing().filter((key) => key.startsWith('chance '));
       const reader = async () => {
         while (queue.length) {
           const key = queue.shift();
@@ -289,6 +278,7 @@ export function createOutlook(wanted, onValue = () => {}, options = {}, fetcher 
         }
       };
       await Promise.all(Array.from({ length: TOGETHER }, reader));
+      if (missing().length) throw new Error('quantités des modèles absentes'); // seul notre serveur les lit
       partial = {};
       return mine;
     },

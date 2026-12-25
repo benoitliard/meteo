@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createAmounts, createOutlook, keysFor, planHour } from '../public/amounts.js';
+import { createAmounts, createOutlook, keysFor, needed, planHour } from '../public/amounts.js';
 import { parseCity } from '../public/ec.js';
 import { createAppServer } from '../src/app.js';
 import { createForecast } from '../src/forecast.js';
@@ -72,9 +72,10 @@ test('lit tout par le Worker, une seule fois, puis le sert à l’app', async ()
   await amounts.warm();
   for (let i = 0; i < 40 && groups.flat().some((key) => !(key in amounts.valuesFor(CITY.issued))); i++) await amounts.reload();
   assert.ok(groups.flat().every((key) => key in amounts.valuesFor(CITY.issued)));
-  const outlook = createOutlook(() => CITY, () => {}, { storage: null }, direct, async () => ready);
+  const outlook = createOutlook(() => CITY, () => {}, { storage: null }, direct, async () => ready,
+    async () => Object.fromEntries(needed(CITY).filter((key) => key.startsWith('amounts ')).map((key) => [key, null])));
   await outlook.warm();
-  assert.equal(Object.keys(outlook.state.data).length, 24);
+  assert.equal(Object.keys(outlook.state.data).length, 9); // quatre probabilités, cinq journées de quantités
 });
 
 test('une extrapolation refusée laisse le radar intact, et un vieux calcul n’est plus servi', async () => {
@@ -119,7 +120,7 @@ test('une panne : rien d’inventé, et l’app revient à la source', async () 
   const source = createOutlook(() => CITY, () => {}, { storage: null }, async () => { direct += 1; return new Response('{"features":[{"properties":{"value":2}}]}'); },
     async () => { throw new Error('404'); });
   await source.warm();
-  assert.equal(direct, 24);
+  assert.equal(direct, 4); // les probabilités ; les quantités passent par notre serveur
 });
 
 test('un nouveau calcul remplace l’ancien d’un coup, moins de 15 minutes après sa sortie', async () => {
@@ -141,7 +142,7 @@ test('un nouveau calcul remplace l’ancien d’un coup, moins de 15 minutes apr
 
   run = '2026-12-24T12:00:00Z';
   wait(600);
-  left = 6; // panne au milieu du nouveau calcul
+  left = 2; // panne au milieu du nouveau calcul
   await forecast.refresh();
   assert.deepEqual(values(), new Set([3]));
   left = Infinity;

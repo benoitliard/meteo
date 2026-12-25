@@ -7,6 +7,7 @@
   --page: #fff; --ink: #14202b; --soft: #566370; --line: #d5dbe0; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */
   --alert: #ffd23c; --on-alert: #14202b; --danger: #b3261e; --on-danger: #fff;
   --sea: #dcebf6; --shore: #566370;
+  --road-clear: #18a295; --road-partly: #f3ca49; --road-covered: #f07f2e; --road-closed: #d3222a; --road-unknown: #8a97a2;
   --tier-none: #bdccd4; --tier-green: #18a295; --tier-yellow: #12766f; --tier-orange: #f3ca49; --tier-red: #fc5854; /* couleurs du cadran de la Ville ; ses classes « yellow » et « orange » s’affichent en vert foncé et en jaune */
 }
 @media (prefers-color-scheme: dark) {
@@ -136,6 +137,7 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; margin
 .days details:first-child { border: 0; }
 .days summary { display: grid; grid-template-columns: 88px 24px 1fr 40px 40px; gap: 10px; align-items: center; min-height: 50px; padding: 4px 0; line-height: 1.2; list-style: none; }
 .days summary::-webkit-details-marker { display: none; }
+@media (max-width: 350px) { #sky .icon { width: 60px; height: 60px; } .days summary { grid-template-columns: 82px 22px 1fr 32px 32px; gap: 6px; } }
 .days .icon { width: 24px; height: 24px; }
 .days .short { font-size: 16px; color: var(--soft); }
 .days .high, .days .low { text-align: end; }
@@ -277,6 +279,25 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .legend div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
 .legend dt { color: var(--soft); }
 .legend i { display: inline-block; width: 22px; height: 14px; margin-inline-end: 2px; vertical-align: -2px; }
+
+/* Routes */
+.roads li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.roads li > i { height: 8px; margin-top: 8px; }
+.roads p { font-size: 16px; }
+.roads .when { font-size: 15px; }
+.roads .lines { white-space: pre-line; }
+.roads a { display: flex; align-items: center; min-height: 44px; margin: -10px 0; }
+.picked { border-bottom: 1px solid var(--line); }
+.road-clear, .road-partly, .road-covered, .road-unknown, .road-closed { border-radius: 4px; }
+.road-clear { background: var(--road-clear); }
+.road-partly { background: var(--road-partly); }
+.road-covered { background: var(--road-covered); }
+.road-closed { background: var(--road-closed); }
+.road-unknown { background: var(--road-unknown); }
+.keys i[class^=road-] { width: 22px; height: 8px; vertical-align: 1px; }
+.keys .road-dim { background: repeating-linear-gradient(90deg, var(--ink) 0 4px, transparent 4px 8px) center / 100% 2px no-repeat; }
+#radar-card .keys { margin-top: 18px; }
+#radar-card .source { margin-top: 18px; }
 
 /* Bulle d'info et menu. Sans popover, le texte reste dans la page. */
 .panel { width: auto; color: var(--ink); background: var(--page); border: 0; }

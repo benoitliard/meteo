@@ -27,7 +27,7 @@ const amounts = createAmounts(() => {
   const hours = forecast.hours.slice(0, reach);
   return { issued: forecast.issued, groups: hours.map((hour) => keysFor(hour, planHour(hour, forecast.precipitation ?? []))) };
 }, {}, undefined, relay);
-const outlook = createOutlook(() => upcoming(city.state.data, seconds()), () => drawForecast(), {}, undefined, relay);
+const outlook = createOutlook(() => upcoming(city.state.data, seconds()), () => drawForecast(), {}, undefined, relay, () => get('api/models', JSON.parse)(AbortSignal.timeout(5000)));
 const drawForecast = () => paint($('forecast'), () => forecastCard(upcoming(city.state.data, seconds()), seconds()));
 function look() {
   const box = document.querySelector('.hours');
@@ -166,12 +166,12 @@ function amountNote(plans, parts) {
   return notes.length ? [el('p', { class: 'when note' }, notes.join(' '))] : [];
 }
 
-/** Pluie, neige et probabilité de chaque jour. « ~ » : ensemble de modèles. « – » : quantité non publiée. */
+/** Pluie, neige et probabilité de chaque jour. « ~ » : modèles. « – » : quantité non publiée. */
 function dayChart(forecast) {
   const days = planDays(forecast, outlook.values());
   const waits = !outlook.state.failing;
   const top = { mm: 10, cm: 5 };
-  for (const { kind, value, high } of days.flatMap(({ amounts }) => amounts)) if (value) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value, high ?? 0);
+  for (const { kind, value, high } of days.flatMap(({ amounts }) => amounts)) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value ?? 0, high ?? 0);
   const text = ({ value, model }, format) => (value === undefined && waits ? '…' : value === null || value === undefined ? '–' : `${model ? '~' : ''}${format(value)}`);
   const size = (value) => (value >= 10 ? number(value) : value < 0.1 ? '0' : number(value, value % 1 ? 1 : 0));
   const tall = (kind, value) => (value >= 0.1 ? Math.max(2, (value / top[KINDS[kind][2]]) * 56).toFixed(1) : 0);
@@ -189,9 +189,10 @@ function dayChart(forecast) {
     el('p', { class: 'when note keys' }, el('span', {}, el('i', { class: 'rain' }), tr('pluie (mm)')), ' ', el('span', {}, el('i', { class: 'snow' }), tr('neige (cm)')), ' ', el('span', {}, tr('% : probabilité de précipitations'))),
     el('p', { class: 'when note' }, [
       days.some(({ amounts }) => amounts.some(({ value, model }) => value && !model)) && tr('Quantités du bulletin officiel : milieu de la fourchette, jour et nuit.'),
-      all.some(({ model }) => model) && tr('« ~ » : modèles, sans total officiel. Du scénario médian à un scénario fort, en pointillé. Probabilité d’au moins 1 mm en 24 h.'),
+      all.some(({ model }) => model) && tr('« ~ » : modèles, sans total officiel. Du modèle le plus bas au plus haut, en pointillé : un grand écart veut dire que la prévision est incertaine. Probabilité d’au moins 1 mm en 24 h.'),
       all.some(({ value }) => value === null || (value === undefined && !waits)) && tr('« – » : valeur inconnue.'),
-    ].filter(Boolean).join(' ')),
+    ].filter(Boolean).join(' '),
+    ...(days.some(({ amounts }) => amounts.some(({ model, value }) => model && value !== null && value !== undefined)) ? [' ', el('a', { href: 'https://open-meteo.com/', rel: 'noopener' }, tr('Quantités des modèles : Open-Meteo'))] : [])),
   ];
 }
 

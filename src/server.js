@@ -4,8 +4,10 @@ import { createAppServer } from './app.js';
 import { createCurrents } from './currents.js';
 import { createForecast } from './forecast.js';
 import { createIngestServer } from './ingest.js';
+import { createModels } from './models.js';
 import { createPush } from './push.js';
 import { createRivers } from './rivers.js';
+import { createRoads } from './roads.js';
 import { createTides } from './tides.js';
 import { createWater } from './water.js';
 
@@ -14,7 +16,9 @@ const store = openStore(config.dbPath);
 const push = config.appUrl ? createPush(store, config.appUrl) : null;
 const forecast = createForecast({ worker: config.riversUrl });
 const currents = createCurrents();
-const app = createAppServer(config, store, console, push, forecast, currents);
+const roads = createRoads();
+const models = createModels();
+const app = createAppServer(config, store, console, push, forecast, currents, roads, models);
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
@@ -25,8 +29,9 @@ ingest.listen(config.ingestPort, config.ingestHost, () => console.log(
   `Réception : ${config.tlsCert ? 'https' : 'http'}://${config.ingestHost}:${config.ingestPort}`
   + ` (retransmission à AcuRite : ${config.forward ? 'oui' : 'non'})`));
 if (config.rivers) rivers.start();
-if (config.tides) { tides.start(); water.start(); currents.start(); }
+if (config.tides) { tides.start(); water.start(); currents.start(); roads.start(); }
 forecast.start();
+models.start();
 
 // Une source externe ne doit jamais arrêter la réception du hub.
 process.on('unhandledRejection', (error) => console.error('Erreur non gérée :', error));
@@ -37,7 +42,9 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     tides.stop();
     water.stop();
     currents.stop();
+    roads.stop();
     forecast.stop();
+    models.stop();
     app.close();
     ingest.close();
     store.close();

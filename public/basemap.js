@@ -1,5 +1,6 @@
 // Carte MapLibre GL JS (https://maplibre.org, licence BSD-3-Clause : maplibre-LICENSE.txt), servie par ce site.
 // Rivage, lacs, rivières et limites : Natural Earth 1:10m (https://www.naturalearthdata.com), domaine public.
+import { iconPath } from './chart.js';
 import { FLOW_BOX } from './flow.js';
 import { PLACES, VIEWS, boxOf, cornersOf } from './map.js';
 import { tr } from './lang.js';
@@ -15,8 +16,32 @@ const COLORS = [
   ['sea', 'background-color', '--sea'], ['land', 'fill-color', '--page'], ['lake', 'fill-color', '--sea'],
   ['river', 'line-color', '--shore'], ['border', 'line-color', '--shore'], ['shore', 'line-color', '--shore'],
   ['places', 'circle-color', '--ink'], ['places', 'circle-stroke-color', '--page'],
+  ['road-case', 'line-color', '--page'], ['road-dim', 'line-color', '--ink'],
   ['names', 'text-color', '--ink'], ['names', 'text-halo-color', '--page'],
 ];
+
+/** Couleurs des routes, les mêmes que dans la liste (style.css). */
+const roadColor = () => ['match', ['get', 'state'], ...['clear', 'partly', 'covered'].flatMap((name) => [name, css(`--road-${name}`)]), css('--road-unknown')];
+
+/** Repère carré, lisible sur les deux thèmes. */
+function pin(name, paper, ink) {
+  const side = 52;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = side;
+  const context = canvas.getContext('2d');
+  context.fillStyle = paper;
+  context.strokeStyle = ink;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.roundRect(2, 2, side - 4, side - 4, 12);
+  context.fill();
+  context.stroke();
+  context.translate(10, 10);
+  context.scale(32 / 24, 32 / 24);
+  Object.assign(context, { lineWidth: 2.2, lineCap: 'round', lineJoin: 'round' });
+  context.stroke(new Path2D(iconPath(name)));
+  return context.getImageData(0, 0, side, side);
+}
 
 function style() {
   const only = (kind) => ['==', ['get', 'kind'], kind];
@@ -31,12 +56,18 @@ function style() {
     { id: 'river', type: 'line', source: 'land', filter: only('river'), minzoom: 6.5, paint: { 'line-width': 0.7, 'line-opacity': 0.6 } },
     { id: 'border', type: 'line', source: 'land', filter: only('border'), paint: { 'line-width': 1, 'line-dasharray': [4, 3] } },
     { id: 'shore', type: 'line', source: 'land', filter: ['in', ['get', 'kind'], ['literal', ['land', 'lake']]], paint: { 'line-width': 1 } },
+    { id: 'road-case', type: 'line', source: 'roads', filter: ['in', ['get', 'kind'], ['literal', ['road', 'closed']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 9 } },
+    { id: 'road', type: 'line', source: 'roads', filter: only('road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 5.5, 'line-color': roadColor() } },
+    { id: 'road-dim', type: 'line', source: 'roads', filter: ['all', only('road'), ['get', 'dim']], paint: { 'line-width': 2, 'line-dasharray': [2, 3] } },
+    { id: 'road-closed', type: 'line', source: 'roads', filter: only('closed'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 5.5, 'line-color': css('--road-closed') } },
     { id: 'places', type: 'circle', source: 'places', filter: ['any', ['<', ['get', 'rank'], 9], ['>=', ['zoom'], 6]],
       paint: { 'circle-radius': ['case', ['==', ['get', 'rank'], 0], 5, 3], 'circle-stroke-width': 1.5 } },
     { id: 'names', type: 'symbol', source: 'places', layout: {
       'text-field': ['get', 'name'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 15, 'symbol-sort-key': ['get', 'rank'],
-      'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.6, 'text-justify': 'auto',
+      'text-variable-anchor': ['left', 'right', 'top', 'bottom', 'top-left', 'bottom-left', 'top-right', 'bottom-right'], 'text-radial-offset': 0.6, 'text-justify': 'auto',
     }, paint: { 'text-halo-width': 2 } },
+    { id: 'road-pins', type: 'symbol', source: 'roads', filter: ['in', ['get', 'kind'], ['literal', ['camera', 'note']]],
+      layout: { 'icon-image': ['get', 'kind'], 'icon-size': 0.72, 'icon-padding': 0, 'icon-allow-overlap': true, 'symbol-sort-key': ['match', ['get', 'kind'], 'note', 1, 0] } },
   ];
   for (const [id, property, name] of COLORS) (layers.find((layer) => layer.id === id).paint ??= {})[property] = css(name);
   return {
@@ -47,6 +78,7 @@ function style() {
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       current: { type: 'image', coordinates: cornersOf(FLOW_BOX) },
+      roads: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       radar: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
       'radar-next': { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
     },
@@ -66,6 +98,8 @@ export async function createMap(container) {
   map.keyboard.disableRotation();
   map.on('error', ({ error }) => console.warn('Carte :', error));
   await new Promise((resolve) => { map.once('load', resolve); });
+  map.addImage('camera', pin('camera', '#14202b', '#ffffff'), { pixelRatio: 2 });
+  map.addImage('note', pin('alert', '#ffd23c', '#14202b'), { pixelRatio: 2 });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, css(name));
   });
@@ -89,6 +123,14 @@ export async function createMap(container) {
         map.setPaintProperty(id, 'raster-opacity', opacity);
       }
       map.setLayoutProperty(front, 'visibility', 'visible');
+    },
+    /** Routes, caméras et avertissements (roads.js). Sans donnée, tout disparaît. */
+    setRoads(data) { map.getSource('roads').setData(data ?? { type: 'FeatureCollection', features: [] }); },
+    /** Clés de ce qui est sous le doigt : d'abord les repères, sinon les routes. */
+    roadsAt({ x, y }) {
+      const under = (reach, layers) => [...new Set(map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers }).map(({ properties }) => properties.key))];
+      const pins = under(8, ['road-pins']);
+      return pins.length ? pins : under(14, ['road', 'road-closed']);
     },
     /** [ouest, sud, est, nord] visible */
     view: () => map.getBounds().toArray().flat(),

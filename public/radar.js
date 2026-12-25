@@ -1,4 +1,4 @@
-// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent prévu (48 h) ou le courant prévu du fleuve.
+// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent prévu (48 h), le courant prévu du fleuve ou l'état des routes.
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
 import { POINT } from './current.js';
@@ -8,6 +8,8 @@ import { ageText, directionName, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
+import { pickedPart, roadsPanel, summary } from './roadpanel.js';
+import { ROADS_BOX, ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
 import { createFlow, createWind } from './windmap.js';
@@ -31,7 +33,7 @@ const LEGEND = [
 const images = new Map(); // « zoom heure calcul » -> <img> chargée ; en mémoire seulement. Calcul 0 : image observée.
 let plan = { seen: [], next: null }; // heures observées, puis extrapolation { run, times } ou null
 const pending = new Map(); // même clé -> lecture en cours
-let mode = 'radar'; // ou une clé de FORECASTS
+let mode = 'radar'; // ou « roads », ou une clé de FORECASTS
 const WIDEST = VIEWS.length - 1;
 let zoom = 0; // rang dans VIEWS de l'image radar affichée
 let zoomFailed = false;
@@ -41,8 +43,11 @@ let loading = null; // AbortController du chargement demandé : l'heure ou un au
 let ui = null;
 let map = null; // carte prête
 let mapFailed = false;
-let framed = false; // la carte s'est déjà approchée du fleuve
+const framed = new Set(); // couches dont la carte s'est déjà approchée
+let picked = []; // routes, caméras ou avertissements touchés sur la carte
 const NEAR = [-70.85, 47.18, -70.05, 47.66]; // le fleuve entre Petite-Rivière-Saint-François et Saint-Irénée
+
+const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roads', parseRoads) });
 
 const redraw = (name) => () => { if (mode === name) update(); };
 /** Couches prévues, lues heure par heure de la même façon. `point` : lieu dont la valeur est écrite. */
@@ -71,7 +76,7 @@ const FORECASTS = {
 };
 for (const layer of Object.values(FORECASTS)) layer.home = layer.point;
 const line = () => FORECASTS[mode]?.line;
-const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); };
+const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); };
 
 // Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
 const readRelay = get('api/radar', (text) => {
@@ -118,6 +123,7 @@ const times = createSource({
 });
 
 const view = createView([times], update);
+roads.subscribe(() => { if (visible && mode === 'roads') update(); });
 const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
@@ -146,6 +152,9 @@ function build() {
   const button = el('button', { type: 'button', class: 'play' }); // dans la carte, comme le zoom
   const slider = el('input', { type: 'range', min: 0, step: 1 });
   const legend = el('div');
+  const controls = el('div', { class: 'controls' }, slider);
+  const found = el('div', { role: 'status' }); // ce qui est touché sur la carte
+  const list = el('div');
   button.addEventListener('click', () => (line() ? line().toggle() : toggle()));
   slider.addEventListener('input', () => {
     if (line()) { line().choose(line().times()[slider.value]); return; }
@@ -160,12 +169,12 @@ function build() {
     return el('label', {}, input, el('span', {}, text));
   };
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
-    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant'))),
+    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant')), layer('roads', tr('Routes'))),
     time, status,
     el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider), button),
-    el('div', { class: 'controls' }, slider), legend);
+    controls, legend, found, list);
   loadMap(canvas);
-  return { canvas, spinner, closer, wider, time, status, button, slider, legend };
+  return { canvas, spinner, closer, wider, time, status, button, slider, controls, legend, found, list };
 }
 
 /** La bibliothèque de carte pèse lourd : elle est lue à la première ouverture de l'onglet. */
@@ -176,7 +185,8 @@ async function loadMap(container) {
     const particles = createParticles(ready.map);
     const label = el('div', { class: 'wind-pin' });
     const pin = new ready.Marker({ element: label, anchor: 'bottom' }).setLngLat(HOME);
-    ready.map.on('click', ({ lngLat }) => {
+    ready.map.on('click', ({ lngLat, point }) => {
+      if (mode === 'roads') { picked = map.roadsAt(point); update(); return; }
       if (!line()) return;
       FORECASTS[mode].point = [lngLat.lng, lngLat.lat];
       update();
@@ -201,12 +211,13 @@ function changeMode(name) {
   update();
 }
 
-/** Le fleuve est mince : à la première ouverture du courant, la carte s'en approche. */
+/** Le fleuve est mince et les routes sont courtes : à la première ouverture de ces couches, la carte s'en approche. */
 function frame() {
-  if (!map || mode !== 'current' || framed) return;
-  framed = true;
+  const box = { current: NEAR, roads: ROADS_BOX }[mode];
+  if (!map || !box || framed.has(mode)) return;
+  framed.add(mode);
   const [west, , east] = map.view();
-  if (east - west > 1.5) map.map.fitBounds(NEAR, { duration: still.matches ? 0 : 800 });
+  if (mode === 'roads' || east - west > 1.5) map.map.fitBounds(box, { duration: still.matches ? 0 : 800 });
 }
 
 const keyOf = (level, t, run = runOf(t)) => `${level} ${t} ${run}`;
@@ -325,7 +336,11 @@ function halt() {
 
 function update() {
   if (!ui) return;
-  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(line() ? scaleLegend(FORECASTS[mode]) : radarLegend()); }
+  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
+  const onRoads = mode === 'roads';
+  for (const node of [ui.button, ui.controls]) node.hidden = onRoads;
+  for (const node of [ui.found, ui.list]) node.hidden = !onRoads;
+  if (!onRoads) setRoads(null, null);
   if (map) {
     ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
     // La région entière est visible : la carte ne s'éloigne plus.
@@ -333,7 +348,7 @@ function update() {
     const [minWest, , maxEast] = boxOf(VIEWS.at(-1));
     ui.wider.disabled = east - west >= (maxEast - minWest) * 0.99;
   } else ui.closer.disabled = ui.wider.disabled = true;
-  if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
+  if (onRoads) updateRoads(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
 }
 
 function setBusy(busy, text) {
@@ -354,6 +369,40 @@ function setRadar(key, image) {
   if (!map || map.radar === key) return;
   map.radar = key;
   map.setRadar(image && runOf(shown) ? tinted(image) : image, boxOf(VIEWS[zoom]), timer ? FADE : 0);
+}
+
+/** Ne redonne les routes à la carte que si elles changent. */
+function setRoads(key, data) {
+  if (!map || (map.roads ?? null) === key) return;
+  map.roads = key;
+  map.setRoads(data);
+}
+
+function updateRoads() {
+  const now = seconds();
+  const { data, failing, loading } = roads.state;
+  const view = roadsNow(data, now);
+  const { segments } = view;
+  const read = segments && data.segments.at;
+  setRadar(null);
+  for (const name of Object.keys(FORECASTS)) setLayer(name, null, () => null);
+  map?.particles.show(null);
+  map?.pin.remove();
+  const drawn = roadFeatures(view);
+  setRoads(JSON.stringify(drawn), drawn);
+
+  ui.time.textContent = read ? whenText(read, now, true) : failing ? '–' : '\u00a0';
+  setLabel(tr('Carte des routes de Charlevoix'));
+  paint(ui.status, () => {
+    if (!data) return [failing ? trouble(roads, 'routes', tr('État des routes indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
+    const old = read && now - read > ROADS_OLD;
+    return [el('p', { class: 'wind-now' }, summary(view)),
+      failing ? trouble(roads, 'routes', tr('État des routes injoignable.'))
+        : el('p', { class: `when${old ? ' warn' : ''}` }, read ? tr('Québec 511, lu il y a {age}', { age: ageText(now - read) }) : 'Québec 511')];
+  });
+  paint(ui.found, () => (data ? pickedPart(view, picked, now) : []));
+  paint(ui.list, () => (data ? roadsPanel(view, now) : []));
+  setBusy(!data && !failing && loading, tr('Chargement des routes…'));
 }
 
 function pixels(image) {

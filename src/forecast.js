@@ -35,7 +35,7 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
 
   let hourly = { issued: null, run: null, values: {} };
   // Un modèle publie un calcul environ toutes les 12 h. Le cache dure jusqu'au suivant, jamais plus.
-  const models = [['chance', 'amount', 'high'], ['rain', 'snow']].map((names) => ({ names, current: null, next: null, checked: -Infinity }));
+  const models = [['chance']].map((names) => ({ names, current: null, next: null, checked: -Infinity }));
   async function readDay(key) {
     const body = await text(outlookUrl(key));
     return { value: parseOutlook(body), run: /"dim_reference_time"\s*:\s*"([^"]+)"/.exec(body)?.[1] ?? null };
@@ -70,7 +70,6 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
     const { issued } = city;
 
     const wanted = needed(city);
-    // Un modèle en panne ne bloque pas l'autre.
     const days = (async () => {
       let failure = null;
       for (const model of models) await refreshModel(model, wanted).catch((error) => { failure = error; });
