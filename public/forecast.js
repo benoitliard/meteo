@@ -185,8 +185,9 @@ function dayRow({ day, night }) {
       el('span', { class: 'name' }, main.name),
       skyGlyph(main.sky),
       el('span', { class: 'short' }, main.short ?? ''),
-      el('b', { class: 'high' }, degrees(main.temp)),
-      day && night ? el('span', { class: 'low' }, el('span', { class: 'sr' }, tr('nuit ')), degrees(night.temp)) : el('span')),
+      // En soirée, le bulletin commence par une nuit seule ; il finit par un jour sans sa nuit.
+      day ? el('b', { class: 'high' }, degrees(day.temp)) : el('span', { class: 'high none', 'aria-hidden': 'true' }, '–'),
+      night ? el('span', { class: 'low' }, el('span', { class: 'sr' }, tr('nuit ')), degrees(night.temp)) : el('span', { class: 'low', 'aria-hidden': 'true' }, '–')),
     el('p', officialText, main.text),
     ...(day && night ? [el('p', {}, el('strong', {}, tr('{name} : ', { name: night.name })), el('span', officialText, night.text))] : []));
 }

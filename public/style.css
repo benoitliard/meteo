@@ -138,7 +138,7 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; margin
 .days .icon { width: 24px; height: 24px; }
 .days .short { font-size: 16px; color: var(--soft); }
 .days .high, .days .low { text-align: end; }
-.days .low { color: var(--soft); }
+.days .low, .days .none { color: var(--soft); }
 .days p { padding-bottom: 12px; font-size: 16px; }
 
 /* Relevé et graphiques */
