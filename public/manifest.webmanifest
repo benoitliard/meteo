@@ -1,6 +1,6 @@
 {
-  "name": "Météo Baie-Saint-Paul",
-  "short_name": "Météo",
+  "name": "Météo BSP",
+  "short_name": "Météo BSP",
   "lang": "fr",
   "description": "Station locale, prévisions, radar, rivières et marées à Baie-Saint-Paul",
   "id": "./",
