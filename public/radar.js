@@ -171,7 +171,7 @@ function build() {
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
     el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant')), layer('roads', tr('Routes'))),
     time, status,
-    el('div', { class: 'map-box' }, canvas, spinner, el('div', { class: 'zoom' }, closer, wider), button),
+    el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider)),
     controls, legend, keys, all);
   loadMap(canvas);
   return { canvas, spinner, closer, wider, time, status, button, slider, controls, legend, keys, list, all };

@@ -61,17 +61,17 @@ function drawSun(now) {
     const moon = moonAt(now);
     const index = airNow(air.state.data, now);
     const rows = [
-      row(icon('air'), tr('Qualité de l’air'), index === null ? (air.state.failing || air.state.data ? '–' : '…') : `~${index > 10 ? '10+' : index}`,
-        ...(index === null ? [] : [tr(airRisk(index)), [`${tr('estimation')} `, el('a', { href: 'https://open-meteo.com/', rel: 'noopener' }, 'Open-Meteo')]])),
       row(el('svg', { class: 'icon moon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('circle', { cx: 12, cy: 12, r: 9.5 }), el('path', { d: moonPath(moon.angle) })),
         tr('Lune'), `${number(moon.lit * 100)} %`, tr(moon.phase), ...(moon.phase === 'Pleine lune' ? [] : [tr('pleine le {day}', { day: monthDay(moon.full) })])),
+      row(icon('air'), tr('Qualité de l’air'), index === null ? (air.state.failing || air.state.data ? '–' : '…') : `~${index > 10 ? '10+' : index}`,
+        ...(index === null ? [] : [tr(airRisk(index)), [`${tr('estimation')} `, el('a', { href: 'https://open-meteo.com/', rel: 'noopener' }, 'Open-Meteo')]])),
     ];
     if (!sun) return rows;
     const today = new Date(sun.rise * 1000).toDateString() === new Date(now * 1000).toDateString();
     const length = Math.round((sun.set - sun.rise) / 60);
     return [
-      row(skyGlyph('sunrise'), tr('Lever du soleil'), clock(sun.rise), today ? tr('aujourd’hui') : dayName(sun.rise)),
-      row(skyGlyph('sunset'), tr('Coucher du soleil'), clock(sun.set), tr('{h} h {m} min de jour', { h: Math.floor(length / 60), m: length % 60 })),
+      row(skyGlyph('sunrise'), today ? tr('Lever du soleil') : `${tr('Lever du soleil')}, ${dayName(sun.rise)}`, clock(sun.rise),
+        tr('coucher à {time}', { time: clock(sun.set) }), tr('{h} h {m} min de jour', { h: Math.floor(length / 60), m: length % 60 })),
       ...rows,
     ];
   });
