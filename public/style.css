@@ -100,7 +100,12 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; margin
 :is(#tiles, #sun) dd { grid-column: 2; line-height: 1.25; }
 :is(#tiles, #sun) dd b { font-size: 21px; }
 :is(#tiles, #sun) dd span { display: block; min-height: 1.25em; font-size: 15px; color: var(--soft); }
-#sun div { border-top: 0; }
+#sun div { align-content: start; }
+#sun div:nth-child(-n+2) { border-top: 0; }
+/* Claire du côté éclairé, dans les deux thèmes. */
+.moon circle { fill: #3a4652; stroke: var(--soft); }
+.moon path { fill: #f6ebc4; stroke: none; }
+#sun a { white-space: nowrap; }
 
 /* Prévisions */
 .totals { margin-bottom: 14px; font-size: 16px; }
@@ -335,7 +340,9 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
   .band, a.doubt, .hours { margin-inline: 0; }
   .map-box { margin-inline: 0; }
   .hours { padding-inline: 0; }
-  :is(#tiles, #sun) { grid-template-columns: repeat(3, 1fr); }
+  #tiles { grid-template-columns: repeat(3, 1fr); }
+  #sun { grid-template-columns: repeat(4, auto); column-gap: 20px; }
+  #sun div { border-top: 0; }
   #cameras { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 720px) { .band, a.doubt { padding-inline: 16px; } }

@@ -1,5 +1,6 @@
 import { loadConfig } from './config.js';
 import { openStore } from './db.js';
+import { createAir } from './air.js';
 import { createAppServer } from './app.js';
 import { createCurrents } from './currents.js';
 import { createForecast } from './forecast.js';
@@ -18,7 +19,8 @@ const forecast = createForecast({ worker: config.riversUrl });
 const currents = createCurrents();
 const roads = createRoads();
 const models = createModels();
-const app = createAppServer(config, store, console, push, forecast, currents, roads, models);
+const air = createAir();
+const app = createAppServer(config, store, console, push, forecast, currents, roads, models, air);
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
@@ -32,6 +34,7 @@ if (config.rivers) rivers.start();
 if (config.tides) { tides.start(); water.start(); currents.start(); roads.start(); }
 forecast.start();
 models.start();
+air.start();
 
 // Une source externe ne doit jamais arrêter la réception du hub.
 process.on('unhandledRejection', (error) => console.error('Erreur non gérée :', error));
@@ -45,6 +48,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     roads.stop();
     forecast.stop();
     models.stop();
+    air.stop();
     app.close();
     ingest.close();
     store.close();

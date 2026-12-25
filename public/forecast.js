@@ -1,12 +1,13 @@
 // Prévisions et avis officiels d'Environnement Canada, dans l'onglet Météo. Deux sources, deux blocs.
 import { KINDS, amountsAt, createAmounts, createOutlook, keysFor, planDays, planHour } from './amounts.js';
 import { createView, paint, retryButton, trouble, waiting, warmer } from './block.js';
-import { el, skyGlyph } from './chart.js';
+import { el, icon, skyGlyph } from './chart.js';
 import { city } from './city.js';
 import { ALERTS_URL, activeAlerts, parseAlerts, upcoming, verified } from './ec.js';
-import { clock, dayName, hourText, number, weekday, whenText } from './format.js';
+import { clock, dayName, hourText, monthDay, number, weekday, whenText } from './format.js';
 import { lang, officialText, tr } from './lang.js';
 import { rainSince, readings } from './readings.js';
+import { airNow, airRisk, moonAt, moonPath, parseAirView } from './sky.js';
 import { createSource, get } from './source.js';
 
 const OFFICIAL = tr('https://meteo.gc.ca/fr/location/index.html?coords=47.44,-70.51');
@@ -16,6 +17,7 @@ const degrees = (v) => (v === null ? '–' : `${number(v)}°`);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const alerts = createSource({ key: `ec-avis-v3-${lang}`, load: get(ALERTS_URL, parseAlerts), every: 5 * 60 });
+const air = createSource({ key: 'air-v1', load: get('api/air', parseAirView), every: 30 * 60 });
 
 const COLUMN = 58; // px par heure
 let reach = 0; // heures déjà vues : les quantités suivantes attendent le défilement
@@ -39,7 +41,7 @@ $('forecast').addEventListener('scroll', look, true);
 
 export const warm = warmer(city, alerts);
 export const first = Promise.all([city.first, alerts.first]);
-export const show = createView([city, alerts, amounts, outlook], () => {
+export const show = createView([city, alerts, amounts, outlook, air], () => {
   const now = seconds();
   const shown = activeAlerts(alerts.state.data, now);
   paint($('ec-alerts'), () => shown.map((alert) => alertCard(alert, now)));
@@ -50,18 +52,27 @@ export const show = createView([city, alerts, amounts, outlook], () => {
   outlook.want();
 }, [readings]);
 
-/** Lever et coucher du soleil, avec leur jour : le soir, le bulletin peut déjà donner ceux du lendemain. */
+/** Soleil, lune et qualité de l'air. Le soir, le bulletin peut déjà donner le soleil du lendemain : le jour est écrit. */
 function drawSun(now) {
   const sun = upcoming(city.state.data, now)?.sun;
-  $('sun').hidden = !sun;
+  $('sun').hidden = false;
   paint($('sun'), () => {
-    if (!sun) return [];
+    const row = (glyph, label, value, ...details) => el('div', {}, glyph, el('dt', {}, label), el('dd', {}, el('b', {}, value), ...details.map((detail) => el('span', {}, ...[detail].flat()))));
+    const moon = moonAt(now);
+    const index = airNow(air.state.data, now);
+    const rows = [
+      row(icon('air'), tr('Qualité de l’air'), index === null ? (air.state.failing || air.state.data ? '–' : '…') : `~${index > 10 ? '10+' : index}`,
+        ...(index === null ? [] : [tr(airRisk(index)), [`${tr('estimation')} `, el('a', { href: 'https://open-meteo.com/', rel: 'noopener' }, 'Open-Meteo')]])),
+      row(el('svg', { class: 'icon moon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('circle', { cx: 12, cy: 12, r: 9.5 }), el('path', { d: moonPath(moon.angle) })),
+        tr('Lune'), `${number(moon.lit * 100)} %`, tr(moon.phase), ...(moon.phase === 'Pleine lune' ? [] : [tr('pleine le {day}', { day: monthDay(moon.full) })])),
+    ];
+    if (!sun) return rows;
     const today = new Date(sun.rise * 1000).toDateString() === new Date(now * 1000).toDateString();
     const length = Math.round((sun.set - sun.rise) / 60);
-    const row = (glyph, label, t, detail) => el('div', {}, skyGlyph(glyph), el('dt', {}, label), el('dd', {}, el('b', {}, clock(t)), el('span', {}, detail)));
     return [
-      row('sunrise', tr('Lever du soleil'), sun.rise, today ? tr('aujourd’hui') : dayName(sun.rise)),
-      row('sunset', tr('Coucher du soleil'), sun.set, tr('{h} h {m} min de jour', { h: Math.floor(length / 60), m: length % 60 })),
+      row(skyGlyph('sunrise'), tr('Lever du soleil'), clock(sun.rise), today ? tr('aujourd’hui') : dayName(sun.rise)),
+      row(skyGlyph('sunset'), tr('Coucher du soleil'), clock(sun.set), tr('{h} h {m} min de jour', { h: Math.floor(length / 60), m: length % 60 })),
+      ...rows,
     ];
   });
 }
