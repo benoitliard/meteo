@@ -90,15 +90,28 @@ EOF
 chmod 755 /etc/letsencrypt/renewal-hooks/deploy/meteo
 CERTBOT=(certbot certonly --webroot -w /var/www/certbot --non-interactive --agree-tos
   --register-unsafely-without-email --keep-until-expiring)
-"${CERTBOT[@]}" --cert-name "$APP_DOMAIN" -d "$APP_DOMAIN"
+# Le renouvellement automatique peut tourner au même moment : Certbot refuse alors de démarrer.
+# On réessaie pendant 2 minutes dans ce seul cas ; toute autre erreur arrête tout de suite.
+certificate() {
+  local output try
+  for try in {1..25}; do
+    if output=$("${CERTBOT[@]}" "$@" 2>&1); then printf '%s\n' "$output"; return 0; fi
+    [[ $output == *'Another instance of Certbot is already running'* ]] || break
+    if ((try == 1)); then echo 'Certbot est occupé : attente.'; fi
+    if ((try < 25)); then sleep 5; fi
+  done
+  printf '%s\n' "$output" >&2
+  return 1
+}
+certificate --cert-name "$APP_DOMAIN" -d "$APP_DOMAIN"
 # Un ancien nom sans DNS valide ne doit pas empêcher la mise à jour : il est alors ignoré.
 REDIRECTS=()
 for domain in $REDIRECT_DOMAINS; do
-  if "${CERTBOT[@]}" --cert-name "$domain" -d "$domain"; then REDIRECTS+=("$domain")
+  if certificate --cert-name "$domain" -d "$domain"; then REDIRECTS+=("$domain")
   else echo "Redirection ignorée, certificat impossible : $domain" >&2; fi
 done
 # RSA : le vieux TLS du hub pourrait refuser un certificat ECDSA.
-"${CERTBOT[@]}" --cert-name "$HUB_DOMAIN" -d "$HUB_DOMAIN" --key-type rsa
+certificate --cert-name "$HUB_DOMAIN" -d "$HUB_DOMAIN" --key-type rsa
 /etc/letsencrypt/renewal-hooks/deploy/meteo
 
 echo '== Service'
