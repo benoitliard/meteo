@@ -7,7 +7,7 @@ import { ALERTS_URL, activeAlerts, parseAlerts, upcoming, verified } from './ec.
 import { clock, dayName, hourText, monthDay, number, weekday, whenText } from './format.js';
 import { lang, officialText, tr } from './lang.js';
 import { rainSince, readings } from './readings.js';
-import { airNow, airRisk, moonAt, moonPath, parseAirView } from './sky.js';
+import { airNow, airRisk, moonAt, moonEvents, moonPath, parseAirView } from './sky.js';
 import { createSource, get } from './source.js';
 
 const OFFICIAL = tr('https://meteo.gc.ca/fr/location/index.html?coords=47.44,-70.51');
@@ -19,6 +19,7 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const alerts = createSource({ key: `ec-avis-v3-${lang}`, load: get(ALERTS_URL, parseAlerts), every: 5 * 60 });
 const air = createSource({ key: 'air-v1', load: get('api/air', parseAirView), every: 30 * 60 });
 
+const PLACE = [47.44, -70.51]; // Baie-Saint-Paul
 const COLUMN = 58; // px par heure
 let reach = 0; // heures déjà vues : les quantités suivantes attendent le défilement
 // Copie de notre serveur, commune à tous. Sans elle, l'app lit la source, plus lente.
@@ -52,7 +53,7 @@ export const show = createView([city, alerts, amounts, outlook, air], () => {
   outlook.want();
 }, [readings]);
 
-/** Soleil, lune et qualité de l'air. Le soir, le bulletin peut déjà donner le soleil du lendemain : le jour est écrit. */
+/** Soleil, qualité de l'air et lune. Le soir, le bulletin peut déjà donner le soleil du lendemain : le jour est écrit. */
 function drawSun(now) {
   const sun = upcoming(city.state.data, now)?.sun;
   $('sun').hidden = false;
@@ -60,11 +61,13 @@ function drawSun(now) {
     const row = (glyph, label, value, ...details) => el('div', {}, glyph, el('dt', {}, label), el('dd', {}, el('b', {}, value), ...details.map((detail) => el('span', {}, ...[detail].flat()))));
     const moon = moonAt(now);
     const index = airNow(air.state.data, now);
+    // La lune en dernier : c'est la tuile la plus longue, et la dernière prend toute la largeur sur téléphone.
     const rows = [
-      row(el('svg', { class: 'icon moon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('circle', { cx: 12, cy: 12, r: 9.5 }), el('path', { d: moonPath(moon.angle) })),
-        tr('Lune'), `${number(moon.lit * 100)} %`, tr(moon.phase), ...(moon.phase === 'Pleine lune' ? [] : [tr('pleine le {day}', { day: monthDay(moon.full) })])),
       row(icon('air'), tr('Qualité de l’air'), index === null ? (air.state.failing || air.state.data ? '–' : '…') : `~${index > 10 ? '10+' : index}`,
         ...(index === null ? [] : [tr(airRisk(index)), [`${tr('estimation')} `, el('a', { href: 'https://open-meteo.com/', rel: 'noopener' }, 'Open-Meteo')]])),
+      row(el('svg', { class: 'icon moon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('circle', { cx: 12, cy: 12, r: 9.5 }), el('path', { d: moonPath(moon.angle) })),
+        tr('Lune'), `${number(moon.lit * 100)} %`, tr(moon.phase), ...(moon.phase === 'Pleine lune' ? [] : [tr('pleine le {day}', { day: monthDay(moon.full) })]),
+        ...moonEvents(now, ...PLACE).map(({ t, rises }) => tr(rises ? 'lever {when}' : 'coucher {when}', { when: whenText(t, now) }))),
     ];
     if (!sun) return rows;
     const today = new Date(sun.rise * 1000).toDateString() === new Date(now * 1000).toDateString();

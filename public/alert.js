@@ -2,12 +2,14 @@
 export const OLD_LEVEL = 3 * 3600; // s : une crue peut monter vite ; au-delà, l'état est inconnu
 
 /**
- * 'unknown' : pas de mesure récente, donc ni alerte ni bonne nouvelle.
+ * 'unknown' : pas de mesure récente, ou sonde en panne (`doubtful`), donc ni alerte ni bonne nouvelle.
+ * 'out'     : station hors service, donc aucune alerte possible.
  * 'none'    : la Ville ne publie aucun seuil pour cette station.
  * 'alert'   : palier officiel atteint (`tier` sur `tiers`), 'below' : sous le premier palier.
  */
 export function riverState(station, now) {
-  if (station.level === null || station.ts === null || now - station.ts > OLD_LEVEL) return { kind: 'unknown' };
+  if (station.out) return { kind: 'out' };
+  if (station.doubtful || station.level === null || station.ts === null || now - station.ts > OLD_LEVEL) return { kind: 'unknown' };
   const official = station.thresholds.filter((t) => t.alert);
   if (!official.length) return { kind: 'none' };
   if (!station.tier) return { kind: 'below', next: official[0] };
@@ -21,6 +23,7 @@ export function overview(stations, now) {
   return {
     alerts: states.filter(({ state }) => state.kind === 'alert').sort((a, b) => left(a) - left(b)),
     unknown: states.filter(({ state }) => state.kind === 'unknown').map(({ station }) => station),
+    out: states.filter(({ state }) => state.kind === 'out').length,
     below: states.filter(({ state }) => state.kind === 'below').length,
   };
 }

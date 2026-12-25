@@ -5,7 +5,7 @@ import { createChart, el, icon } from './chart.js';
 import { ageText, atTime, clock, dayClock, number } from './format.js';
 import { tr } from './lang.js';
 import { createSource, get } from './source.js';
-import { dayWord, tideState } from './tide.js';
+import { dayWord, measureAt, tideState } from './tide.js';
 
 const HOUR = 3600;
 const $ = (id) => document.getElementById(id);
@@ -50,10 +50,10 @@ function card(station) {
   const state = tideState(station, now);
   return el('section', { class: 'station tide' },
     el('h3', {}, station.name),
-    el('p', { class: 'place' }, tr(station.observed
+    el('p', { class: 'place' }, tr(station.city ? 'Prédiction : station {code}. Mesure : station de la Ville, au quai de Baie-Saint-Paul.' : station.observed
       ? 'Prédiction et mesure, station {code}, à environ 8 km de Cap-aux-Corbeaux' : 'Prédiction seulement, station {code}', { code: station.code })),
     ...summary(station, state, now),
-    ...(station.observed ? measured(station, state.measure, now) : []),
+    ...(station.observed || station.city ? measured(station, state.measure, now) : []),
     ...(station.predicted.length ? [chartOf(station, now)] : []));
 }
 
@@ -72,6 +72,7 @@ function summary(station, { rising, height, next }, now) {
 }
 
 function measured(station, measure, now) {
+  if (station.doubtful) return [el('p', { class: 'when warn' }, tr('Mesure du quai douteuse en ce moment : la sonde ne suit pas la marée.'))];
   if (!measure) return [el('p', { class: 'when warn' }, tr(station.measureFailing ? 'Mesure illisible pour le moment.' : 'Aucune mesure reçue.'))];
   const { t, v, gap, old } = measure;
   const age = ageText(now - t);
@@ -86,12 +87,12 @@ function measured(station, measure, now) {
 }
 
 function chartOf(station, now) {
-  const [from, to] = station.observed ? [now - 24 * HOUR, now + 24 * HOUR] : [now - 6 * HOUR, now + 42 * HOUR];
-  const levels = new Map(station.measured);
+  const compared = station.observed || (station.city && station.measured.length > 0);
+  const [from, to] = compared ? [now - 24 * HOUR, now + 24 * HOUR] : [now - 6 * HOUR, now + 42 * HOUR];
   const rows = station.predicted.filter(([t]) => t >= from && t <= to)
-    .map(([t, v]) => ({ t, end: t, predicted: v, measured: levels.get(t) ?? null, label: dayClock(t) }));
+    .map(([t, v]) => ({ t, end: t, predicted: v, measured: measureAt(station.measured, t), label: dayClock(t) }));
   const series = [{ key: 'predicted', label: tr('Prédiction'), color: 'ink' }];
-  if (station.observed) series.push({ key: 'measured', label: tr('Mesure'), color: 'water' });
+  if (compared) series.push({ key: 'measured', label: tr('Mesure'), color: 'water' });
   const chart = createChart({ id: `maree-${station.id}`, title: tr('48 heures'), unit: 'm', decimals: 2, minSpan: 1, now, series, rows, summary: tr('Prédiction') },
     { from, to, step: 900, hours: 48 }, (t) => { hovering = t !== null; chart.show(t); });
   charts.push(chart);

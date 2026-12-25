@@ -122,7 +122,7 @@ export function createPush(store, subject, { send = sendNotification, log = cons
     const messages = [];
     for (const station of stations) {
       const state = riverState(station, now);
-      if (state.kind === 'unknown') continue; // une donnée ancienne ne déclenche et n'efface rien
+      if (state.kind === 'unknown' || state.kind === 'out') continue; // une donnée ancienne ne déclenche et n'efface rien
       const tier = state.tier ?? 0;
       const last = store.notified(station.id);
       const rises = tier > last.tier && (tier > last.sentTier || now - last.sentAt > QUIET);

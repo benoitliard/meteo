@@ -66,9 +66,9 @@ export const TEXTS = {
   'Une prédiction de marée ne tient pas compte de la météo. Le vent et la pression peuvent changer la hauteur réelle.': [
     'A tide prediction does not take the weather into account. Wind and pressure can change the actual height.',
     'Una predicción de marea no tiene en cuenta el tiempo. El viento y la presión pueden cambiar la altura real.'],
-  'Hauteurs au-dessus du zéro des cartes. Ne les compare pas aux niveaux ni aux seuils de l’onglet Rivières.': [
-    'Heights are above chart datum. Do not compare them with the levels or thresholds in the Rivers tab.',
-    'Alturas sobre el cero de las cartas. No las compares con los niveles ni los umbrales de la pestaña Ríos.'],
+  'Hauteurs au-dessus du zéro des cartes. Dans l’onglet Rivières, compare-les seulement à la station Embouchure Rivière du Gouffre.': [
+    'Heights above chart datum. In the Rivers tab, compare them only with the Embouchure Rivière du Gouffre station.',
+    'Alturas sobre el cero de las cartas náuticas. En la pestaña Ríos, compáralas solo con la estación Embouchure Rivière du Gouffre.'],
   'Droits d’auteur sur les données de marée': ['Copyright on the tide data', 'Derechos de autor de los datos de marea'],
   Langue: ['Language', 'Idioma'],
   'Sources et licences': ['Sources and licences', 'Fuentes y licencias'],
@@ -154,7 +154,7 @@ export const TEXTS = {
   'Lever du soleil': ['Sunrise', 'Salida del sol'],
   'Qualité de l’air estimée : cote air santé calculée avec le modèle européen CAMS, et non mesurée. La station officielle la plus proche est à Québec.': ['Estimated air quality: Air Quality Health Index computed from the European CAMS model, not measured. The nearest official station is in Québec City.', 'Calidad del aire estimada: índice canadiense AQHI calculado con el modelo europeo CAMS, no medido. La estación oficial más cercana está en la ciudad de Quebec.'],
   'Contient des informations modifiées du service Copernicus pour la surveillance de l’atmosphère, lues par Open-Meteo, licence CC-BY 4.0': ['Contains modified Copernicus Atmosphere Monitoring Service information, read through Open-Meteo, CC BY 4.0 licence', 'Contiene información modificada del Servicio de Vigilancia Atmosférica de Copernicus, leída a través de Open-Meteo, licencia CC BY 4.0'],
-  'Phases de la lune : calculées par l’app.': ['Moon phases: computed by the app.', 'Fases de la luna: calculadas por la app.'],
+  'Phases, lever et coucher de la lune : calculés par l’app.': ['Moon phases, moonrise and moonset: computed by the app.', 'Fases, salida y puesta de la luna: calculadas por la app.'],
   'Qualité de l’air et lune': ['Air quality and moon', 'Calidad del aire y luna'],
   'Qualité de l’air': ['Air quality', 'Calidad del aire'],
   'estimation': ['estimate', 'estimación'],
@@ -172,6 +172,8 @@ export const TEXTS = {
   'Gibbeuse décroissante': ['Waning gibbous', 'Gibosa menguante'],
   'Dernier quartier': ['Last quarter', 'Cuarto menguante'],
   'Dernier croissant': ['Waning crescent', 'Luna menguante'],
+  'lever {when}': ['rises {when}', 'sale {when}'],
+  'coucher {when}': ['sets {when}', 'se pone {when}'],
   'coucher à {time}': ['sunset {time}', 'puesta {time}'],
   '{h} h {m} min de jour': ['{h} h {m} min of daylight', '{h} h {m} min de luz'],
   'Indice UV': ['UV index', 'Índice UV'],
@@ -384,7 +386,7 @@ export const TEXTS = {
   'Aucun seuil atteint à {n} stations sur {total}': ['No threshold reached at {n} of {total} stations', 'Ningún umbral alcanzado en {n} de {total} estaciones'],
   'Aucun niveau reçu de la Ville.': ['No level received from the Town.', 'Ningún nivel recibido de la ciudad.'],
   '{n} stations, selon les dernières mesures de la Ville.': ['{n} stations, based on the Town’s latest measurements.', '{n} estaciones, según las últimas mediciones de la ciudad.'],
-  'État inconnu pour {n} : mesure absente ou vieille de plus de 3 h.': ['State unknown for {n}: measurement missing or more than 3 h old.', 'Estado desconocido en {n}: medición ausente o de hace más de 3 h.'],
+  'État inconnu pour {n} : mesure absente, douteuse ou vieille de plus de 3 h.': ['State unknown for {n}: measurement missing, doubtful or more than 3 h old.', 'Estado desconocido en {n}: medición ausente, dudosa o de hace más de 3 h.'],
   'Échelle publiée par la Ville : le trait marque le niveau, chaque couleur commence à un seuil.': [
     'Scale published by the Town: the mark shows the level, each color starts at a threshold.',
     'Escala publicada por la ciudad: la marca indica el nivel, cada color empieza en un umbral.'],
@@ -405,6 +407,12 @@ export const TEXTS = {
   'Tendance à venir': ['Trend to come', 'Tendencia pendiente'],
   '→ Stable depuis {span}': ['→ Steady for {span}', '→ Estable desde hace {span}'],
   '{change} en {span}': ['{change} in {span}', '{change} en {span}'],
+  'Stations hors service : {n}.': ['Stations out of service: {n}.', 'Estaciones fuera de servicio: {n}.'],
+  'Station hors service : la sonde a été retirée. Aucune alerte de débordement n’est possible ici.': [
+    'Station out of service: the sensor has been removed. No overflow alert is possible here.', 'Estación fuera de servicio: se retiró la sonda. Aquí no es posible ninguna alerta de desbordamiento.'],
+  'Mesure douteuse': ['Doubtful measurement', 'Medición dudosa'],
+  'La sonde semble en panne : elle ne suit pas la marée.': ['The sensor seems to be faulty: it does not follow the tide.', 'La sonda parece averiada: no sigue la marea.'],
+  'Marée prédite à cette heure : {v}.': ['Predicted tide at that time: {v}.', 'Marea prevista a esa hora: {v}.'],
   'État inconnu': ['State unknown', 'Estado desconocido'],
   'Aucun seuil officiel publié pour cette station': ['No official threshold published for this station', 'Ningún umbral oficial publicado para esta estación'],
   '{gap} sous le {label}': ['{gap} below the {label}', '{gap} por debajo del {label}'],
@@ -465,6 +473,10 @@ export const TEXTS = {
   'Cette station ne peut pas être affichée pour le moment.': ['This station cannot be shown right now.', 'Esta estación no se puede mostrar por ahora.'],
   'Prédiction et mesure, station {code}, à environ 8 km de Cap-aux-Corbeaux': [
     'Prediction and measurement, station {code}, about 8 km from Cap-aux-Corbeaux', 'Predicción y medición, estación {code}, a unos 8 km de Cap-aux-Corbeaux'],
+  'Prédiction : station {code}. Mesure : station de la Ville, au quai de Baie-Saint-Paul.': [
+    'Prediction: station {code}. Measurement: Town station, at the Baie-Saint-Paul wharf.', 'Predicción: estación {code}. Medición: estación municipal, en el muelle de Baie-Saint-Paul.'],
+  'Mesure du quai douteuse en ce moment : la sonde ne suit pas la marée.': [
+    'Wharf measurement doubtful right now: the sensor does not follow the tide.', 'Medición del muelle dudosa en este momento: la sonda no sigue la marea.'],
   'Prédiction seulement, station {code}': ['Prediction only, station {code}', 'Solo predicción, estación {code}'],
   'Prédictions indisponibles pour le moment.': ['Predictions unavailable right now.', 'Predicciones no disponibles por ahora.'],
   'Première lecture des prédictions en cours.': ['First reading of the predictions in progress.', 'Primera lectura de las predicciones en curso.'],

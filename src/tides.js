@@ -1,6 +1,7 @@
 // Marées près de Baie-Saint-Paul, lues au Service hydrographique du Canada (API IWLS publique, sans jeton).
-// Hauteurs en mètres au-dessus du zéro des cartes : autre repère que les niveaux de la Ville.
+// Hauteurs en mètres au-dessus du zéro des cartes, comme la station de la Ville au quai.
 import { download } from './rivers.js';
+import { WHARF_TIDE, outOfService, wharfReadings } from './wharf.js';
 
 const API = 'https://api-iwls.dfo-mpo.gc.ca/api/v1/stations';
 export const TIDE_STATIONS = [
@@ -73,6 +74,7 @@ export function createTides(store, { fetcher = fetch, log = console, clock = () 
 }
 
 export function tidesView(store, now = Math.floor(Date.now() / 1000)) {
+  const wharf = wharfReadings(store, now);
   const within = (points, to) => points.filter(([t]) => t >= now - BEFORE && t <= to);
   return {
     now,
@@ -84,6 +86,10 @@ export function tidesView(store, now = Math.floor(Date.now() / 1000)) {
         predicted: within(series('wlp'), now + SHOWN),
         extremes: classify(series('wlp-hilo')).filter(({ t }) => t >= now - BEFORE),
         measured: station.observed ? within(series('wlo'), now) : [],
+        // Mesures de la Ville au quai, sans celles d'une sonde en panne.
+        ...(station.id === WHARF_TIDE && wharf.length && !outOfService(wharf, now) ? {
+          city: true, doubtful: wharf.at(-1).doubtful, measured: wharf.filter((r) => !r.doubtful).map(({ t, level }) => [t, level]),
+        } : {}),
         failing: failing('wlp') || failing('wlp-hilo'),
         measureFailing: station.observed && failing('wlo'),
       };

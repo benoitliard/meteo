@@ -152,7 +152,7 @@ function summary() {
   const { data, failing: down } = full.state;
   if (!data) return down ? [el('h1', { class: 'lead' }, tr('État des rivières inconnu'))] : [waiting(tr('Lecture des rivières…'), 420)];
   const { stations } = data;
-  const { alerts, unknown, below } = overview(stations, seconds());
+  const { alerts, unknown, out, below } = overview(stations, seconds());
   const sure = !unverified() && watching(data, seconds());
   const title = alerts.length ? tr(alerts.length > 1 ? 'Seuil atteint à {n} stations' : 'Seuil atteint à {n} station', { n: alerts.length })
     : !below ? tr('État des rivières inconnu')
@@ -161,7 +161,8 @@ function summary() {
           : tr(below > 1 ? 'Aucun seuil atteint à {n} stations sur {total}' : 'Aucun seuil atteint à {n} station sur {total}', { n: below, total: stations.length });
   if (!stations.length) return [el('h1', { class: 'lead' }, title), el('p', {}, tr('Aucun niveau reçu de la Ville.'))];
   const details = [tr('{n} stations, selon les dernières mesures de la Ville.', { n: stations.length })];
-  if (unknown.length) details.push(tr('État inconnu pour {n} : mesure absente ou vieille de plus de 3 h.', { n: unknown.length }));
+  if (unknown.length) details.push(tr('État inconnu pour {n} : mesure absente, douteuse ou vieille de plus de 3 h.', { n: unknown.length }));
+  if (out) details.push(tr('Stations hors service : {n}.', { n: out }));
   details.push(tr('Échelle publiée par la Ville : le trait marque le niveau, chaque couleur commence à un seuil.'));
   return [el('h1', { class: 'lead' }, title), el('p', {}, details.join(' '))];
 }
@@ -187,6 +188,7 @@ function stationCard(station, open) {
     ...(level === null ? [] : [...gauge(station), stateLine(station)]),
     ...(trendText(station) ? [el('p', { class: 'when' }, trendText(station))] : []),
     aging(() => measureText(station)),
+    ...(station.doubtful ? [el('p', { class: 'when warn' }, doubtText(station))] : []),
     ...(station.thresholds.length ? [thresholdList(station)] : []),
     details);
 
@@ -219,6 +221,7 @@ function stationCard(station, open) {
 }
 
 function measureText(station) {
+  if (station.out) return [tr('Station hors service : la sonde a été retirée. Aucune alerte de débordement n’est possible ici.'), true];
   if (station.level === null) return [tr('Aucune mesure valide.'), true];
   if (station.ts === null) return [tr('Heure de la mesure inconnue.'), true];
   const age = seconds() - station.ts;
@@ -228,8 +231,8 @@ function measureText(station) {
 }
 
 /** Compare la dernière mesure à celle d'environ 3 h plus tôt. */
-function trendText({ before, ts, level }) {
-  if (level === null || ts === null) return '';
+function trendText({ before, ts, level, doubtful }) {
+  if (level === null || ts === null || doubtful) return '';
   if (!before) return tr('Tendance à venir');
   const change = level - before.level;
   const span = ageText(ts - before.t);
@@ -237,7 +240,14 @@ function trendText({ before, ts, level }) {
   return tr('{change} en {span}', { change: `${change > 0 ? '↗ +' : '↘ −'}${metres(Math.abs(change))}`, span });
 }
 
+/** Sonde en panne : la marée prédite montre l'erreur. */
+function doubtText({ tide }) {
+  const reason = tr('La sonde semble en panne : elle ne suit pas la marée.');
+  return tide === null ? reason : `${reason} ${tr('Marée prédite à cette heure : {v}.', { v: metres(tide) })}`;
+}
+
 function stateText(station, state) {
+  if (station.doubtful) return tr('Mesure douteuse');
   if (state.kind === 'unknown') return tr('État inconnu');
   if (state.kind === 'none') return tr('Aucun seuil officiel publié pour cette station');
   if (state.kind === 'below') return tr('{gap} sous le {label}', { gap: metres(state.next.value - station.level), label: lower(tr(state.next.label)) });

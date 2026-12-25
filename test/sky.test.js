@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { airNow, airRisk, moonAngle, moonAt, moonPath, parseAirView } from '../public/sky.js';
+import { airNow, airRisk, moonAngle, moonAt, moonEvents, moonPath, parseAirView } from '../public/sky.js';
 import { AIR_URL, airIndex, createAir, parseAir } from '../src/air.js';
 import { createAppServer } from '../src/app.js';
 
@@ -35,6 +35,24 @@ test('lune : phase, part éclairée et prochaine pleine lune toujours à venir',
   assert.match(moonPath(45), /0 0 1 12 21\.5A6\.72 9\.5 0 0 0 /);
   assert.match(moonPath(315), /0 0 0 12 21\.5A6\.72 9\.5 0 0 1 /);
   assert.match(moonPath(135), /0 0 1 12 21\.5A6\.72 9\.5 0 0 1 /);
+});
+
+test('lune : lever et coucher, à deux minutes près de l’Observatoire naval américain', () => {
+  // Heures UTC pour 47,44° N, 70,50° O, publiées par aa.usno.navy.mil.
+  for (const [from, rise, set] of [
+    ['2026-12-25T00:00', '2026-12-25T22:58', '2026-12-25T14:08'], ['2026-12-31T00:00', '2026-12-31T05:35', '2026-12-31T16:16'],
+    ['2027-01-08T00:00', '2027-01-08T13:14', null], ['2027-06-15T03:00', '2027-06-15T21:54', '2027-06-15T06:01'],
+    ['2027-06-22T00:00', '2027-06-22T02:42', '2027-06-22T12:00']]) {
+    const events = moonEvents(at(`${from}:00Z`), 47.44, -70.5);
+    assert.equal(events.length, 2);
+    assert.ok(events[0].t < events[1].t);
+    for (const [expected, rises] of [[rise, true], [set, false]]) {
+      if (!expected) continue;
+      const { t } = events.find((event) => event.rises === rises);
+      assert.ok(Math.abs(t - at(`${expected}:00Z`)) <= 120, `${expected} : ${new Date(t * 1000).toISOString()}`);
+    }
+  }
+  for (let day = 0; day < 60; day++) assert.equal(moonEvents(START + day * 86400, 47.44, -70.5).length, 2);
 });
 
 const answer = (change = () => {}) => {

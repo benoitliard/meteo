@@ -3,6 +3,7 @@
 // une source lente ou en panne ne retarde ni l'app ni la réception du hub.
 // Avec RIVERS_URL, il prend plutôt les données et les images gardées par le Worker Cloudflare (dossier worker/).
 import { createHash } from 'node:crypto';
+import { WHARF, outOfService, wharfReadings } from './wharf.js';
 
 const SITE = 'https://www.baiesaintpaul.com';
 export const PAGE = `${SITE}/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras`;
@@ -259,10 +260,19 @@ function earlier(readings, ts) {
 export function riversView(store, now = Math.floor(Date.now() / 1000), brief = false) {
   const stations = (store.rivers()?.stations ?? []).map(({ daily, ...station }) => {
     const readings = store.riverReadings(station.id, now - 7 * 86400);
+    const tier = station.level === null ? 0 : currentTier(readings, station.thresholds);
+    const judged = station.id === WHARF ? wharfReadings(store, now) : [];
+    const last = judged.at(-1);
+    // Un palier atteint reste une alerte, même si la mesure semble étrange.
+    const doubtful = Boolean(last?.doubtful) && last.t === station.ts && tier === 0;
+    const wrong = new Set(judged.filter((r) => r.doubtful).map((r) => r.t));
     return {
       ...station,
-      tier: station.level === null ? 0 : currentTier(readings, station.thresholds),
-      before: station.ts === null ? null : earlier(readings, station.ts),
+      tier,
+      before: station.ts === null ? null : earlier(readings.filter((r) => !wrong.has(r.t)), station.ts),
+      ...(doubtful ? { doubtful, tide: last.tide } : {}),
+      // Sans niveau : la dernière valeur publiée ne veut plus rien dire.
+      ...(station.id === WHARF && outOfService(judged, now) ? { out: true, doubtful: false, level: null, ts: null, tier: 0, before: null } : {}),
       ...(brief ? {} : { daily, readings }),
     };
   });
