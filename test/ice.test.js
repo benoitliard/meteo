@@ -87,16 +87,21 @@ test('grille : % ou cm, et rien sur la terre ni sur un sol nu', () => {
   const water = tiff(ICE.cols, ICE.rows, (x) => (x < 80 ? 273 : 0)); // la terre vaut 0 dans les deux grilles
   const grid = packCover(ICE, tiff(ICE.cols, ICE.rows, (x) => (x < 80 ? 0.42 : 0)), water);
   assert.equal(coverAt(ICE, grid, west + 1, north - 1), 42);
+  assert.deepEqual([grid[79], grid[82], grid[83]], [42, 42, NONE]); // la valeur déborde de trois cases sur la rive
   assert.equal(coverAt(ICE, grid, ICE.box[2] - 0.1, north - 1), null);
   assert.equal(coverAt(ICE, grid, west - 1, north - 1), null);
   assert.equal(packCover(ICE, tiff(ICE.cols, ICE.rows, () => 0), water)[0], 0); // eau sans glace
-  assert.equal(packCover(SNOW, tiff(SNOW.cols, SNOW.rows, () => 4))[0], NONE - 1); // la valeur plafonne sans devenir vide
-  const bare = packCover(SNOW, tiff(SNOW.cols, SNOW.rows, (x) => (x ? 0 : 0.001)));
-  assert.deepEqual([bare[0], bare[1], coverColors(SNOW, bare, 4, 4)[3]], [0, NONE, 0]);
   assert.throws(() => packCover(ICE, tiff(ICE.cols, ICE.rows, () => 0), tiff(ICE.cols, ICE.rows, () => 0)), /vide/);
   assert.throws(() => packCover(ICE, tiff(10, 10, () => 0), water), /inattendue/);
   const pixels = coverColors(ICE, grid, 10, 10);
-  assert.deepEqual([[...pixels.slice(0, 4)], pixels[9 * 4 + 3]], [[...ICE_LEVELS[2][2], 255], 0]);
+  assert.deepEqual([pixels[3], pixels[9 * 4 + 3]], [255, 0]);
+
+  // Neige : un sol nu reste nu, même à côté d'une case enneigée ; seule l'eau prend la valeur de la rive.
+  const ground = tiff(SNOW.cols, SNOW.rows, (x) => (x < 100 ? 0.2 : 1));
+  const snow = packCover(SNOW, tiff(SNOW.cols, SNOW.rows, (x) => (x < 50 ? 4 : 0)), ground);
+  assert.deepEqual([snow[49], snow[50], snow[102], snow[103]], [NONE - 1, 0, 0, NONE]); // la valeur plafonne sans devenir vide
+  const shades = coverColors(SNOW, snow, 344, 10);
+  assert.deepEqual([[...shades.slice(0, 4)], shades[80 * 4 + 3], shades[200 * 4 + 3]], [[...SNOW_LEVELS.at(-1)[2], 255], 0, 0]);
   assert.deepEqual([0, 9.9, 10, 100].map((v) => levelOf(ICE_LEVELS, v)), [0, 0, 1, 4]);
 });
 

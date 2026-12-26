@@ -44,7 +44,7 @@ export const createWind = (changed) => createTimeline(changed, {
 });
 /** Le calcul est nommé par sa première heure ; ses heures à venir disent seules s'il sert encore. */
 export const createFlow = (changed) => createTimeline(changed, { readGrid: readFlow, life: Infinity, readTimes: get('api/current', JSON.parse) });
-const waters = new Map(); // couche -> grille qui dit où est l'eau
+const masks = new Map(); // couche -> grille qui dit où elle a un sens
 /** Glaces ou neige : le navigateur lit Environnement Canada. `past` : une analyse décrit une heure déjà passée. */
 export const createCover = (spec, past = false) => (changed) => createTimeline(changed, {
   life: LIFE, past,
@@ -55,9 +55,9 @@ export const createCover = (spec, past = false) => (changed) => createTimeline(c
       if (!response.ok) throw new Error(`réponse ${response.status}`);
       return response.arrayBuffer();
     };
-    const water = spec.water ? waters.get(spec) ?? await read(spec.water) : null;
-    const grid = packCover(spec, await read(), water);
-    waters.set(spec, water); // la rive ne bouge pas : une seule lecture, gardée seulement si elle est valide
+    const mask = masks.get(spec) ?? await read(spec.mask);
+    const grid = packCover(spec, await read(), mask);
+    masks.set(spec, mask); // la rive ne bouge pas : une seule lecture, gardée seulement si elle est valide
     return grid;
   },
 });

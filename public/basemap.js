@@ -14,7 +14,7 @@ const FONT = 'Barlow, sans-serif';
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 /** [couche, propriété, couleur de style.css] : suit le thème clair ou sombre. */
 const COLORS = [
-  ['sea', 'background-color', '--sea'], ['land', 'fill-color', '--page'], ['lake', 'fill-color', '--sea'],
+  ['sea', 'background-color', '--sea'], ['land', 'fill-color', '--page'], ['snow-sea', 'fill-color', '--sea'], ['lake', 'fill-color', '--sea'],
   ['river', 'line-color', '--shore'], ['border', 'line-color', '--shore'], ['shore', 'line-color', '--shore'],
   ['places', 'circle-color', '--ink'], ['places', 'circle-stroke-color', '--page'],
   ['road-case', 'line-color', '--page'], ['road-dim', 'line-color', '--ink'],
@@ -44,16 +44,36 @@ function pin(name, paper, ink) {
   return context.getImageData(0, 0, side, side);
 }
 
-function style() {
+/** Ajoute le fleuve et la mer : un grand rectangle, troué par les terres. */
+export function withSea({ features }) {
+  const shores = features.filter(({ properties }) => properties.kind === 'land').flatMap(({ geometry }) => geometry.coordinates.map(([shore]) => shore));
+  const around = [[-90, 35], [-50, 35], [-50, 60], [-90, 60], [-90, 35]]; // plus grand que la carte
+  return { type: 'FeatureCollection', features: [...features, { type: 'Feature', properties: { kind: 'sea' }, geometry: { type: 'Polygon', coordinates: [around, ...shores] } }] };
+}
+
+/** Sans le rivage, la carte sert quand même. */
+async function readLand() {
+  try {
+    const response = await fetch(new URL('land.json', import.meta.url));
+    if (!response.ok) throw new Error(`réponse ${response.status}`);
+    return withSea(await response.json());
+  } catch (error) {
+    console.warn('Rivage :', error);
+    return { type: 'FeatureCollection', features: [] };
+  }
+}
+
+function style(land) {
   const only = (kind) => ['==', ['get', 'kind'], kind];
   const layers = [
     { id: 'sea', type: 'background' },
     { id: 'ice', type: 'raster', source: 'ice', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous la terre : les cases débordent sur la rive
     { id: 'land', type: 'fill', source: 'land', filter: only('land') },
+    { id: 'snow', type: 'raster', source: 'snow', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous l'eau : le vrai rivage la découpe
+    { id: 'snow-sea', type: 'fill', source: 'land', filter: only('sea'), layout: { visibility: 'none' } },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
-    { id: 'snow', type: 'raster', source: 'snow', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'radar-next', type: 'raster', source: 'radar-next', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'river', type: 'line', source: 'land', filter: only('river'), minzoom: 6.5, paint: { 'line-width': 0.7, 'line-opacity': 0.6 } },
@@ -76,7 +96,7 @@ function style() {
   return {
     version: 8,
     sources: {
-      land: { type: 'geojson', data: new URL('land.json', import.meta.url).href, tolerance: 0.3 },
+      land: { type: 'geojson', data: land, tolerance: 0.3 },
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(([name, ...coordinates], rank) => (
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
@@ -93,9 +113,9 @@ function style() {
 
 /** Rend la carte prête, ou lance une erreur : bibliothèque absente, ou appareil sans WebGL 2. */
 export async function createMap(container) {
-  const { Map, Marker } = await import('./maplibre-gl.mjs');
+  const [{ Map, Marker }, land] = await Promise.all([import('./maplibre-gl.mjs'), readLand()]);
   const map = new Map({
-    container, style: style(), bounds: boxOf(VIEWS[0]), maxBounds: boxOf(VIEWS.at(-1)), maxZoom: MAX_ZOOM,
+    container, style: style(land), bounds: boxOf(VIEWS[0]), maxBounds: boxOf(VIEWS.at(-1)), maxZoom: MAX_ZOOM,
     dragRotate: false, pitchWithRotate: false, touchPitch: false, rollEnabled: false, renderWorldCopies: false,
     attributionControl: false, localIdeographFontFamily: FONT, locale: { 'Map.Title': tr('Carte de la région') },
   });
@@ -122,7 +142,12 @@ export async function createMap(container) {
     /** Montre une image à sa place exacte. Sans image, la couche disparaît. */
     setLayer(id, image, box) {
       if (image) map.getSource(id).updateImage({ image, coordinates: cornersOf(box) });
-      map.setLayoutProperty(id, 'visibility', image ? 'visible' : 'none');
+      for (const name of id === 'snow' ? ['snow', 'snow-sea'] : [id]) map.setLayoutProperty(name, 'visibility', image ? 'visible' : 'none');
+    },
+    /** « sea », « lake » ou « land » */
+    groundAt(point) {
+      const found = map.queryRenderedFeatures(point, { layers: ['land', 'lake'] }).map(({ layer }) => layer.id);
+      return found.includes('lake') ? 'lake' : found.includes('land') ? 'land' : 'sea';
     },
     /** Montre une image radar. `fade` : durée en ms du passage de l'ancienne à la nouvelle. */
     setRadar(image, box, fade = 0) {

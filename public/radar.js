@@ -52,7 +52,7 @@ const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roa
 const redraw = (name) => () => { if (mode === name) update(); };
 /** Glaces ou neige : des classes nommées par des mots, au lieu d'une vitesse. */
 const cover = (spec) => ({
-  box: spec.box, size: spec.size, levels: spec.levels,
+  box: spec.box, size: spec.size, levels: spec.levels, on: spec.on,
   colors: (grid, width, height) => coverColors(spec, grid, width, height),
   at: (grid, lon, lat) => coverAt(spec, grid, lon, lat),
 });
@@ -218,7 +218,9 @@ async function loadMap(container) {
     ready.map.on('click', ({ lngLat, point }) => {
       if (mode === 'roads') { openRoad(roadsNow(roads.state.data, seconds()), map.roadsAt(point), seconds()); return; }
       if (!line()) return;
-      FORECASTS[mode].point = [lngLat.lng, lngLat.lat];
+      const layer = FORECASTS[mode];
+      layer.point = [lngLat.lng, lngLat.lat];
+      layer.outside = Boolean(layer.on) && map.groundAt(point) !== layer.on; // la neige est sur la terre, les glaces sur le fleuve
       update();
     });
     ready.map.on('moveend', () => { matchZoom(); update(); });
@@ -375,9 +377,9 @@ function update() {
   if (!ui) return;
   if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
   const onRoads = mode === 'roads';
-  ui.controls.hidden = onRoads;
+  ui.controls.hidden = onRoads || mode === 'snow'; // une seule heure : ni curseur ni animation
   ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
-  ui.button.hidden = onRoads || mode === 'snow'; // une seule heure : rien à animer
+  ui.button.hidden = ui.controls.hidden;
   for (const node of [ui.keys, ui.all]) node.hidden = !onRoads;
   if (!onRoads) setRoads(null, null);
   if (map) {
@@ -523,7 +525,7 @@ function updateForecast(layer) {
   setLayer(mode, view ? `${view.run} ${view.t}` : null, () => (view ? colorImage(layer, view.grid) : null), layer.box);
   map?.particles.show(layer.levels ? null : view?.grid ?? null, layer === FORECASTS.current);
 
-  const speeds = view && layer.at(view.grid, ...layer.point); // pour les glaces et la neige : un seul nombre
+  const speeds = view && !layer.outside ? layer.at(view.grid, ...layer.point) : null; // pour les glaces et la neige : un seul nombre
   const value = layer.text ? speeds !== null && layer.text(speeds) : speeds && `${number(Math.hypot(...speeds), layer.decimals)} km/h`;
   if (map && view) {
     map.label.replaceChildren(value || '–');
