@@ -280,6 +280,7 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .wind-pin { padding: 3px 9px; font-size: 16px; font-weight: 700; color: var(--page); background: var(--ink); border-radius: 6px; pointer-events: none; }
 .wind-pin::after { position: absolute; top: 100%; left: calc(50% - 6px); border: 6px solid transparent; border-top-color: var(--ink); border-bottom: 0; content: ""; }
 .wind-now { font-size: 18px; font-weight: 700; }
+.wind-now.state { padding-top: 14px; font-size: 26px; line-height: 1.2; }
 .wind-legend { margin-top: 18px; direction: ltr; }
 .wind-legend .bar { height: 14px; border-radius: 3px; }
 .wind-legend .when { margin-top: 10px; }

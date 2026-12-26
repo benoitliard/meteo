@@ -376,6 +376,7 @@ function update() {
   if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
   const onRoads = mode === 'roads';
   ui.controls.hidden = onRoads;
+  ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
   ui.button.hidden = onRoads || mode === 'snow'; // une seule heure : rien à animer
   for (const node of [ui.keys, ui.all]) node.hidden = !onRoads;
   if (!onRoads) setRoads(null, null);
@@ -533,10 +534,12 @@ function updateForecast(layer) {
   setLabel(layer.label(view && whenText(view.t, now)));
   paint(ui.status, () => {
     if (!view) return [failing ? trouble(source, mode, layer.missing()) : el('p', { class: 'when' }, '\u00a0')];
-    const lines = [el('p', { class: 'wind-now' }, layer.say(value, speeds, layer.point === layer.home))];
+    const lines = [el('p', { class: layer.levels ? 'wind-now state' : 'wind-now' }, layer.say(value, speeds, layer.point === layer.home))];
+    const when = layer.levels ? [whenText(view.t, now, true)] : [];
+    if (when.length && (failing || failed)) lines.push(el('p', { class: 'when' }, ...when));
     if (failing) lines.push(trouble(source, mode, layer.failing()));
     else if (failed) lines.push(el('p', { class: 'when warn' }, tr('Cette heure ne s’est pas chargée.')));
-    else lines.push(el('p', { class: 'when' }, layer.about(view.run, now)));
+    else lines.push(el('p', { class: 'when' }, [...when, layer.about(view.run, now)].join(' · ')));
     return lines;
   });
   setBusy(!playing && (wanted !== null || (!view && !failing)), layer.loading());
