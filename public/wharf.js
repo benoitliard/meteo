@@ -1,13 +1,11 @@
 // Vent et météo au quai, en haut de l'onglet Fleuve.
-import { parseWharfAir } from './api.js';
+import { airState, parseWharfAir } from './api.js';
 import { createView, paint, trouble, waiting, warmer } from './block.js';
 import { el, icon } from './chart.js';
 import { ageText, directionName, number } from './format.js';
 import { tr } from './lang.js';
 import { createSource, get } from './source.js';
 
-const LATE = 20 * 60; // s sans lecture de la page de la Ville : trois lectures manquées
-const FROZEN = 3 * 3600; // s sans aucun changement : la station est sans doute arrêtée
 const box = document.getElementById('wharf');
 const source = createSource({ key: 'quai-v1', load: get('api/wharf', parseWharfAir), every: 2 * 60, stamp: (data) => data.now });
 
@@ -22,9 +20,9 @@ function content(now) {
   const { data, failing } = source.state;
   if (!data) return [failing ? trouble(source, 'quai', tr('Météo au quai indisponible pour le moment.')) : waiting(tr('Lecture de la station du quai…'), 200)];
   const { air, since, read } = data;
-  if (!air || read === null) return [el('p', { class: 'when warn' }, tr('Météo au quai indisponible pour le moment.'))];
-  const late = now - read > LATE;
-  const frozen = now - since > FROZEN;
+  if (!air) return [el('p', { class: 'when warn' }, tr('Météo au quai indisponible pour le moment.'))];
+  const state = airState(data, now);
+  const [late, frozen] = [state === 'late', state === 'frozen'];
   const { temp, feels, low, high, wind, from, humidity } = air;
   const knots = tr('{v} nœuds', { v: number(wind / 1.852) });
   return [

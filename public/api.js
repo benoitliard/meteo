@@ -53,13 +53,29 @@ export function parseWater(text) {
   };
 }
 
-export function parseWharfAir(text) {
-  const view = JSON.parse(text);
-  if (!view || !('air' in view) || !Number.isFinite(view.now)) throw new Error('réponse inattendue');
+const LATE = 20 * 60; // s sans lecture de la page de la Ville : trois lectures manquées
+const FROZEN = 3 * 3600; // s sans aucun changement : la station est sans doute arrêtée
+/** « frozen », « late », ou null si la mesure est à jour. La Ville ne publie pas l'heure de la mesure. */
+export const airState = ({ since, read }, now) => (now - since > FROZEN ? 'frozen' : now - read > LATE ? 'late' : null);
+
+function stationAir(view) {
   const time = (t) => (Number.isFinite(t) ? t : null);
   const known = ['temp', 'wind', 'humidity'].every((name) => Number.isFinite(view.air?.[name])) && Number.isFinite(view.since);
   const air = known ? Object.fromEntries(['temp', 'feels', 'low', 'high', 'wind', 'from', 'humidity'].map((name) => [name, time(view.air[name])])) : null;
-  return { now: view.now, air, since: time(view.since), read: time(view.read) };
+  const read = time(view.read);
+  return { air: read === null ? null : air, since: time(view.since), read };
+}
+
+export function parseWharfAir(text) {
+  const view = JSON.parse(text);
+  if (!view || !('air' in view) || !Number.isFinite(view.now)) throw new Error('réponse inattendue');
+  return { now: view.now, ...stationAir(view) };
+}
+
+export function parseMountain(text) {
+  const view = JSON.parse(text);
+  if (!Number.isFinite(view?.now)) throw new Error('réponse inattendue');
+  return { now: view.now, stations: stationsOf(view).map((station) => ({ id: station.id, ...stationAir(station) })) };
 }
 
 export function parseTides(text) {

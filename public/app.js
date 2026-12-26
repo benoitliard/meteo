@@ -2,7 +2,7 @@
 const TABS = { '#meteo': 'weather', '#radar': 'radar', '#rivieres': 'rivers', '#fleuve': 'fleuve' };
 // module -> [onglet, boîte où dire qu'il manque]
 const BLOCKS = {
-  station: ['#meteo', 'station-state'], forecast: ['#meteo', 'forecast'], radar: ['#radar', 'radar-card'],
+  station: ['#meteo', 'station-state'], forecast: ['#meteo', 'forecast'], mountain: ['#meteo', 'mountain'], radar: ['#radar', 'radar-card'],
   rivers: ['#rivieres', 'rivers-summary'], wharf: ['#fleuve', 'wharf'], tides: ['#fleuve', 'tide-stations'], water: ['#fleuve', 'current'], marine: ['#fleuve', 'marine'],
 };
 const $ = (id) => document.getElementById(id);
