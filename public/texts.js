@@ -41,6 +41,7 @@ export const TEXTS = {
   'Lecture…': ['Reading…', 'Leyendo…'],
   'Records du {date}': ['Records for {date}', 'Récords del {date}'],
   'Les records ne se chargent pas.': ['The records will not load.', 'Los récords no se cargan.'],
+  'Les aurores et les modèles ne se chargent pas.': ['Auroras and models will not load.', 'Las auroras y los modelos no se cargan.'],
   'Aucune station proche n’a de records.': ['No nearby station has records.', 'Ninguna estación cercana tiene récords.'],
   'en {year}': ['in {year}', 'en {year}'],
   'Le plus chaud': ['Warmest', 'El más cálido'],

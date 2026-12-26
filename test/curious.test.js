@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
+import { parseGround, parseRecords, recordsUrl, today } from '../public/climate.js';
 import { cheapest, energyFeatures, nearestFast, parseEnergy } from '../public/energy.js';
 import { HOME } from '../public/map.js';
 import { nearestFlash, satelliteTimes } from '../public/satellite.js';
 import { createAppServer } from '../src/app.js';
-import { KP_NEEDED, afternoons, chanceOf, createCurious, nightsOf, parseGround, parseKp, parseRecords, parseTemps, sunAltitude } from '../src/curious.js';
+import { KP_NEEDED, afternoons, chanceOf, createCurious, nightsOf, parseKp, parseTemps, sunAltitude } from '../src/curious.js';
 import { createEnergy, parseChargers, parseGas } from '../src/energy.js';
 
 const NOW = Date.parse('2026-12-26T15:00:00Z') / 1000;
@@ -27,6 +28,11 @@ test('records : la station la plus proche, et aucune si elles sont loin', () => 
   assert.deepEqual(parseRecords(TEMPERATURE, SNOW), { away: 1, since: 1957, high: { value: 8.9, year: 1964 }, low: null, snow: { value: 58.4, year: 1969 } });
   assert.equal(parseRecords(collection([[-79, 48], { RECORD_HIGH_MAX_TEMP: 1, RECORD_HIGH_MAX_TEMP_YR: 1950 }]), SNOW), null);
   for (const text of ['{}', collection()]) assert.throws(() => parseRecords(text, SNOW));
+});
+
+test('records : le jour du Québec, pas celui de Greenwich', () => {
+  assert.equal(today(Date.parse('2026-12-27T03:00:00Z') / 1000), '12-26');
+  assert.equal(new URL(recordsUrl('temperature', '01-05')).searchParams.get('LOCAL_DAY'), '5');
 });
 
 test('neige au sol : une mauvaise mesure est écartée, et le changement demande deux relevés', () => {
@@ -57,14 +63,14 @@ test('curieux : une source en panne reste inconnue, et un vieil état aussi', as
   let now = NOW;
   const fetcher = async (url) => {
     if (url.includes('noaa')) throw new Error('panne');
-    return new Response(url.includes('ltce-temperature') ? TEMPERATURE : url.includes('ltce-snowfall') ? SNOW : url.includes('swob') ? collection(depth(HERE, 5)) : temps(), { headers: { 'content-type': 'application/json' } });
+    return new Response(temps(), { headers: { 'content-type': 'application/json' } });
   };
   const curious = createCurious({ fetcher, log: quiet, clock: () => now });
   assert.equal(curious.view(), null);
   await curious.refresh();
-  assert.deepEqual([curious.view().nights, curious.view().ground.cm, curious.view().records.high.value], [null, 5, 8.9]);
+  assert.deepEqual([curious.view().nights, curious.view().models.days.length], [null, 5]);
   now += 86400;
-  assert.equal(curious.view(), null); // autre jour : autres records
+  assert.equal(curious.view(), null);
 });
 
 const gasRow = (i, more = {}) => ({ nom_station: 'x@exemple.test', banniere: 'Esso', adresse: `${i} rue A`, longitude: -70.5, latitude: 47.4 + i / 1e4, prix_regulier: 150 - i / 100, prix_super: null, prix_diesel: 1, ...more });

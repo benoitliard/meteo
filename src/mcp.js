@@ -21,7 +21,7 @@ const BODY_LIMIT = 64_000; // octets : les demandes n'ont presque pas d'argument
 const SILENT = 30 * 60; // s : la station envoie une mesure toutes les 5 minutes
 const LATE_LEVEL = 3 * 3600; // s
 
-const INSTRUCTIONS = `Météo, rivières, fleuve, routes, essence, bornes, aurores et records de Baie-Saint-Paul (Charlevoix, Québec), lus sur meteobsp.org.
+const INSTRUCTIONS = `Météo, rivières, fleuve, routes, essence, bornes et aurores de Baie-Saint-Paul (Charlevoix, Québec), lus sur meteobsp.org.
 Les heures sont celles du Québec. « inconnu » veut dire que la source ne répond pas : ce n'est jamais une bonne nouvelle, ni « aucun ».
 Dis l'âge d'une mesure quand elle est ancienne ou douteuse.
 Ce n'est pas un service d'alerte : pour la sécurité, renvoie aux avis officiels de la Ville et d'Environnement Canada, et au 911 en cas d'urgence.
@@ -187,14 +187,12 @@ export function createMcp({ config, store, forecast = null, roads = null, models
   }
 
   function extras() {
-    const { records, ground, nights, needed, models: compared } = curious?.view() ?? {};
-    const mark = (one) => (one ? { valeur: one.value, annee: one.year } : null);
+    const { nights, needed, models: compared } = curious?.view() ?? {};
     return {
-      records_du_jour: !records ? unknown('les records ne se chargent pas') : records.none ? 'aucune station proche' : { depuis: records.since, max_c: mark(records.high), min_c: mark(records.low), neige_cm: mark(records.snow) },
-      neige_au_sol: !ground ? unknown('la hauteur de neige ne se charge pas') : { cm: ground.cm, changement_24_h_cm: ground.change, station_a_km: ground.away },
       aurores: !nights ? unknown('la prévision des aurores ne se charge pas') : { kp_necessaire_ici: needed, nuits: nights.map(({ t, kp, chance, clouds }) => ({ vers: when(t), kp: round(kp), aurores: { none: 'peu probables', low: 'possibles, bas vers le nord', high: 'possibles, haut dans le ciel' }[chance], nuages_pct: clouds })) },
       modeles: !compared?.days.length ? unknown('la comparaison ne se charge pas') : { heures: compared.days.map(when), temperature_c: Object.fromEntries(['GEM (Canada)', 'ECMWF (Europe)', 'GFS (États-Unis)', 'ICON (Allemagne)'].map((name, i) => [name, compared.models[i]])) },
-      sources: 'Environnement et Changement climatique Canada ; NOAA (indice Kp) ; Open-Meteo (CC-BY 4.0)',
+      records_et_neige_au_sol: 'Affichés sur https://meteobsp.org, section « Pour les curieux » ; cet outil ne les lit pas.',
+      sources: 'NOAA (indice Kp) ; Open-Meteo (CC-BY 4.0)',
     };
   }
 
@@ -233,7 +231,7 @@ export function createMcp({ config, store, forecast = null, roads = null, models
     ['routes', 'Routes', 'État des routes de Charlevoix selon Québec 511 : chaussée, visibilité, fermetures, avertissements et travaux.', roadState,
       z.object({ route: z.string().regex(/^\d{1,3}$/).optional().describe('Numéro de la route, par exemple 138, 362 ou 381. Sans lui : toutes les routes.') })],
     ['essence', 'Essence et bornes', 'Prix de l’essence relevés à 7 h à moins de 30 km de Baie-Saint-Paul, du moins cher au plus cher, et bornes de recharge du Circuit électrique.', fuel],
-    ['curiosites', 'Records, aurores et modèles', 'Records de température et de neige du jour, neige au sol, chances d’aurores boréales des trois prochaines nuits, et température de l’après-midi selon quatre modèles.', extras],
+    ['curiosites', 'Aurores et modèles', 'Chances d’aurores boréales des trois prochaines nuits, et température de l’après-midi selon quatre modèles.', extras],
     ['historique', 'Relevé', 'Mesures passées de la station du centre : température, humidité, vent, pression et total de pluie.', record,
       z.object({ heures: z.union([24, 48, 168, 720].map((n) => z.literal(n))).default(24).describe('Période : 24 h, 48 h, 168 h (7 jours) ou 720 h (30 jours).') })],
   ];

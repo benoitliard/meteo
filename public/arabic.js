@@ -41,6 +41,7 @@ export const ARABIC = {
   'Lecture…': 'جارٍ القراءة…',
   'Records du {date}': 'الأرقام القياسية ليوم {date}',
   'Les records ne se chargent pas.': 'تعذّر تحميل الأرقام القياسية.',
+  'Les aurores et les modèles ne se chargent pas.': 'تعذّر تحميل الشفق والنماذج.',
   'Aucune station proche n’a de records.': 'لا محطة قريبة لديها أرقام قياسية.',
   'en {year}': 'عام {year}',
   'Le plus chaud': 'الأدفأ',

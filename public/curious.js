@@ -1,6 +1,7 @@
 // Pour les curieux, dans l'onglet Météo : records du jour, neige au sol, aurores boréales et comparaison des modèles.
 import { createView, paint, trouble, waiting, warmer } from './block.js';
 import { el, icon } from './chart.js';
+import { loadGround, loadRecords, today } from './climate.js';
 import { dayName, number, weekday, whenText } from './format.js';
 import { lang, locale, tr } from './lang.js';
 import { createSource, get } from './source.js';
@@ -9,8 +10,11 @@ const parse = (text) => { const view = JSON.parse(text); if (!Number.isFinite(vi
 const box = document.getElementById('curious');
 const source = createSource({ load: get('api/curious', parse), every: 20 * 60, stamp: (data) => data.now });
 
-export const warm = warmer(source);
-export const show = createView([source], () => paint(box, () => [el('div', { class: 'head' }, el('h2', {}, tr('Pour les curieux'))), ...content()]));
+const records = createSource({ key: 'records', load: loadRecords, every: 6 * 3600 });
+const ground = createSource({ key: 'neige-sol', load: loadGround, every: 3600, stamp: (data) => data.t });
+
+export const warm = warmer(source, records, ground);
+export const show = createView([source, records, ground], () => paint(box, () => [el('div', { class: 'head' }, el('h2', {}, tr('Pour les curieux'))), ...content()]));
 
 const note = (text) => el('p', { class: 'when' }, text);
 const lost = (text) => el('p', { class: 'when warn' }, text);
@@ -18,27 +22,29 @@ const facts = (rows) => el('ul', { class: 'facts' }, ...rows.map(([name, value, 
 
 function content() {
   const { data, failing } = source.state;
-  if (!data) return [failing ? trouble(source, 'curieux', tr('Cette section est indisponible pour le moment.')) : waiting(tr('Lecture…'), 400)];
   const now = Date.now() / 1000;
   return [
-    ...(failing ? [trouble(source, 'curieux', tr('Serveur injoignable. Dernières données connues.'))] : []),
-    ...records(data), ...ground(data), ...aurora(data, now), ...models(data),
+    ...recordsPart(records.state, now), ...groundPart(ground.state, now),
+    ...(data ? [...(failing ? [trouble(source, 'curieux', tr('Serveur injoignable. Dernières données connues.'))] : []), ...aurora(data, now), ...models(data)]
+      : [failing ? trouble(source, 'curieux', tr('Les aurores et les modèles ne se chargent pas.')) : waiting(tr('Lecture…'), 400)]),
   ];
 }
 
-function records({ records: found, now }) {
+function recordsPart({ data, failing }, now) {
+  const found = data?.day === today(now) ? data : null; // ceux d'hier ne valent plus
   const title = el('h3', {}, tr('Records du {date}', { date: new Date(now * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) }));
-  if (!found) return [title, lost(tr('Les records ne se chargent pas.'))];
+  if (!found) return [title, failing ? lost(tr('Les records ne se chargent pas.')) : note(tr('Lecture…'))];
   if (found.none) return [title, note(tr('Aucune station proche n’a de records.'))];
   const row = (name, one, unit) => (one ? [[name, `${number(one.value, one.value % 1 ? 1 : 0)} ${unit}`, tr('en {year}', { year: String(one.year) })]] : []);
   return [title, facts([...row(tr('Le plus chaud'), found.high, '°C'), ...row(tr('Le plus froid'), found.low, '°C'), ...row(tr('Le plus de neige'), found.snow, 'cm')]),
     note(found.since ? tr('Stations de Baie-Saint-Paul suivies par Environnement Canada, depuis {year}.', { year: String(found.since) }) : tr('Stations de Baie-Saint-Paul suivies par Environnement Canada.'))];
 }
 
-function ground({ ground: found, now }) {
+function groundPart({ data, failing }, now) {
+  const found = data && now - data.t < 6 * 3600 ? data : null;
   const title = el('h3', {}, tr('Neige au sol'));
   const winter = new Date(now * 1000).getMonth() < 5 || new Date(now * 1000).getMonth() > 9;
-  if (!found) return winter ? [title, lost(tr('La hauteur de neige ne se charge pas.'))] : [];
+  if (!found) return winter ? [title, failing ? lost(tr('La hauteur de neige ne se charge pas.')) : note(tr('Lecture…'))] : [];
   if (!found.cm && !winter) return [];
   const { cm, change, away } = found;
   const moved = change === null ? null : !change ? tr('comme hier') : tr(change > 0 ? '{v} cm de plus qu’hier' : '{v} cm de moins qu’hier', { v: number(Math.abs(change)) });
