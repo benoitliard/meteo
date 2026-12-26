@@ -26,7 +26,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -67,6 +67,14 @@ export function createAppServer(config, store, log = console, push = null, forec
     if (route === 'GET /api/models') {
       const days = models?.view();
       return days ? json(res, 200, days) : json(res, 404, { error: 'Aucune quantité des modèles pour le moment.' });
+    }
+    if (route === 'GET /api/curious') {
+      const view = curious?.view();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune donnée pour le moment.' });
+    }
+    if (route === 'GET /api/energy') {
+      const view = energy?.view();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucun prix ni borne pour le moment.' });
     }
     if (route === 'GET /api/air') {
       const view = air?.view();

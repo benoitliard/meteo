@@ -1,19 +1,23 @@
-// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent prévu (48 h), le courant et les glaces prévus du fleuve, la neige au sol ou l'état des routes.
+// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), le courant et les glaces prévus du fleuve, la neige au sol ou l'état des routes.
+import { CLOUDS, CLOUD_LEVELS, TEMPERATURE, airAt, airColors } from './airmap.js';
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
 import { ICE, SNOW, coverAt, coverColors, levelOf } from './cover.js';
 import { POINT } from './current.js';
 import { NEXT_TIMES_URL, TIMES_URL, nextUrl, parseNext, parseTimes, radarUrl } from './ec.js';
+import { energyFeatures, parseEnergy } from './energy.js';
+import { energyList, energySummary, openEnergy, priceText } from './energypanel.js';
 import { FLOW_BOX, FLOW_SCALE, flowAt, flowColors, towardOf } from './flow.js';
-import { ageText, directionName, number, whenText } from './format.js';
+import { ageText, directionName, monthDay, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
 import { openRoad, roadsLegend, roadsList, summary } from './roadpanel.js';
-import { ROADS_BOX, ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
+import { ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
+import { SATELLITE_BOX } from './satellite.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createCover, createFlow, createWind } from './windmap.js';
+import { createAir, createCover, createFlow, createSatellite, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -34,7 +38,7 @@ const LEGEND = [
 const images = new Map(); // « zoom heure calcul » -> <img> chargée ; en mémoire seulement. Calcul 0 : image observée.
 let plan = { seen: [], next: null }; // heures observées, puis extrapolation { run, times } ou null
 const pending = new Map(); // même clé -> lecture en cours
-let mode = 'radar'; // ou « roads », ou une clé de FORECASTS
+let mode = 'radar'; // ou « roads », « gas », « sites », ou une clé de FORECASTS
 const WIDEST = VIEWS.length - 1;
 let zoom = 0; // rang dans VIEWS de l'image radar affichée
 let zoomFailed = false;
@@ -44,10 +48,11 @@ let loading = null; // AbortController du chargement demandé : l'heure ou un au
 let ui = null;
 let map = null; // carte prête
 let mapFailed = false;
-const framed = new Set(); // couches dont la carte s'est déjà approchée
-const NEAR = [-70.85, 47.18, -70.05, 47.66]; // le fleuve entre Petite-Rivière-Saint-François et Saint-Irénée
 
 const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roads', parseRoads) });
+
+const energy = createSource({ every: 30 * 60, load: get('api/energy', parseEnergy) });
+const isEnergy = () => mode === 'gas' || mode === 'sites'; // deux onglets, une seule lecture
 
 const redraw = (name) => () => { if (mode === name) update(); };
 /** Glaces ou neige : des classes nommées par des mots, au lieu d'une vitesse. */
@@ -56,9 +61,25 @@ const cover = (spec) => ({
   colors: (grid, width, height) => coverColors(spec, grid, width, height),
   at: (grid, lon, lat) => coverAt(spec, grid, lon, lat),
 });
+/** Température ou nuages : un nombre par case, et une échelle de couleurs. */
+const air = (name, spec) => ({
+  line: createAir(spec)(redraw(name)), point: HOME, box: spec.box, size: [260, 360], scale: spec.scale, marks: spec.marks, unit: spec.unit, plain: true,
+  colors: (grid, width, height) => airColors(spec, grid, width, height), at: airAt,
+  about: (run, now) => tr('Prévision calculée il y a {age}', { age: ageText(now - run) }),
+});
 const depth = (cm) => `${number(cm < 10 ? cm : Math.round(cm / 5) * 5)} cm`; // le modèle n'est pas plus précis
 /** Couches prévues, lues heure par heure de la même façon. `point` : lieu dont la valeur est écrite. */
 const FORECASTS = {
+  // Des images déjà prises, avec les mêmes gestes : curseur et animation.
+  satellite: {
+    line: createSatellite(redraw('satellite')), point: HOME, box: SATELLITE_BOX, photo: true, plain: true, at: ({ nearest }) => nearest, text: String,
+    label: (when) => (when ? tr('Image satellite autour de Baie-Saint-Paul, {when}', { when }) : tr('Carte sans image satellite')),
+    say: (value, nearest) => (nearest === null ? tr('Aucun éclair à moins de 300 km de Baie-Saint-Paul.') : tr('Éclair le plus proche de Baie-Saint-Paul : {km} km.', { km: number(nearest) })),
+    about: (run, now, t) => tr('Image prise il y a {age}', { age: ageText(now - t) }),
+    missing: () => tr('Image satellite indisponible pour le moment.'), failing: () => tr('Satellite injoignable.'),
+    loading: () => tr('Chargement du satellite…'),
+    hint: () => tr('Nuages vus par le satellite GOES-Est. Bleu, puis jaune : des sommets très froids, donc très hauts. La nuit, l’image vient de la chaleur des nuages.'),
+  },
   wind: {
     line: createWind(redraw('wind')), point: HOME, box: WIND_BOX, size: [260, 360], colors: windColors, scale: SCALE, marks: [0, 20, 40, 60, 80, 100],
     at: windAt, decimals: 0,
@@ -68,6 +89,22 @@ const FORECASTS = {
     about: (run, now) => tr('Prévision calculée il y a {age}', { age: ageText(now - run) }),
     missing: () => tr('Prévision de vent indisponible pour le moment.'), failing: () => tr('Prévision de vent injoignable.'),
     loading: () => tr('Chargement du vent…'), hint: () => tr('Touche la carte pour lire le vent à un autre endroit.'),
+  },
+  temperature: {
+    ...air('temperature', TEMPERATURE),
+    text: (value) => `${number(Math.round(value) || 0)} °C`,
+    label: (when) => (when ? tr('Carte de la température prévue, {when}', { when }) : tr('Carte sans prévision de température')),
+    say: (value, found, home) => tr(home ? 'Température prévue à Baie-Saint-Paul : {temperature}.' : 'Température prévue au point choisi : {temperature}.', { temperature: value }),
+    missing: () => tr('Prévision de température indisponible pour le moment.'), failing: () => tr('Prévision de température injoignable.'),
+    loading: () => tr('Chargement de la température…'), hint: () => tr('Touche la carte pour lire la température à un autre endroit.'),
+  },
+  clouds: {
+    ...air('clouds', CLOUDS),
+    text: (value) => `${number(Math.max(0, Math.min(100, Math.round(value / 5) * 5)))} %`, // le modèle n'est pas plus précis
+    label: (when) => (when ? tr('Carte des nuages prévus, {when}', { when }) : tr('Carte sans prévision des nuages')),
+    say: (value, found, home) => tr(home ? 'Prévu à Baie-Saint-Paul : {sky}.' : 'Prévu au point choisi : {sky}.', { sky: tr(CLOUD_LEVELS.findLast(([from]) => Math.max(0, found) >= from)[1]) }),
+    missing: () => tr('Prévision des nuages indisponible pour le moment.'), failing: () => tr('Prévision des nuages injoignable.'),
+    loading: () => tr('Chargement des nuages…'), hint: () => tr('Part du ciel couverte de nuages. Touche la carte pour la lire à un autre endroit.'),
   },
   current: {
     line: createFlow(redraw('current')), point: POINT.toReversed(), box: FLOW_BOX, size: [1076, 990], colors: flowColors, scale: FLOW_SCALE, marks: [0, 4, 8, 12, 16],
@@ -106,7 +143,7 @@ const FORECASTS = {
 };
 for (const layer of Object.values(FORECASTS)) layer.home = layer.point;
 const line = () => FORECASTS[mode]?.line;
-const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); };
+const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); energy.setActive(visible && isEnergy()); };
 
 // Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
 const readRelay = get('api/radar', (text) => {
@@ -154,6 +191,7 @@ const times = createSource({
 
 const view = createView([times], update);
 roads.subscribe(() => { if (visible && mode === 'roads') update(); });
+energy.subscribe(() => { if (visible && isEnergy()) update(); });
 const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
@@ -199,7 +237,7 @@ function build() {
     return el('label', {}, input, el('span', {}, text));
   };
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
-    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant')), layer('ice', tr('Glaces')), layer('snow', tr('Neige')), layer('roads', tr('Routes'))),
+    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('satellite', tr('Satellite')), layer('wind', tr('Vent')), layer('temperature', tr('Température')), layer('clouds', tr('Nuages')), layer('current', tr('Courant')), layer('ice', tr('Glaces')), layer('snow', tr('Neige')), layer('roads', tr('Routes')), layer('gas', tr('Essence')), layer('sites', tr('Bornes'))),
     time, status,
     el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider)),
     controls, legend, keys, all);
@@ -217,7 +255,8 @@ async function loadMap(container) {
     const pin = new ready.Marker({ element: label, anchor: 'bottom' }).setLngLat(HOME);
     ready.map.on('click', ({ lngLat, point }) => {
       if (mode === 'roads') { openRoad(roadsNow(roads.state.data, seconds()), map.roadsAt(point), seconds()); return; }
-      if (!line()) return;
+      if (isEnergy()) { openEnergy(energy.state.data, map.energyAt(point), tr(mode === 'gas' ? 'Essence' : 'Bornes')); return; }
+      if (!line() || FORECASTS[mode].photo) return;
       const layer = FORECASTS[mode];
       layer.point = [lngLat.lng, lngLat.lat];
       layer.outside = Boolean(layer.on) && map.groundAt(point) !== layer.on; // la neige est sur la terre, les glaces sur le fleuve
@@ -225,7 +264,6 @@ async function loadMap(container) {
     });
     ready.map.on('moveend', () => { matchZoom(); update(); });
     map = { ...ready, particles, label, pin };
-    frame();
   } catch (error) {
     console.warn('Carte :', error);
     mapFailed = true;
@@ -241,22 +279,13 @@ function pick(name) {
   changeMode(name);
 }
 
+/** La carte garde sa place et son zoom : la personne compare les couches au même endroit. */
 function changeMode(name) {
   halt();
   mode = name;
   activate();
   if (mode === 'radar') matchZoom();
-  frame();
   update();
-}
-
-/** Le fleuve est mince et les routes sont courtes : à la première ouverture de ces couches, la carte s'en approche. */
-function frame() {
-  const box = { current: NEAR, ice: NEAR, roads: ROADS_BOX }[mode];
-  if (!map || !box || framed.has(mode)) return;
-  framed.add(mode);
-  const [west, , east] = map.view();
-  if (mode === 'roads' || east - west > 1.5) map.map.fitBounds(box, { duration: still.matches ? 0 : 800 });
 }
 
 const keyOf = (level, t, run = runOf(t)) => `${level} ${t} ${run}`;
@@ -375,13 +404,16 @@ function halt() {
 
 function update() {
   if (!ui) return;
-  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
+  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].photo ? photoLegend(FORECASTS[mode]) : FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : ENERGY_LEGENDS[mode] ? [ENERGY_LEGENDS[mode]()] : [])); }
   const onRoads = mode === 'roads';
-  ui.controls.hidden = onRoads || mode === 'snow'; // une seule heure : ni curseur ni animation
+  const onEnergy = isEnergy();
+  ui.controls.hidden = onRoads || onEnergy || mode === 'snow'; // une seule heure : ni curseur ni animation
   ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
   ui.button.hidden = ui.controls.hidden;
-  for (const node of [ui.keys, ui.all]) node.hidden = !onRoads;
+  ui.keys.hidden = !onRoads;
+  ui.all.hidden = !onRoads && !onEnergy;
   if (!onRoads) setRoads(null, null);
+  if (!onEnergy) setEnergy(null, null);
   if (map) {
     ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
     // La région entière est visible : la carte ne s'éloigne plus.
@@ -389,7 +421,7 @@ function update() {
     const [minWest, , maxEast] = boxOf(VIEWS.at(-1));
     ui.wider.disabled = east - west >= (maxEast - minWest) * 0.99;
   } else ui.closer.disabled = ui.wider.disabled = true;
-  if (onRoads) updateRoads(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
+  if (onRoads) updateRoads(); else if (onEnergy) updateEnergy(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
 }
 
 function setBusy(busy, text) {
@@ -417,6 +449,34 @@ function setRoads(key, data) {
   if (!map || (map.roads ?? null) === key) return;
   map.roads = key;
   map.setRoads(data);
+}
+
+function setEnergy(key, data) {
+  if (!map || (map.energy ?? null) === key) return;
+  map.energy = key;
+  map.setEnergy(data);
+}
+
+/** `mode` : « gas » ou « sites », les deux listes d'une même lecture. */
+function updateEnergy() {
+  const { data, failing, loading, at } = energy.state;
+  const list = data?.[mode] ?? null;
+  setRadar(null);
+  for (const name of Object.keys(FORECASTS)) setLayer(name, null, () => null);
+  map?.particles.show(null);
+  map?.pin.remove();
+  setEnergy(list && `${mode} ${at}`, list && energyFeatures({ [mode]: list }, priceText));
+  const missing = failing || (data && !list);
+  ui.time.textContent = !list ? (missing ? '–' : '\u00a0') : mode === 'sites' ? tr('Bornes de recharge') : tr('Prix du {date}, à 7 h', { date: monthDay(Date.parse(`${data.date}T16:00:00Z`) / 1000) });
+  setLabel(tr(mode === 'gas' ? 'Carte du prix de l’essence' : 'Carte des bornes de recharge'));
+  paint(ui.status, () => {
+    if (!list) return [missing ? trouble(energy, 'essence', tr(mode === 'gas' ? 'Prix de l’essence indisponibles pour le moment.' : 'Bornes indisponibles pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
+    return [el('p', {}, energySummary[mode](list)), ...(failing ? [trouble(energy, 'essence', tr('Serveur injoignable. Dernières données connues.'))] : [])];
+  });
+  paint(ui.list, () => (list ? [energyList(mode, list)] : []));
+  ui.all.hidden = !list;
+  if (mapFailed) ui.all.open = true;
+  setBusy(!data && !failing && loading, tr('Chargement…'));
 }
 
 function updateRoads() {
@@ -522,12 +582,12 @@ function updateForecast(layer) {
   const view = layer.line.shown();
   setRadar(null);
   for (const [name, other] of Object.entries(FORECASTS)) if (other !== layer) setLayer(name, null, () => null);
-  setLayer(mode, view ? `${view.run} ${view.t}` : null, () => (view ? colorImage(layer, view.grid) : null), layer.box);
-  map?.particles.show(layer.levels ? null : view?.grid ?? null, layer === FORECASTS.current);
+  setLayer(mode, view ? `${view.run} ${view.t}` : null, () => (!view ? null : layer.photo ? view.grid.canvas : colorImage(layer, view.grid)), layer.box);
+  map?.particles.show(layer.levels || layer.plain ? null : view?.grid ?? null, layer === FORECASTS.current);
 
-  const speeds = view && !layer.outside ? layer.at(view.grid, ...layer.point) : null; // pour les glaces et la neige : un seul nombre
+  const speeds = view && !layer.outside ? layer.at(view.grid, ...layer.point) : null; // sauf pour le vent et le courant : un seul nombre
   const value = layer.text ? speeds !== null && layer.text(speeds) : speeds && `${number(Math.hypot(...speeds), layer.decimals)} km/h`;
-  if (map && view) {
+  if (map && view && !layer.photo) {
     map.label.replaceChildren(value || '–');
     map.pin.setLngLat(layer.point).addTo(map.map);
   } else map?.pin.remove();
@@ -541,13 +601,13 @@ function updateForecast(layer) {
     if (when.length && (failing || failed)) lines.push(el('p', { class: 'when' }, ...when));
     if (failing) lines.push(trouble(source, mode, layer.failing()));
     else if (failed) lines.push(el('p', { class: 'when warn' }, tr('Cette heure ne s’est pas chargée.')));
-    else lines.push(el('p', { class: 'when' }, [...when, layer.about(view.run, now)].join(' · ')));
+    else lines.push(el('p', { class: 'when' }, [...when, layer.about(view.run, now, view.t)].join(' · ')));
     return lines;
   });
   setBusy(!playing && (wanted !== null || (!view && !failing)), layer.loading());
   setButton(playing, tr('Animer'));
   ui.button.disabled = !view;
-  setSlider(layer.line.times(), wanted ?? view?.t, tr('Heure de la prévision'));
+  setSlider(layer.line.times(), wanted ?? view?.t, tr(layer.photo ? 'Heure de l’image' : 'Heure de la prévision'));
 }
 
 function colorImage({ size: [width, height], colors }, grid) {
@@ -559,14 +619,21 @@ function colorImage({ size: [width, height], colors }, grid) {
 const radarLegend = () => el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
   el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`))));
 
+const photoLegend = ({ hint }) => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { style: 'background: #ffd23c' }), tr('éclairs des 10 dernières minutes'))), el('p', { class: 'when' }, hint()));
+const ENERGY_LEGENDS = {
+  gas: () => el('p', { class: 'when' }, tr('Ordinaire, en cents le litre, à 7 h ce jour-là : le prix a pu changer. Touche un prix pour les détails.')),
+  sites: () => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'plug' }), tr('borne rapide')), el('li', {}, el('i', { class: 'plug slow' }), tr('borne de niveau 2'))),
+    el('p', { class: 'when' }, tr('Bornes du Circuit électrique seulement. La carte ne dit pas si elles sont libres. Touche une borne pour les détails.'))),
+};
+
 const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'levels' }, ...levels.filter(([, , color]) => color).map(([, words, color]) => el('li', {},
   el('i', { style: `background: rgb(${color})` }), tr(words)))), el('p', { class: 'when' }, hint()));
 
-function scaleLegend({ scale, marks, hint }) {
-  const top = scale.at(-1)[0];
-  const stops = scale.map(([speed, color]) => `rgb(${color}) ${speed / top * 100}%`).join(', ');
+function scaleLegend({ scale, marks, hint, unit = 'km/h' }) {
+  const [from, top] = [scale[0][0], scale.at(-1)[0]];
+  const stops = scale.map(([value, [r, g, b, a = 255]]) => `rgb(${r} ${g} ${b} / ${a / 255}) ${(value - from) / (top - from) * 100}%`).join(', ');
   return el('div', { class: 'wind-legend' },
     el('div', { class: 'bar', style: `background: linear-gradient(to right, ${stops})` }),
-    el('div', { class: 'ends' }, ...marks.map((speed) => el('span', {}, speed === top ? `${speed} km/h` : String(speed)))),
+    el('div', { class: 'ends' }, ...marks.map((value) => el('span', {}, value === top ? `${number(value)} ${unit}` : number(value)))),
     el('p', { class: 'when' }, hint()));
 }

@@ -285,9 +285,8 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 #marine h3 { margin-top: 24px; }
 
 /* Radar */
-/* Six couches : deux rangées sur un téléphone, pour les voir toutes. */
-#radar-card .layers { display: grid; grid-template-columns: repeat(3, 1fr); margin-inline: -4px; }
-@media (min-width: 520px) { #radar-card .layers { display: flex; } }
+/* Plusieurs rangées au besoin, pour voir toutes les couches. */
+#radar-card .layers { flex-wrap: wrap; margin-inline: -4px; }
 .radar-time { padding-top: 14px; font-size: 26px; font-weight: 700; line-height: 1.2; }
 .map-box { position: relative; margin: 12px calc(-1 * var(--side)); }
 .zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 8px; }
@@ -413,3 +412,23 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 #invite p { margin-top: 4px; font-size: 15px; color: var(--soft); }
 #invite .plain { margin-top: 12px; }
 #invite .close { margin-block: -10px; margin-inline-end: -10px; }
+
+/* Pour les curieux, et détails d'une station ou d'une borne */
+#curious h3 { margin-top: 24px; }
+#curious .head + h3 { margin-top: 8px; }
+.facts { margin: 4px 0; padding: 0; list-style: none; }
+.facts li { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; padding: 6px 0; }
+.facts b { text-align: end; }
+.facts .when { grid-column: 1 / -1; }
+.models { width: 100%; margin: 8px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.models :is(th, td) { padding: 6px 0 6px 6px; text-align: end; }
+.models :is(td, tbody b) { font-weight: 700; }
+.models thead th { font-weight: 400; }
+.models :is(tbody, tfoot) th { padding-inline-start: 0; text-align: start; }
+.models th .when { display: block; font-weight: 400; }
+.models tfoot :is(th, td) { border-top: 1px solid var(--line); color: var(--soft); }
+.roads .spot { display: block; }
+.levels .plug { background: #0f7a4d; }
+.levels .plug.slow { background: #fff; box-shadow: inset 0 0 0 2px #0f7a4d; }
+.out .icon { width: 13px; height: 13px; margin-inline-start: 5px; vertical-align: -1px; }
+[dir=rtl] .out .icon { transform: scaleX(-1); }

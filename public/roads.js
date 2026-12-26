@@ -1,7 +1,6 @@
 // État des routes de Charlevoix, publié par Québec 511. Sans DOM : importé aussi par les tests.
 import { HOME } from './map.js';
 
-export const ROADS_BOX = [-70.95, 46.98, -69.6, 48.14];
 export const ROADS_OLD = 30 * 60; // s sans lecture : l'app le dit
 const LIFE = 2 * 3600; // s : plus vieux, l'état est inconnu
 const WINDOWS = 'https://www.quebec511.info/Carte/Fenetres';

@@ -3,7 +3,7 @@
 import { download } from './rivers.js';
 
 // Canada, Europe, États-Unis, Allemagne
-const MODELS = ['gem_global', 'ecmwf_ifs025', 'gfs_global', 'icon_global'];
+export const MODELS = ['gem_global', 'ecmwf_ifs025', 'gfs_global', 'icon_global'];
 const ENOUGH = 3; // modèles complets pour montrer un écart
 const HOUR = 3600;
 const DAY = 24 * HOUR;

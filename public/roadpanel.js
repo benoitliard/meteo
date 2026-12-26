@@ -57,10 +57,14 @@ export function openRoad(view, keys, now) {
     const item = view[name]?.find((one) => one.id === id);
     return item ? [ROWS[name](item, now)] : [];
   });
+  openSheet(tr('Routes'), rows);
+}
+
+export function openSheet(label, rows) {
   if (!rows.length) return;
   const opener = document.activeElement;
   const close = el('button', { type: 'button', class: 'close', 'aria-label': tr('Fermer') }, icon('close'));
-  const dialog = el('dialog', { class: 'sheet', 'aria-label': tr('Routes') }, close, el('ul', { class: 'roads' }, ...rows));
+  const dialog = el('dialog', { class: 'sheet', 'aria-label': label }, close, el('ul', { class: 'roads' }, ...rows));
   const end = () => dialog.close();
   close.addEventListener('click', end);
   dialog.addEventListener('click', (event) => { if (event.target === dialog) end(); }); // à côté de la fenêtre

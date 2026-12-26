@@ -60,7 +60,7 @@ test('les deux versions du protocole lisent les mêmes outils, tous en lecture s
   for (const mode of ['legacy', 'auto']) {
     const client = await connect(url, { versionNegotiation: { mode } });
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map(({ name }) => name), ['meteo_actuelle', 'previsions', 'avis_officiels', 'rivieres', 'fleuve', 'routes', 'historique'], mode);
+    assert.deepEqual(tools.map(({ name }) => name), ['meteo_actuelle', 'previsions', 'avis_officiels', 'rivieres', 'fleuve', 'routes', 'essence', 'curiosites', 'historique'], mode);
     assert.ok(tools.every(({ annotations, description }) => annotations.readOnlyHint && description));
     assert.match(client.getInstructions(), /pas un service d'alerte/);
     for (const { name } of tools) assert.ok(await call(client, name), name);

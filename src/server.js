@@ -3,7 +3,9 @@ import { openStore } from './db.js';
 import { createAir } from './air.js';
 import { createAlerts } from './alerts.js';
 import { createAppServer } from './app.js';
+import { createCurious } from './curious.js';
 import { createCurrents } from './currents.js';
+import { createEnergy } from './energy.js';
 import { createForecast } from './forecast.js';
 import { createIngestServer } from './ingest.js';
 import { createIce } from './ice.js';
@@ -25,8 +27,10 @@ const roads = createRoads();
 const models = createModels();
 const air = createAir();
 const alerts = createAlerts({ worker: config.riversUrl });
-const mcp = createMcp({ config, store, forecast, roads, models, air, alerts });
-const app = createAppServer(config, store, console, push, forecast, currents, roads, models, air, mcp);
+const curious = createCurious();
+const energy = createEnergy();
+const mcp = createMcp({ config, store, forecast, roads, models, air, alerts, curious, energy });
+const app = createAppServer(config, store, console, push, forecast, currents, roads, models, air, mcp, curious, energy);
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
@@ -42,6 +46,8 @@ if (config.rivers) { rivers.start(); townAir.start(); }
 if (config.tides) { tides.start(); water.start(); ice.start(); currents.start(); roads.start(); }
 forecast.start();
 models.start();
+curious.start();
+energy.start();
 air.start();
 alerts.start();
 
@@ -59,6 +65,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     roads.stop();
     forecast.stop();
     models.stop();
+    curious.stop();
+    energy.stop();
     air.stop();
     alerts.stop();
     mcp.close();

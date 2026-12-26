@@ -1,6 +1,8 @@
-// Vent, courant et glaces prévus, et neige au sol : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
+// Vent, température, nuages, courant et glaces prévus, et neige au sol : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
+import { packAir } from './airmap.js';
 import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
+import { readSatellite, readSatelliteTimes } from './satellite.js';
 import { createSource, get } from './source.js';
 import { GRID_BYTES, WIND_TIMES_URL, packWind, parseTiff, parseWindTimes, windUrl } from './wind.js';
 
@@ -44,6 +46,16 @@ export const createWind = (changed) => createTimeline(changed, {
 });
 /** Le calcul est nommé par sa première heure ; ses heures à venir disent seules s'il sert encore. */
 export const createFlow = (changed) => createTimeline(changed, { readGrid: readFlow, life: Infinity, readTimes: get('api/current', JSON.parse) });
+/** Température ou nuages : le navigateur lit Environnement Canada. */
+export const createAir = (spec) => (changed) => createTimeline(changed, {
+  life: LIFE,
+  readTimes: get(() => coverTimesUrl(spec), (xml) => parseCoverTimes(xml, seconds())),
+  async readGrid(run, t, signal) {
+    const response = await fetch(coverUrl(spec, run, t), { signal });
+    if (!response.ok) throw new Error(`réponse ${response.status}`);
+    return packAir(spec, await response.arrayBuffer());
+  },
+});
 const masks = new Map(); // couche -> grille qui dit où elle a un sens
 /** Glaces ou neige : le navigateur lit Environnement Canada. `past` : une analyse décrit une heure déjà passée. */
 export const createCover = (spec, past = false) => (changed) => createTimeline(changed, {
@@ -61,6 +73,9 @@ export const createCover = (spec, past = false) => (changed) => createTimeline(c
     return grid;
   },
 });
+
+/** Satellite et foudre : des images déjà prises, au lieu de grilles. */
+export const createSatellite = (changed) => createTimeline(changed, { life: 3 * HOUR, past: true, readTimes: readSatelliteTimes, readGrid: readSatellite });
 
 function createTimeline(changed, { readGrid, readTimes, life, past = false }) {
   const grids = new Map(); // « calcul heure » -> octets ; en mémoire seulement
@@ -91,7 +106,7 @@ function createTimeline(changed, { readGrid, readTimes, life, past = false }) {
       const { run, times: all } = await readTimes(signal);
       const times = current(all);
       if (!times.length || seconds() - run > life) throw new Error('prévision trop ancienne');
-      const t = chosen && times.includes(shown?.t) ? shown.t : times[0];
+      const t = chosen && times.includes(shown?.t) ? shown.t : past ? times.at(-1) : times[0];
       await fetchGrid(run, t);
       // La personne a pu choisir une autre heure pendant la lecture ; un nouveau calcul remplace quand même l'ancien.
       if (shown?.run !== run || !chosen) shown = { run, t };

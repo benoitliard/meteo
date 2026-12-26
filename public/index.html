@@ -100,6 +100,7 @@
   <div id="charts" hidden></div>
   <p id="updated" hidden></p>
   </section>
+  <section id="curious" class="card"></section>
   </div>
 </main>
 <main id="radar" hidden>
@@ -107,7 +108,10 @@
   <div class="about">
     <p>Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien. Hors de la portée des radars, la carte reste aussi sans couleur.</p>
     <p>La suite de l’animation, jusqu’à environ une heure, est une prévision : Environnement Canada déplace les précipitations déjà détectées. Le type, pluie ou neige, y reste celui de la dernière image au même endroit.</p>
+    <p>Satellite et foudre : images d’Environnement Canada, aux 30 minutes sur environ 2 heures. Ne t’en sers pas pour décider s’il est prudent de rester dehors.</p>
+    <p>Essence et bornes : stations à moins de 150 km de Baie-Saint-Paul.</p>
     <p>Vent : prévision du modèle HRDPS-WEonG, à 10 m du sol. Dans une vallée ou au bord de l’eau, le vent réel peut être différent.</p>
+    <p>Température et nuages : prévision du modèle HRDPS, sur des cases d’environ 6 km. En montagne ou au fond d’une vallée, la température réelle peut être différente.</p>
     <p>Courant : prévision du modèle STLE200, en surface. Ne l’utilise pas pour la navigation.</p>
     <p>Glaces : prévision du modèle CIOPS-East. Ne l’utilise ni pour la navigation, ni pour marcher sur la glace.</p>
     <p>Routes : état publié par Québec 511. Certaines routes, comme la 362, n’en font pas partie.</p>
@@ -205,6 +209,14 @@
     <p>Phases, lever et coucher de la lune : calculés par l’app.</p>
   </details>
   <details>
+    <summary>Essence, bornes, records et aurores</summary>
+    <p>Prix de l’essence : <a href="https://www.donneesquebec.ca/recherche/dataset/reqc-prix" rel="noopener">Régie de l’énergie</a>, données simplifiées et limitées à 150 km. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+    <p>Bornes de recharge : <a href="https://www.donneesquebec.ca/recherche/dataset/liste-des-bornes-de-recharge" rel="noopener">Circuit électrique</a>, données simplifiées et limitées à 150 km. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+    <p>Records, neige au sol, satellite et foudre : Environnement et Changement climatique Canada.</p>
+    <p>Aurores boréales : indice Kp de la NOAA, domaine public. Les chances sont calculées par l’app.</p>
+    <p>Comparaison des modèles : données d’Open-Meteo, licence CC-BY 4.0.</p>
+  </details>
+  <details>
     <summary>Routes</summary>
     <p>État des routes, caméras, travaux et avertissements : ministère des Transports et de la Mobilité durable du Québec, données simplifiées et limitées à Charlevoix. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
   </details>
@@ -222,6 +234,8 @@
     <summary>Carte, police et icônes</summary>
     <p>Rivage : Natural Earth, domaine public. Police : Barlow, <a href="barlow-OFL.txt">licence OFL</a>. Icônes : Lucide, licence ISC.</p>
   </details>
+  <h2>Pour tes proches ailleurs au Québec</h2>
+  <p>Météo simple couvre toutes les villes du Québec, sans pub envahissante. <a href="https://meteosimple.org/" rel="noopener">Ouvrir meteosimple.org</a></p>
   <button id="install" class="github" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Installer l’app</button>
   <button id="share" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span id="share-label" role="status">Partager l’app</span></button>
   <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>

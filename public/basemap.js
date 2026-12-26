@@ -25,23 +25,23 @@ const COLORS = [
 const roadColor = () => ['match', ['get', 'state'], ...['clear', 'partly', 'covered'].flatMap((name) => [name, css(`--road-${name}`)]), css('--road-unknown')];
 
 /** Repère carré, lisible sur les deux thèmes. */
-function pin(name, paper, ink) {
+function pin(name, paper, ink, width = 52) {
   const side = 52;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = side;
+  Object.assign(canvas, { width, height: side });
   const context = canvas.getContext('2d');
   context.fillStyle = paper;
   context.strokeStyle = ink;
   context.lineWidth = 3;
   context.beginPath();
-  context.roundRect(2, 2, side - 4, side - 4, 12);
+  context.roundRect(2, 2, width - 4, side - 4, 12);
   context.fill();
   context.stroke();
   context.translate(10, 10);
   context.scale(32 / 24, 32 / 24);
   Object.assign(context, { lineWidth: 2.2, lineCap: 'round', lineJoin: 'round' });
-  context.stroke(new Path2D(iconPath(name)));
-  return context.getImageData(0, 0, side, side);
+  if (name) context.stroke(new Path2D(iconPath(name)));
+  return context.getImageData(0, 0, width, side);
 }
 
 /** Ajoute le fleuve et la mer : un grand rectangle, troué par les terres. */
@@ -73,6 +73,8 @@ function style(land) {
     { id: 'snow-sea', type: 'fill', source: 'land', filter: only('sea'), layout: { visibility: 'none' } },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
+    ...['temperature', 'clouds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
+    { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' }, paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 } },
     { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'radar-next', type: 'raster', source: 'radar-next', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
@@ -85,12 +87,18 @@ function style(land) {
     { id: 'road-closed', type: 'line', source: 'roads', filter: only('closed'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 5.5, 'line-color': css('--road-closed') } },
     { id: 'places', type: 'circle', source: 'places', filter: ['any', ['<', ['get', 'rank'], 9], ['>=', ['zoom'], 6]],
       paint: { 'circle-radius': ['case', ['==', ['get', 'rank'], 0], 5, 3], 'circle-stroke-width': 1.5 } },
+    // Sous les noms, donc placées après eux : une borne ne cache jamais une ville.
+    { id: 'chargers', type: 'symbol', source: 'energy', filter: only('charger'),
+      layout: { 'icon-image': ['case', ['get', 'fast'], 'fast', 'slow'], 'icon-size': 0.72, 'icon-padding': 1, 'symbol-sort-key': ['get', 'order'] } },
     { id: 'names', type: 'symbol', source: 'places', layout: {
       'text-field': ['get', 'name'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 15, 'symbol-sort-key': ['get', 'rank'],
       'text-variable-anchor': ['left', 'right', 'top', 'bottom', 'top-left', 'bottom-left', 'top-right', 'bottom-right'], 'text-radial-offset': 0.6, 'text-justify': 'auto',
     }, paint: { 'text-halo-width': 2 } },
     { id: 'road-pins', type: 'symbol', source: 'roads', filter: ['in', ['get', 'kind'], ['literal', ['camera', 'note']]],
       layout: { 'icon-image': ['get', 'kind'], 'icon-size': 0.72, 'icon-padding': 0, 'icon-allow-overlap': true, 'symbol-sort-key': ['match', ['get', 'kind'], 'note', 1, 0] } },
+    // Deux repères ne se recouvrent jamais : le prix le plus bas passe d'abord.
+    { id: 'gas', type: 'symbol', source: 'energy', filter: only('gas'), layout: {
+      'icon-image': 'price', 'icon-size': 0.9, 'icon-padding': 1, 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 14 }, paint: { 'text-color': '#ffffff' } },
   ];
   for (const [id, property, name] of COLORS) (layers.find((layer) => layer.id === id).paint ??= {})[property] = css(name);
   return {
@@ -100,6 +108,10 @@ function style(land) {
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(([name, ...coordinates], rank) => (
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      temperature: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      clouds: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      satellite: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
+      energy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       current: { type: 'image', coordinates: cornersOf(FLOW_BOX) },
       ice: { type: 'image', coordinates: cornersOf(ICE.box) },
       snow: { type: 'image', coordinates: cornersOf(SNOW.box) },
@@ -124,13 +136,17 @@ export async function createMap(container) {
   map.on('error', ({ error }) => console.warn('Carte :', error));
   await new Promise((resolve) => { map.once('load', resolve); });
   map.addImage('camera', pin('camera', '#14202b', '#ffffff'), { pixelRatio: 2 });
+  map.addImage('price', pin(null, '#14202b', '#ffffff', 104), { pixelRatio: 2 });
+  map.addImage('fast', pin('bolt', '#0f7a4d', '#ffffff'), { pixelRatio: 2 });
+  map.addImage('slow', pin('bolt', '#ffffff', '#0f7a4d'), { pixelRatio: 2 });
   map.addImage('note', pin('alert', '#ffd23c', '#14202b'), { pixelRatio: 2 });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, css(name));
-  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => repaint());
+  let photo = false;
+  // Sur une photo du ciel, le rivage devient blanc : la couleur de la carte s'y perdrait.
+  const repaint = () => { for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, photo && ['shore', 'border'].includes(id) ? '#ffffff' : css(name)); };
 
   // La souris montre ce qui se touche.
-  for (const id of ['road', 'road-closed', 'road-pins']) {
+  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers']) {
     map.on('mousemove', id, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -142,6 +158,7 @@ export async function createMap(container) {
     /** Montre une image à sa place exacte. Sans image, la couche disparaît. */
     setLayer(id, image, box) {
       if (image) map.getSource(id).updateImage({ image, coordinates: cornersOf(box) });
+      if (id === 'satellite' && photo !== Boolean(image)) { photo = Boolean(image); map.setPaintProperty('shore', 'line-width', photo ? 1.6 : 1); repaint(); }
       for (const name of id === 'snow' ? ['snow', 'snow-sea'] : [id]) map.setLayoutProperty(name, 'visibility', image ? 'visible' : 'none');
     },
     /** « sea », « lake » ou « land » */
@@ -168,6 +185,9 @@ export async function createMap(container) {
       const pins = under(8, ['road-pins']);
       return pins.length ? pins : under(14, ['road', 'road-closed']);
     },
+    /** Stations-service et bornes (energy.js). */
+    setEnergy(data) { map.getSource('energy').setData(data ?? { type: 'FeatureCollection', features: [] }); },
+    energyAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ['gas', 'chargers'] }).map(({ properties }) => properties.key))],
     /** [ouest, sud, est, nord] visible */
     view: () => map.getBounds().toArray().flat(),
   };
