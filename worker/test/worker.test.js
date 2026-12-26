@@ -129,9 +129,18 @@ test('refuse les autres adresses et protège /refresh si un secret existe', asyn
   assert.equal((await get('/refresh', { headers: { authorization: 'Bearer secret' } })).status, 200);
 });
 
+test('relaie la page des stations météo de la Ville', async () => {
+  const asked = [];
+  globalThis.fetch = async (url, init) => { asked.push([url, init.cf.cacheTtlByStatus['200-299']]); return page('<p>quai</p>'); };
+  const response = await get('/stations-meteo');
+  assert.equal(await response.text(), '<p>quai</p>');
+  assert.match(response.headers.get('content-type'), /^text\/html/);
+  assert.deepEqual(asked, [['https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-meteorologiques', 120]]);
+});
+
 test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', async () => {
   const t = Date.parse('2026-12-28T12:00:00Z') / 1000;
-  const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), NEXT_TIMES_URL, nextUrl(t - 360, t, '-8039137,5824191,-7659137,6204191'), ...['chance', 'amount', 'high', 'rain', 'snow'].map((name) => outlookUrl(`${name} ${t}`)),
+  const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), NEXT_TIMES_URL, nextUrl(t - 360, t, '-8039137,5824191,-7659137,6204191'), outlookUrl(`chance ${t}`),
     ...['rain', 'snow', 'freezing'].map((kind) => amountUrl(`${kind} ${t}`, t - 86400)),
     WIND_TIMES_URL, ...['Speed', 'Dir'].map((kind) => windUrl(kind, t - 21600, t))];
   const asked = [];

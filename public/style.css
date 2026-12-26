@@ -93,13 +93,13 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; margin
 #say { padding: 18px 0 4px; font-size: 19px; }
 #say span { display: block; color: var(--soft); }
 #source { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 10px; font: inherit; font-size: 15px; text-align: start; color: var(--soft); background: none; border: 0; cursor: pointer; }
-:is(#tiles, #sun) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; border-bottom: 1px solid var(--line); }
-:is(#tiles, #sun) div { display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; align-items: center; align-content: start; padding: 11px 0; border-top: 1px solid var(--line); }
-:is(#tiles, #sun) .icon { grid-row: 1 / 3; align-self: start; margin-top: 21px; color: var(--soft); }
-:is(#tiles, #sun) dt { grid-column: 2; font-size: 15px; line-height: 1.2; color: var(--soft); }
-:is(#tiles, #sun) dd { grid-column: 2; line-height: 1.25; }
-:is(#tiles, #sun) dd b { font-size: 21px; }
-:is(#tiles, #sun) dd span { display: block; min-height: 1.25em; font-size: 15px; color: var(--soft); }
+:is(#tiles, #sun, #wharf-tiles) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; border-bottom: 1px solid var(--line); }
+:is(#tiles, #sun, #wharf-tiles) div { display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; align-items: center; align-content: start; padding: 11px 0; border-top: 1px solid var(--line); }
+:is(#tiles, #sun, #wharf-tiles) .icon { grid-row: 1 / 3; align-self: start; margin-top: 21px; color: var(--soft); }
+:is(#tiles, #sun, #wharf-tiles) dt { grid-column: 2; font-size: 15px; line-height: 1.2; color: var(--soft); }
+:is(#tiles, #sun, #wharf-tiles) dd { grid-column: 2; line-height: 1.25; }
+:is(#tiles, #sun, #wharf-tiles) dd b { font-size: 21px; }
+:is(#tiles, #sun, #wharf-tiles) dd span { display: block; min-height: 1.25em; font-size: 15px; color: var(--soft); }
 #sun div:nth-child(-n+2) { border-top: 0; }
 #sun div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* Claire du côté éclairé, dans les deux thèmes. */
@@ -236,6 +236,7 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .link { min-height: 44px; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
 
 /* Fleuve */
+#wharf-tiles { margin-top: 12px; }
 #tide-stations .station:first-child { border: 0; padding-top: 0; }
 .direction { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 30px; font-weight: 700; line-height: 1.15; }
 .direction .icon { width: 30px; height: 30px; color: var(--water); }
@@ -352,8 +353,9 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
   .band, a.doubt, .hours { margin-inline: 0; }
   .map-box { margin-inline: 0; }
   .hours { padding-inline: 0; }
-  :is(#tiles, #sun) { grid-template-columns: repeat(3, 1fr); }
+  :is(#tiles, #sun, #wharf-tiles) { grid-template-columns: repeat(3, 1fr); }
   #sun div:last-child:nth-child(odd) { grid-column: auto; border-top: 0; }
+  #wharf-tiles { grid-template-columns: repeat(4, auto); }
   #cameras { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 720px) { .band, a.doubt { padding-inline: 16px; } }

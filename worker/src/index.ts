@@ -1,5 +1,6 @@
 const SITE = 'https://www.baiesaintpaul.com';
 const SOURCE_URL = `${SITE}/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras`;
+const WEATHER_URL = `${SITE}/securite/surveillance-hydrometeo/stations-meteorologiques`;
 const DATA_KEY = 'latest_hydro_data';
 /** Liste fixe : aucune adresse d'image ne vient du client ni de la page. */
 const CAMERA_IDS = [1, 2, 3, 7] as const;
@@ -273,9 +274,9 @@ export function geometUrl(query: URLSearchParams): string | null {
 }
 
 /** Transmet la réponse sans la garder : le serveur de l'app garde sa propre copie. */
-async function relay(url: string): Promise<Response> {
+async function relay(url: string, cf?: RequestInitCfProperties): Promise<Response> {
   try {
-    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'station-meteo/1.0' } });
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'station-meteo/1.0' }, ...(cf ? { cf } : {}) });
     if (!response.ok) {
       await response.body?.cancel();
       return json({ error: `réponse ${response.status}` }, 502);
@@ -288,7 +289,7 @@ async function relay(url: string): Promise<Response> {
       },
     });
   } catch (error) {
-    console.error(JSON.stringify({ message: 'Environnement Canada injoignable', error: message(error) }));
+    console.error(JSON.stringify({ message: 'source injoignable', url, error: message(error) }));
     return json({ error: 'source injoignable' }, 502);
   }
 }
@@ -417,6 +418,8 @@ export default {
     const camera = CAMERA_IDS.find((id) => pathname === `/camera/${id}`);
     if (camera !== undefined) return serveImage(env, camera);
     if (pathname === '/bulletin') return relay(BULLETIN);
+    // Deux minutes de cache : la Ville reçoit peu de demandes, même si cette adresse est très appelée.
+    if (pathname === '/stations-meteo') return relay(WEATHER_URL, { cacheEverything: true, cacheTtlByStatus: { '200-299': 120, '300-599': 0 } });
     if (pathname === '/geomet') {
       const url = geometUrl(searchParams);
       return url ? relay(url) : json({ error: 'demande refusée' }, 400);

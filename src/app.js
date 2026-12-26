@@ -8,6 +8,7 @@ import { CAMERAS, riversView } from './rivers.js';
 import { skyCondition } from './sky.js';
 import { tidesView } from './tides.js';
 import { waterView } from './water.js';
+import { wharfAirView } from './wharfair.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = {
@@ -93,6 +94,7 @@ export function createAppServer(config, store, log = console, push = null, forec
     }
     if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (route === 'GET /api/water') return json(res, 200, waterView(store));
+    if (route === 'GET /api/wharf') return json(res, 200, wharfAirView(store));
     if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });
     if (push && (route === 'POST /api/push/subscribe' || route === 'POST /api/push/unsubscribe')) {
       const body = await readJson(req);

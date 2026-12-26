@@ -53,6 +53,15 @@ export function parseWater(text) {
   };
 }
 
+export function parseWharfAir(text) {
+  const view = JSON.parse(text);
+  if (!view || !('air' in view) || !Number.isFinite(view.now)) throw new Error('réponse inattendue');
+  const time = (t) => (Number.isFinite(t) ? t : null);
+  const known = ['temp', 'wind', 'humidity'].every((name) => Number.isFinite(view.air?.[name])) && Number.isFinite(view.since);
+  const air = known ? Object.fromEntries(['temp', 'feels', 'low', 'high', 'wind', 'from', 'humidity'].map((name) => [name, time(view.air[name])])) : null;
+  return { now: view.now, air, since: time(view.since), read: time(view.read) };
+}
+
 export function parseTides(text) {
   const view = JSON.parse(text);
   return {

@@ -413,6 +413,18 @@ export const ARABIC = {
 
   // Marées
   'Marées indisponibles pour le moment.': 'بيانات المد والجزر غير متاحة حاليًا.',
+  'Au quai en ce moment': 'في الرصيف الآن',
+  'Météo au quai indisponible pour le moment.': 'طقس الرصيف غير متاح حاليًا.',
+  'Lecture de la station du quai…': 'جارٍ قراءة محطة الرصيف…',
+  'Aucun changement depuis {age} : la station du quai est peut-être arrêtée.': 'لا تغيير منذ {age}: ربما توقفت محطة الرصيف.',
+  'Ancienne mesure de la Ville, lue il y a {age}': 'قياس قديم من البلدية، قُرئ منذ {age}',
+  'Station météo de la Ville, lue il y a {age}': 'محطة طقس تابعة للبلدية، قُرئت منذ {age}',
+  'ressenti {v}°': 'الإحساس الفعلي {v}°',
+  'Aujourd’hui': 'اليوم',
+  '{low}° à {high}°': '{low}° إلى {high}°',
+  'Vent et météo au quai :': 'الرياح والطقس في الرصيف:',
+  'stations météorologiques de la Ville': 'محطات الطقس التابعة للبلدية',
+  '. La Ville ne publie pas l’heure de la mesure.': '. لا تنشر البلدية وقت القياس.',
   'Lecture des marées…': 'جارٍ قراءة بيانات المد والجزر…',
   'Aucune donnée de marée pour le moment.': 'لا توجد بيانات للمد والجزر حاليًا.',
   'Cette station ne peut pas être affichée pour le moment.': 'لا يمكن عرض هذه المحطة حاليًا.',

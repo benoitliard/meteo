@@ -11,6 +11,7 @@ import { createRivers } from './rivers.js';
 import { createRoads } from './roads.js';
 import { createTides } from './tides.js';
 import { createWater } from './water.js';
+import { createWharfAir } from './wharfair.js';
 
 const config = loadConfig();
 const store = openStore(config.dbPath);
@@ -24,13 +25,14 @@ const app = createAppServer(config, store, console, push, forecast, currents, ro
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
+const wharfAir = createWharfAir(store, { worker: config.riversUrl });
 const rivers = createRivers(store, { worker: config.riversUrl, onLevels: push?.check });
 
 app.listen(config.appPort, config.appHost, () => console.log(`App       : http://${config.appHost}:${config.appPort}`));
 ingest.listen(config.ingestPort, config.ingestHost, () => console.log(
   `Réception : ${config.tlsCert ? 'https' : 'http'}://${config.ingestHost}:${config.ingestPort}`
   + ` (retransmission à AcuRite : ${config.forward ? 'oui' : 'non'})`));
-if (config.rivers) rivers.start();
+if (config.rivers) { rivers.start(); wharfAir.start(); }
 if (config.tides) { tides.start(); water.start(); currents.start(); roads.start(); }
 forecast.start();
 models.start();
@@ -42,6 +44,7 @@ process.on('unhandledRejection', (error) => console.error('Erreur non gérée :'
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     rivers.stop();
+    wharfAir.stop();
     tides.stop();
     water.stop();
     currents.stop();

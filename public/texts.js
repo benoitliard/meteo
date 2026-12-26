@@ -468,6 +468,18 @@ export const TEXTS = {
 
   // Marées
   'Marées indisponibles pour le moment.': ['Tides unavailable right now.', 'Mareas no disponibles por ahora.'],
+  'Au quai en ce moment': ['At the wharf right now', 'En el muelle ahora'],
+  'Météo au quai indisponible pour le moment.': ['Wharf weather unavailable for now.', 'Tiempo en el muelle no disponible por ahora.'],
+  'Lecture de la station du quai…': ['Reading the wharf station…', 'Leyendo la estación del muelle…'],
+  'Aucun changement depuis {age} : la station du quai est peut-être arrêtée.': ['No change for {age}: the wharf station may have stopped.', 'Sin cambios desde hace {age}: la estación del muelle puede estar parada.'],
+  'Ancienne mesure de la Ville, lue il y a {age}': ['Old reading from the Town, read {age} ago', 'Medición antigua de la ciudad, leída hace {age}'],
+  'Station météo de la Ville, lue il y a {age}': ['Town weather station, read {age} ago', 'Estación meteorológica de la ciudad, leída hace {age}'],
+  'ressenti {v}°': ['feels like {v}°', 'sensación de {v}°'],
+  'Aujourd’hui': ['Today', 'Hoy'],
+  '{low}° à {high}°': ['{low}° to {high}°', '{low}° a {high}°'],
+  'Vent et météo au quai :': ['Wind and weather at the wharf:', 'Viento y tiempo en el muelle:'],
+  'stations météorologiques de la Ville': ['Town weather stations', 'estaciones meteorológicas de la ciudad'],
+  '. La Ville ne publie pas l’heure de la mesure.': ['. The Town does not publish the time of the reading.', '. La ciudad no publica la hora de la medición.'],
   'Lecture des marées…': ['Reading the tides…', 'Leyendo las mareas…'],
   'Aucune donnée de marée pour le moment.': ['No tide data right now.', 'Sin datos de marea por ahora.'],
   'Cette station ne peut pas être affichée pour le moment.': ['This station cannot be shown right now.', 'Esta estación no se puede mostrar por ahora.'],
