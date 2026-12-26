@@ -341,7 +341,7 @@ select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; 
 .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; max-height: calc(100dvh - 32px); margin: 0 auto; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: var(--round) var(--round) 0 0; }
 .sheet::backdrop { background: rgb(10 16 22 / .5); }
 .sheet .close { position: sticky; top: 0; z-index: 1; margin-inline: auto -8px; margin-bottom: -44px; }
-.sheet .roads li:first-child { padding-inline-end: 44px; border-top: 0; }
+.sheet .roads > li:first-child { padding-inline-end: 44px; border-top: 0; }
 .sheet .roads .camera:first-child { padding-inline-end: 0; }
 .sheet .roads .camera:first-child .name { padding-inline-end: 44px; }
 @media (min-width: 720px) { .sheet { inset: 0; height: fit-content; margin: auto; border-radius: var(--round); } }

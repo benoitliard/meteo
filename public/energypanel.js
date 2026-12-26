@@ -1,6 +1,6 @@
 // Couches « Essence » et « Bornes » de la carte : phrase, liste et fenêtre de ce qui est touché.
 import { el } from './chart.js';
-import { AROUND, cheapest, nearest, nearestFast } from './energy.js';
+import { AROUND, cheapest, nearest, nearestFast, routeTo } from './energy.js';
 import { number } from './format.js';
 import { tr } from './lang.js';
 import { HOME } from './map.js';
@@ -23,12 +23,13 @@ export const energySummary = {
 };
 
 const ROWS = {
-  gas: (one) => [brandOf(one), one.address, [[one.regular, 'Ordinaire'], [one.premium, 'Super'], [one.diesel, 'Diesel']].filter(([v]) => v !== null).map(([v, name]) => [tr(name), cents(v)])],
-  sites: ({ name, address, fast, slow, power }) => [name, address, [
+  gas: (one) => [one.at, brandOf(one), one.address, [[one.regular, 'Ordinaire'], [one.premium, 'Super'], [one.diesel, 'Diesel']].filter(([v]) => v !== null).map(([v, name]) => [tr(name), cents(v)])],
+  sites: ({ at, name, address, fast, slow, power }) => [at, name, address, [
     ...(fast ? [[tr('Bornes rapides'), number(fast)]] : []), ...(slow ? [[tr('Bornes de niveau 2'), number(slow)]] : []), ...(power ? [[tr('Puissance maximale'), `${number(power)} kW`]] : [])]],
 };
-const row = ([name, address, facts]) => el('li', { class: 'spot' }, el('strong', {}, name), el('p', { class: 'when' }, address),
-  el('ul', { class: 'facts' }, ...facts.map(([label, value]) => el('li', {}, el('span', {}, label), ' ', el('b', {}, value)))));
+const row = ([at, name, address, facts]) => el('li', { class: 'spot' }, el('strong', {}, name), el('p', { class: 'when' }, address),
+  el('ul', { class: 'facts' }, ...facts.map(([label, value]) => el('li', {}, el('span', {}, label), ' ', el('b', {}, value)))),
+  el('a', { class: 'go', href: routeTo(at), target: '_blank', rel: 'noopener', 'aria-label': `${tr('Itinéraire')} – ${name}` }, tr('Itinéraire')));
 /** Plusieurs repères peuvent être au même endroit. */
 export function openEnergy(data, keys, label) {
   const rows = keys.flatMap((key) => { const [name, i] = key.split(' '); const one = data?.[name]?.[i]; return one ? [row(ROWS[name](one))] : []; });

@@ -1,6 +1,7 @@
 // Texte français -> arabe. Un test vérifie que chaque texte de texts.js est ici.
 export const ARABIC = {
   // Curieux, satellite, essence et bornes
+  'Itinéraire': 'الاتجاهات',
   'Oiseaux': 'الطيور',
   'Oiseau': 'الطائر',
   'Oie des neiges': 'إوزة الثلج',

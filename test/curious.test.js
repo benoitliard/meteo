@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { parseGround, parseRecords, recordsUrl, today } from '../public/climate.js';
-import { cheapest, energyFeatures, nearestFast, parseEnergy } from '../public/energy.js';
+import { cheapest, energyFeatures, nearestFast, parseEnergy, routeTo } from '../public/energy.js';
 import { HOME } from '../public/map.js';
 import { nearestFlash, satelliteTimes } from '../public/satellite.js';
 import { createAppServer } from '../src/app.js';
@@ -124,4 +124,9 @@ test('foudre : distance de l’éclair le plus proche, et six images au plus', (
   assert.ok(Math.abs(nearestFlash(pixels, 100, 100) - 108) < 8);
   const latest = Math.floor(NOW / 1800) * 1800 + 600;
   assert.deepEqual([satelliteTimes(latest, latest + 600).at(-1), satelliteTimes(latest, latest).length], [latest, 6]);
+});
+
+test('itinéraire : Plans chez Apple, Google Maps ailleurs, latitude en premier', () => {
+  assert.equal(routeTo([-70.5, 47.44], 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)'), 'https://maps.apple.com/?daddr=47.44000,-70.50000');
+  assert.equal(routeTo([-70.5, 47.44], 'Mozilla/5.0 (Linux; Android 15)'), 'https://www.google.com/maps/dir/?api=1&destination=47.44000%2C-70.50000');
 });

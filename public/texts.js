@@ -1,6 +1,7 @@
 // Texte français -> [anglais, espagnol]. Un test vérifie que chaque texte de l'app est ici.
 export const TEXTS = {
   // Curieux, satellite, essence et bornes
+  'Itinéraire': ['Directions', 'Cómo llegar'],
   // Oiseaux
   'Oiseaux': ['Birds', 'Aves'],
   'Oiseau': ['Bird', 'Ave'],

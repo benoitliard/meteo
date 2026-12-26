@@ -30,3 +30,9 @@ export function energyFeatures({ gas, sites }, price) {
     ...(sites ?? []).map((one, i) => point(one.at, { kind: 'charger', key: `sites ${i}`, fast: one.fast > 0, order: -one.power })),
   ] };
 }
+
+/** Itinéraire vers un point : Plans chez Apple, Google Maps ailleurs. Sur un téléphone, le lien ouvre l'application. */
+export function routeTo([lon, lat], agent = navigator.userAgent) {
+  const to = `${lat.toFixed(5)},${lon.toFixed(5)}`;
+  return /iPhone|iPad|iPod|Macintosh/.test(agent) ? `https://maps.apple.com/?daddr=${to}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`;
+}
