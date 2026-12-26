@@ -81,9 +81,9 @@ export const createSatellite = (changed) => createTimeline(changed, { life: 3 * 
 let birds = null; // un seul fichier pour toute l'année
 const readBirds = (signal) => (birds ??= get('oiseaux.json', (text) => parseBirds(JSON.parse(text)))(signal).catch((error) => { birds = null; throw error; }));
 /** Oiseaux : le rang de la période sert d'heure. La première montrée est celle d'aujourd'hui. */
-export const createBirds = (changed) => createTimeline(changed, {
+export const createBirds = (changed, ready) => createTimeline(changed, {
   life: Infinity, past: true, start: () => periodOf(new Date()),
-  readTimes: async (signal) => { await readBirds(signal); return { run: 1, times: PERIODS }; },
+  readTimes: async (signal) => { ready((await readBirds(signal)).birds); return { run: 1, times: PERIODS }; },
   readGrid: async (run, period, signal) => ({ period, birds: (await readBirds(signal)).birds }),
 });
 

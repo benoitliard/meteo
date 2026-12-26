@@ -1,6 +1,6 @@
 // Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), le courant et les glaces prévus du fleuve, la neige au sol ou l'état des routes.
 import { CLOUDS, CLOUD_LEVELS, TEMPERATURE, airAt, airColors } from './airmap.js';
-import { BIRDS, BIRD_BOX, BIRD_SCALE, bestMonths, birdColors, birdOf, daysOf, oneIn, shareAt } from './birds.js';
+import { BIRDS, BIRD_BOX, BIRD_SCALE, bestMonths, birdColors, birdOf, daysOf, oneIn, periodOf, seasonOf, shareAt } from './birds.js';
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
 import { ICE, SNOW, coverAt, coverColors, levelOf } from './cover.js';
@@ -70,6 +70,7 @@ const air = (name, spec) => ({
 });
 const depth = (cm) => `${number(cm < 10 ? cm : Math.round(cm / 5) * 5)} cm`; // le modèle n'est pas plus précis
 let bird = birdOf(new Date());
+let birdPicked = false; // oiseau choisi par la personne
 const birdName = () => tr(BIRDS.find(([key]) => key === bird)[1]);
 const monthName = (month) => new Date(Date.UTC(2025, month, 15)).toLocaleDateString(locale, { timeZone: 'UTC', month: 'long' });
 /** « avril à mai, septembre à novembre » */
@@ -114,7 +115,7 @@ const FORECASTS = {
   },
   // Une moyenne sur cinq ans, deux périodes par mois, avec les mêmes gestes.
   birds: {
-    line: createBirds(redraw('birds')), point: HOME, box: BIRD_BOX, size: [288, 208], plain: true, slider: true,
+    line: createBirds(redraw('birds'), sortBirds), point: HOME, box: BIRD_BOX, size: [288, 208], plain: true, slider: true,
     key: () => bird, colors: ({ period, birds }, width, height) => birdColors(birds[bird].grids[period], width, height),
     at: ({ period, birds }, ...place) => ({ share: shareAt(birds[bird], period, ...place), best: bestMonths(birds[bird], ...place) }),
     when: (period) => fit(new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'long' }).formatRange(...daysOf(period))),
@@ -268,7 +269,7 @@ function build() {
     el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider)),
     controls, legend, keys, all);
   birds.value = bird;
-  birds.addEventListener('change', () => { bird = birds.value; update(); });
+  birds.addEventListener('change', () => { bird = birds.value; birdPicked = true; update(); });
   loadMap(canvas);
   return { birds, canvas, spinner, closer, wider, time, status, button, slider, controls, legend, keys, list, all };
 }
@@ -655,6 +656,15 @@ const ENERGY_LEGENDS = {
     el('p', { class: 'when' }, tr('Bornes du Circuit électrique seulement. La carte ne dit pas si elles sont libres. Touche une borne pour les détails.'))),
 };
 
+/** Les oiseaux du moment d'abord, selon les observations autour de Baie-Saint-Paul. */
+function sortBirds(birds) {
+  const { now, later } = seasonOf(birds, periodOf(new Date()), ...HOME);
+  if (!ui || !now.length) return;
+  if (!birdPicked) [bird] = now;
+  ui.birds.replaceChildren(...[[tr('En ce moment'), now], [tr('Surtout à un autre moment'), later]].filter(([, keys]) => keys.length)
+    .map(([label, keys]) => el('optgroup', { label }, ...keys.map((key) => el('option', { value: key }, tr(BIRDS.find(([one]) => one === key)[1]))))));
+  ui.birds.value = bird;
+}
 const birdLegend = () => el('div', { class: 'wind-legend' },
   el('div', { class: 'bar', style: `background: linear-gradient(to right, ${BIRD_SCALE.map(([value, [r, g, b, a]]) => `rgb(${r} ${g} ${b} / ${a / 255}) ${value * 100}%`).join(', ')})` }),
   el('div', { class: 'ends' }, el('span', {}, tr('peu')), el('span', {}, tr('beaucoup'))),
