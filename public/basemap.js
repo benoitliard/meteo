@@ -1,6 +1,7 @@
 // Carte MapLibre GL JS (https://maplibre.org, licence BSD-3-Clause : maplibre-LICENSE.txt), servie par ce site.
 // Rivage, lacs, rivières et limites : Natural Earth 1:10m (https://www.naturalearthdata.com), domaine public.
 import { iconPath } from './chart.js';
+import { ICE, SNOW } from './cover.js';
 import { FLOW_BOX } from './flow.js';
 import { PLACES, VIEWS, boxOf, cornersOf } from './map.js';
 import { tr } from './lang.js';
@@ -47,10 +48,12 @@ function style() {
   const only = (kind) => ['==', ['get', 'kind'], kind];
   const layers = [
     { id: 'sea', type: 'background' },
+    { id: 'ice', type: 'raster', source: 'ice', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous la terre : les cases débordent sur la rive
     { id: 'land', type: 'fill', source: 'land', filter: only('land') },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
+    { id: 'snow', type: 'raster', source: 'snow', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'radar-next', type: 'raster', source: 'radar-next', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
     { id: 'river', type: 'line', source: 'land', filter: only('river'), minzoom: 6.5, paint: { 'line-width': 0.7, 'line-opacity': 0.6 } },
@@ -78,6 +81,8 @@ function style() {
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       current: { type: 'image', coordinates: cornersOf(FLOW_BOX) },
+      ice: { type: 'image', coordinates: cornersOf(ICE.box) },
+      snow: { type: 'image', coordinates: cornersOf(SNOW.box) },
       roads: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       radar: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
       'radar-next': { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },

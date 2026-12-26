@@ -1,4 +1,5 @@
-// Vent et courant prévus : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
+// Vent, courant et glaces prévus, et neige au sol : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
+import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
 import { createSource, get } from './source.js';
 import { GRID_BYTES, WIND_TIMES_URL, packWind, parseTiff, parseWindTimes, windUrl } from './wind.js';
@@ -43,9 +44,26 @@ export const createWind = (changed) => createTimeline(changed, {
 });
 /** Le calcul est nommé par sa première heure ; ses heures à venir disent seules s'il sert encore. */
 export const createFlow = (changed) => createTimeline(changed, { readGrid: readFlow, life: Infinity, readTimes: get('api/current', JSON.parse) });
+const waters = new Map(); // couche -> grille qui dit où est l'eau
+/** Glaces ou neige : le navigateur lit Environnement Canada. `past` : une analyse décrit une heure déjà passée. */
+export const createCover = (spec, past = false) => (changed) => createTimeline(changed, {
+  life: LIFE, past,
+  readTimes: get(() => coverTimesUrl(spec), (xml) => parseCoverTimes(xml, seconds())),
+  async readGrid(run, t, signal) {
+    const read = async (name) => {
+      const response = await fetch(coverUrl(spec, run, t, name), { signal });
+      if (!response.ok) throw new Error(`réponse ${response.status}`);
+      return response.arrayBuffer();
+    };
+    const water = spec.water ? waters.get(spec) ?? await read(spec.water) : null;
+    const grid = packCover(spec, await read(), water);
+    waters.set(spec, water); // la rive ne bouge pas : une seule lecture, gardée seulement si elle est valide
+    return grid;
+  },
+});
 
-function createTimeline(changed, { readGrid, readTimes, life }) {
-  const grids = new Map(); // « calcul heure » -> Int8Array ; en mémoire seulement
+function createTimeline(changed, { readGrid, readTimes, life, past = false }) {
+  const grids = new Map(); // « calcul heure » -> octets ; en mémoire seulement
   const pending = new Map();
   let shown = null; // { run, t }
   let chosen = false; // heure choisie par la personne ; sinon, l'heure en cours
@@ -55,7 +73,7 @@ function createTimeline(changed, { readGrid, readTimes, life }) {
   let timer = null;
 
   const keyOf = (run, t) => `${run} ${t}`;
-  const current = (list) => { const now = seconds(); return list.filter((t) => t > now - HOUR / 2); };
+  const current = (list) => { if (past) return list; const now = seconds(); return list.filter((t) => t > now - HOUR / 2); };
 
   function fetchGrid(run, t) {
     const key = keyOf(run, t);

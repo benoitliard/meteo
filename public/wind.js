@@ -30,7 +30,7 @@ export function parseWindTimes(xml) {
 }
 
 /** Lit le seul format rendu par la source : TIFF petit-boutiste, une bande de nombres à virgule de 32 bits, sans compression. */
-export function parseTiff(buffer) {
+export function parseTiff(buffer, cols = COLS, rows = ROWS) {
   const view = new DataView(buffer);
   if (view.byteLength < 8 || view.getUint32(0, true) !== 0x002a4949) throw new Error('grille illisible'); // « II », 42
   const at = view.getUint32(4, true);
@@ -43,10 +43,10 @@ export function parseTiff(buffer) {
     tags.set(view.getUint16(entry, true), (n) => (size === 2 ? view.getUint16(from + n * 2, true) : view.getUint32(from + n * 4, true)));
   }
   const tag = (id) => tags.get(id)?.(0);
-  if (tag(256) !== COLS || tag(257) !== ROWS || tag(258) !== 32 || tag(259) !== 1 || tag(277) !== 1 || tag(339) !== 3) throw new Error('grille inattendue');
-  const values = new Float32Array(CELLS);
-  const strip = tag(278) * COLS; // valeurs par bande
-  for (let i = 0; i < CELLS; i++) values[i] = view.getFloat32(tags.get(273)(Math.floor(i / strip)) + (i % strip) * 4, true);
+  if (tag(256) !== cols || tag(257) !== rows || tag(258) !== 32 || tag(259) !== 1 || tag(277) !== 1 || tag(339) !== 3) throw new Error('grille inattendue');
+  const values = new Float32Array(cols * rows);
+  const strip = tag(278) * cols; // valeurs par bande
+  for (let i = 0; i < values.length; i++) values[i] = view.getFloat32(tags.get(273)(Math.floor(i / strip)) + (i % strip) * 4, true);
   return values;
 }
 

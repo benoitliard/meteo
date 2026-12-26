@@ -246,6 +246,9 @@ export function parseStations(html: string): Station[] {
 
 const GEOMET = 'https://geo.weather.gc.ca/geomet';
 const BULLETIN = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items/qc-165?f=json';
+/** Bulletins des glaces : la liste du dossier, puis un fichier de cette liste. */
+const ICE = 'https://ice-glaces.ec.gc.ca/prods/SRCN01CWIS/';
+const ICE_PATH = /^\/glaces\/(\d{14}_SRCN01CWIS_\d{1,12}\.txt)?$/;
 const LAYERS = /^(Radar_1km_(SfcPrecipType|RainPrecipRate-Extrapolation)|HRDPS-WEonG_2\.5km_(LiquidPrecip|SolidSnow|FreezingPrecip)CondAmt|GEPS\.DIAG\.24_PRMM\.(ERGE1|ERC50|ERC90)|GDPS_15km_(Rain|Snow)-Accum24h|HRDPS-WEonG_2\.5km_WindSpeed)$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$/;
 /** Liste fermée : ce pont ne lit que les couches et les formats de l'app. */
@@ -420,6 +423,8 @@ export default {
     if (pathname === '/bulletin') return relay(BULLETIN);
     // Deux minutes de cache : la Ville reçoit peu de demandes, même si cette adresse est très appelée.
     if (pathname === '/stations-meteo') return relay(WEATHER_URL, { cacheEverything: true, cacheTtlByStatus: { '200-299': 120, '300-599': 0 } });
+    const ice = ICE_PATH.exec(pathname);
+    if (ice) return relay(ICE + (ice[1] ?? ''));
     if (pathname === '/geomet') {
       const url = geometUrl(searchParams);
       return url ? relay(url) : json({ error: 'demande refusée' }, 400);

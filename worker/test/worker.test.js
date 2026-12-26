@@ -164,3 +164,13 @@ test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', a
   globalThis.fetch = async () => new Response('', { status: 503 });
   assert.equal((await get('/bulletin')).status, 502);
 });
+
+test('glaces : relaie la liste et un bulletin, rien d’autre du site', async () => {
+  const asked = [];
+  globalThis.fetch = async (url) => { asked.push(url); return new Response('ok', { headers: { 'content-type': 'text/plain; charset=ISO-8859-1' } }); };
+  const name = '20261225130425_SRCN01CWIS_0014376930.txt';
+  assert.equal((await get('/glaces/')).status, 200);
+  assert.equal((await get(`/glaces/${name}`)).headers.get('content-type'), 'text/plain; charset=ISO-8859-1');
+  for (const path of ['/glaces', '/glaces/autre.txt', `/glaces/${name}/x`]) assert.equal((await get(path)).status, 404, path);
+  assert.deepEqual(asked, ['https://ice-glaces.ec.gc.ca/prods/SRCN01CWIS/', `https://ice-glaces.ec.gc.ca/prods/SRCN01CWIS/${name}`]);
+});

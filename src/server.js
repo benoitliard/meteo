@@ -5,6 +5,7 @@ import { createAppServer } from './app.js';
 import { createCurrents } from './currents.js';
 import { createForecast } from './forecast.js';
 import { createIngestServer } from './ingest.js';
+import { createIce } from './ice.js';
 import { createModels } from './models.js';
 import { createPush } from './push.js';
 import { createRivers } from './rivers.js';
@@ -25,6 +26,7 @@ const app = createAppServer(config, store, console, push, forecast, currents, ro
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
+const ice = createIce(store, { worker: config.riversUrl });
 const townAir = createTownAir(store, { worker: config.riversUrl });
 const rivers = createRivers(store, { worker: config.riversUrl, onLevels: push?.check });
 
@@ -33,7 +35,7 @@ ingest.listen(config.ingestPort, config.ingestHost, () => console.log(
   `Réception : ${config.tlsCert ? 'https' : 'http'}://${config.ingestHost}:${config.ingestPort}`
   + ` (retransmission à AcuRite : ${config.forward ? 'oui' : 'non'})`));
 if (config.rivers) { rivers.start(); townAir.start(); }
-if (config.tides) { tides.start(); water.start(); currents.start(); roads.start(); }
+if (config.tides) { tides.start(); water.start(); ice.start(); currents.start(); roads.start(); }
 forecast.start();
 models.start();
 air.start();
@@ -47,6 +49,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     townAir.stop();
     tides.stop();
     water.stop();
+    ice.stop();
     currents.stop();
     roads.stop();
     forecast.stop();

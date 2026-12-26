@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { CAMERAS, riversView } from './rivers.js';
+import { iceView } from './ice.js';
 import { skyCondition } from './sky.js';
 import { tidesView } from './tides.js';
 import { waterView } from './water.js';
@@ -94,6 +95,7 @@ export function createAppServer(config, store, log = console, push = null, forec
     }
     if (route === 'GET /api/tides') return json(res, 200, tidesView(store));
     if (route === 'GET /api/water') return json(res, 200, waterView(store));
+    if (route === 'GET /api/ice') return json(res, 200, iceView(store));
     if (route === 'GET /api/wharf') return json(res, 200, wharfAirView(store));
     if (route === 'GET /api/mountain') return json(res, 200, mountainView(store));
     if (push && route === 'GET /api/push/key') return json(res, 200, { key: push.publicKey });

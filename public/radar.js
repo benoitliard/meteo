@@ -1,6 +1,7 @@
-// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent prévu (48 h), le courant prévu du fleuve ou l'état des routes.
+// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent prévu (48 h), le courant et les glaces prévus du fleuve, la neige au sol ou l'état des routes.
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
+import { ICE, SNOW, coverAt, coverColors, levelOf } from './cover.js';
 import { POINT } from './current.js';
 import { NEXT_TIMES_URL, TIMES_URL, nextUrl, parseNext, parseTimes, radarUrl } from './ec.js';
 import { FLOW_BOX, FLOW_SCALE, flowAt, flowColors, towardOf } from './flow.js';
@@ -12,7 +13,7 @@ import { openRoad, roadsLegend, roadsList, summary } from './roadpanel.js';
 import { ROADS_BOX, ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createFlow, createWind } from './windmap.js';
+import { createCover, createFlow, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -49,6 +50,13 @@ const NEAR = [-70.85, 47.18, -70.05, 47.66]; // le fleuve entre Petite-Rivière-
 const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roads', parseRoads) });
 
 const redraw = (name) => () => { if (mode === name) update(); };
+/** Glaces ou neige : des classes nommées par des mots, au lieu d'une vitesse. */
+const cover = (spec) => ({
+  box: spec.box, size: spec.size, levels: spec.levels,
+  colors: (grid, width, height) => coverColors(spec, grid, width, height),
+  at: (grid, lon, lat) => coverAt(spec, grid, lon, lat),
+});
+const depth = (cm) => `${number(cm < 10 ? cm : Math.round(cm / 5) * 5)} cm`; // le modèle n'est pas plus précis
 /** Couches prévues, lues heure par heure de la même façon. `point` : lieu dont la valeur est écrite. */
 const FORECASTS = {
   wind: {
@@ -71,6 +79,29 @@ const FORECASTS = {
     about: () => tr('Prévision en surface, modèle STLE200'),
     missing: () => tr('Prévision du courant indisponible pour le moment.'), failing: () => tr('Prévision du courant injoignable.'),
     loading: () => tr('Chargement du courant…'), hint: () => tr('Touche le fleuve pour lire le courant à un autre endroit.'),
+  },
+  ice: {
+    ...cover(ICE), line: createCover(ICE)(redraw('ice')), point: POINT.toReversed(),
+    text: (value) => tr(ICE.levels[levelOf(ICE.levels, value)][1]),
+    label: (when) => (when ? tr('Carte des glaces prévues, {when}', { when }) : tr('Carte sans prévision des glaces')),
+    say: (value, found, home) => (found === null ? tr('Aucune donnée sur les glaces à cet endroit.')
+      : tr(home ? 'Glaces prévues devant Baie-Saint-Paul : {ice}.' : 'Glaces prévues au point choisi : {ice}.', { ice: value.toLocaleLowerCase() })),
+    about: (run, now) => tr('Prévision calculée il y a {age}', { age: ageText(now - run) }),
+    missing: () => tr('Prévision des glaces indisponible pour le moment.'), failing: () => tr('Prévision des glaces injoignable.'),
+    loading: () => tr('Chargement des glaces…'), hint: () => tr('Touche le fleuve pour lire les glaces à un autre endroit.'),
+  },
+  snow: {
+    ...cover(SNOW), line: createCover(SNOW, true)(redraw('snow')), point: HOME,
+    text: (value) => (value < 1 ? tr('Presque pas de neige') : depth(value)),
+    label: (when) => (when ? tr('Carte de la neige au sol, {when}', { when }) : tr('Carte sans donnée sur la neige')),
+    say: (value, found, home) => {
+      if (found === null && !home) return tr('Pas de neige au sol à cet endroit.');
+      if (found < 1) return tr(home ? 'Presque pas de neige au sol à Baie-Saint-Paul.' : 'Presque pas de neige au sol au point choisi.');
+      return tr(home ? 'Environ {depth} de neige au sol à Baie-Saint-Paul.' : 'Environ {depth} de neige au sol au point choisi.', { depth: value });
+    },
+    about: () => tr('Estimation d’Environnement Canada, et non une mesure'),
+    missing: () => tr('Neige au sol indisponible pour le moment.'), failing: () => tr('Neige au sol injoignable.'),
+    loading: () => tr('Chargement de la neige…'), hint: () => tr('Touche la carte pour lire la neige à un autre endroit.'),
   },
 };
 for (const layer of Object.values(FORECASTS)) layer.home = layer.point;
@@ -129,8 +160,7 @@ export const warm = async () => { await warmTimes(); await fetchOthers(); };
 let visible = false;
 export function show(value) {
   visible = value;
-  if (visible) ui ??= build();
-  else halt();
+  if (visible) { ui ??= build(); if (location.hash === '#radar/glaces') pick('ice'); } else halt();
   activate();
   view(visible);
 }
@@ -169,7 +199,7 @@ function build() {
     return el('label', {}, input, el('span', {}, text));
   };
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
-    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant')), layer('roads', tr('Routes'))),
+    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('wind', tr('Vent')), layer('current', tr('Courant')), layer('ice', tr('Glaces')), layer('snow', tr('Neige')), layer('roads', tr('Routes'))),
     time, status,
     el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider)),
     controls, legend, keys, all);
@@ -202,6 +232,13 @@ async function loadMap(container) {
   update();
 }
 
+/** Un lien de l'app ouvre directement une couche. */
+function pick(name) {
+  if (mode === name) return;
+  $('radar-card').querySelector(`input[value="${name}"]`).checked = true;
+  changeMode(name);
+}
+
 function changeMode(name) {
   halt();
   mode = name;
@@ -213,7 +250,7 @@ function changeMode(name) {
 
 /** Le fleuve est mince et les routes sont courtes : à la première ouverture de ces couches, la carte s'en approche. */
 function frame() {
-  const box = { current: NEAR, roads: ROADS_BOX }[mode];
+  const box = { current: NEAR, ice: NEAR, roads: ROADS_BOX }[mode];
   if (!map || !box || framed.has(mode)) return;
   framed.add(mode);
   const [west, , east] = map.view();
@@ -336,9 +373,10 @@ function halt() {
 
 function update() {
   if (!ui) return;
-  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
+  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : [])); }
   const onRoads = mode === 'roads';
-  for (const node of [ui.button, ui.controls]) node.hidden = onRoads;
+  ui.controls.hidden = onRoads;
+  ui.button.hidden = onRoads || mode === 'snow'; // une seule heure : rien à animer
   for (const node of [ui.keys, ui.all]) node.hidden = !onRoads;
   if (!onRoads) setRoads(null, null);
   if (map) {
@@ -482,12 +520,12 @@ function updateForecast(layer) {
   setRadar(null);
   for (const [name, other] of Object.entries(FORECASTS)) if (other !== layer) setLayer(name, null, () => null);
   setLayer(mode, view ? `${view.run} ${view.t}` : null, () => (view ? colorImage(layer, view.grid) : null), layer.box);
-  map?.particles.show(view?.grid ?? null, layer === FORECASTS.current);
+  map?.particles.show(layer.levels ? null : view?.grid ?? null, layer === FORECASTS.current);
 
-  const speeds = view && layer.at(view.grid, ...layer.point);
-  const value = speeds && `${number(Math.hypot(...speeds), layer.decimals)} km/h`;
+  const speeds = view && layer.at(view.grid, ...layer.point); // pour les glaces et la neige : un seul nombre
+  const value = layer.text ? speeds !== null && layer.text(speeds) : speeds && `${number(Math.hypot(...speeds), layer.decimals)} km/h`;
   if (map && view) {
-    map.label.replaceChildren(value ?? '–');
+    map.label.replaceChildren(value || '–');
     map.pin.setLngLat(layer.point).addTo(map.map);
   } else map?.pin.remove();
 
@@ -515,6 +553,9 @@ function colorImage({ size: [width, height], colors }, grid) {
 
 const radarLegend = () => el('dl', { class: 'legend' }, ...LEGEND.map(([name, colors, text]) => el('div', {}, el('dt', {}, tr(name)),
   el('dd', {}, ...colors.map((color) => el('i', { style: `background: ${color}` })), ` ${tr(text)}`))));
+
+const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'levels' }, ...levels.filter(([, , color]) => color).map(([, words, color]) => el('li', {},
+  el('i', { style: `background: rgb(${color})` }), tr(words)))), el('p', { class: 'when' }, hint()));
 
 function scaleLegend({ scale, marks, hint }) {
   const top = scale.at(-1)[0];
