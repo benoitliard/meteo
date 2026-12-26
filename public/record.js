@@ -80,7 +80,7 @@ export function createRecord(view, points, rain, total, onHover) {
     if (lane.zero && low < 0 && high > 0) nodes.push(el('line', { class: 'zero', x1: LEFT, x2: right, y1: y(0), y2: y(0) }), el('text', { x: right + 6, y: y(0) + 4 }, '0°'));
     if (band) {
       nodes.push(el('path', { style: 'fill: var(--soft); fill-opacity: .22', d: runs(rows, band[0])
-        .map((run) => `M${[...run.map((row) => spot(lane, row, band[1])), ...run.toReversed().map((row) => spot(lane, row, band[0]))].join('L')}z`).join('') }));
+        .map((run) => `M${[...run.map((row) => spot(lane, row, band[1])), ...[...run].reverse().map((row) => spot(lane, row, band[0]))].join('L')}z`).join('') }));
     }
     if (bars) {
       return [...nodes, ...rows.filter((row) => row[key] > 0).map((row) => {
@@ -165,7 +165,7 @@ function table(points, rain, view) {
   const details = el('details', { 'data-keep': 'tableau relevé' }, el('summary', {}, tr('Voir les tableaux')));
   const build = (caption, heads, rows) => el('div', { class: 'table', tabindex: 0 }, el('table', {}, el('caption', {}, caption),
     el('thead', {}, el('tr', {}, ...heads.map((head) => el('th', { scope: 'col' }, head)))),
-    el('tbody', {}, ...rows.toReversed().map((cells) => el('tr', {}, ...cells.map((cell) => el('td', {}, cell)))))));
+    el('tbody', {}, ...[...rows].reverse().map((cells) => el('tr', {}, ...cells.map((cell) => el('td', {}, cell)))))));
   details.addEventListener('toggle', () => {
     if (!details.open || details.children.length > 1) return;
     details.append(

@@ -32,9 +32,10 @@ const UNITS = { 'km/h': 'كم/س', mm: 'مم', cm: 'سم', m: 'م', kPa: 'كيل
 export function arabize(text) {
   if (/^(km\/h|mm|cm|kPa)$/.test(text)) return UNITS[text];
   const adapted = text.replace(/(\d) (km\/h|mm|cm|kPa|min|m|h|s)(?![\p{L}/])/gu, (all, digit, unit) => `${digit} ${UNITS[unit]}`)
-    .replace(/(?<!\u200e)([+−~<] ?)(?=\d)/g, '\u200e$1') // garde le signe à gauche du nombre
-    .replace(/(?<![\u200e\d.,+−~<] ?)(?=\d[\d.,]*°)/g, '\u200e') // et le degré à droite
-    .replace(/(?<!\u200e)°C/g, '\u200e°C');
+    // Jamais de « (?<! » dans ces fichiers : Safari d'avant iOS 16.4 refuserait alors toute la page.
+    .replace(/\u200e?([+−~<] ?)(?=\d)/g, '\u200e$1') // garde le signe à gauche du nombre
+    .replace(/([\u200e.,+−~<] ?|\d )?(\d[\d.,]*°)/g, (all, before) => (before ? all : `\u200e${all}`)) // et le degré à droite
+    .replace(/\u200e?°C/g, '\u200e°C');
   if (!/\p{Script=Arabic}/u.test(adapted)) return adapted;
   return adapted.replace(/, (km\/h|mm|cm|kPa)/g, (all, unit) => `، ${UNITS[unit]}`).replaceAll(', ', '، ');
 }

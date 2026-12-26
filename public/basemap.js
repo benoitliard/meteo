@@ -1,5 +1,6 @@
 // Carte MapLibre GL JS (https://maplibre.org, licence BSD-3-Clause : maplibre-LICENSE.txt), servie par ce site.
 // Rivage, lacs, rivières et limites : Natural Earth 1:10m (https://www.naturalearthdata.com), domaine public.
+import { BIRD_BOX } from './birds.js';
 import { iconPath } from './chart.js';
 import { ICE, SNOW } from './cover.js';
 import { FLOW_BOX } from './flow.js';
@@ -73,7 +74,7 @@ function style(land) {
     { id: 'snow-sea', type: 'fill', source: 'land', filter: only('sea'), layout: { visibility: 'none' } },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
-    ...['temperature', 'clouds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
+    ...['temperature', 'clouds', 'birds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
     { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' }, paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 } },
     { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
@@ -110,6 +111,7 @@ function style(land) {
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       temperature: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       clouds: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      birds: { type: 'image', coordinates: cornersOf(BIRD_BOX) },
       satellite: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
       energy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       current: { type: 'image', coordinates: cornersOf(FLOW_BOX) },

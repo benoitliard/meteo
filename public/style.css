@@ -287,6 +287,7 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 /* Radar */
 /* Plusieurs rangées au besoin, pour voir toutes les couches. */
 #radar-card .layers { flex-wrap: wrap; margin-inline: -4px; }
+select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; font: inherit; font-weight: 700; color: inherit; background: var(--page); border: 1px solid var(--soft); border-radius: 14px; }
 .radar-time { padding-top: 14px; font-size: 26px; font-weight: 700; line-height: 1.2; }
 .map-box { position: relative; margin: 12px calc(-1 * var(--side)); }
 .zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 8px; }

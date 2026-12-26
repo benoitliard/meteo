@@ -264,7 +264,7 @@ function table(spec, rows, view, format) {
     if (!details.open || details.children.length > 1) return;
     details.append(el('div', { class: 'table', tabindex: 0 }, el('table', {},
       el('thead', {}, el('tr', {}, el('th', {}, tr('Heure')), ...spec.series.map((s) => el('th', {}, s.label)))),
-      el('tbody', {}, ...rows.toReversed().map((row) => el('tr', {},
+      el('tbody', {}, ...[...rows].reverse().map((row) => el('tr', {},
         el('td', {}, row.label), ...spec.series.map((s) => el('td', {}, format(row[s.key])))))))));
   });
   return details;

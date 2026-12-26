@@ -1,5 +1,12 @@
 // Cycle de lecture d'une source : délai maximal, nouvel essai espacé, copie locale, pause hors de l'écran.
 // Chaque source vit seule : sa panne ne touche aucune autre. Sans DOM obligatoire : importé aussi par les tests.
+// Safari d'avant 2024 n'a pas ces deux aides : sans elles, le radar et le vent ne se liraient jamais.
+AbortSignal.timeout ??= (ms) => { const late = new AbortController(); setTimeout(() => late.abort(new Error('délai dépassé')), ms); return late.signal; };
+AbortSignal.any ??= (signals) => {
+  const all = new AbortController();
+  for (const signal of signals) { if (signal.aborted) all.abort(signal.reason); else signal.addEventListener('abort', () => all.abort(signal.reason), { once: true }); }
+  return all.signal;
+};
 const TIMEOUT = 20; // s
 const FIRST_RETRY = 15; // s, doublé à chaque échec
 const LONGEST_RETRY = 5 * 60; // s

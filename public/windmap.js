@@ -1,5 +1,6 @@
 // Vent, température, nuages, courant et glaces prévus, et neige au sol : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
 import { packAir } from './airmap.js';
+import { PERIODS, parseBirds, periodOf } from './birds.js';
 import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
 import { readSatellite, readSatelliteTimes } from './satellite.js';
@@ -77,7 +78,16 @@ export const createCover = (spec, past = false) => (changed) => createTimeline(c
 /** Satellite et foudre : des images déjà prises, au lieu de grilles. */
 export const createSatellite = (changed) => createTimeline(changed, { life: 3 * HOUR, past: true, readTimes: readSatelliteTimes, readGrid: readSatellite });
 
-function createTimeline(changed, { readGrid, readTimes, life, past = false }) {
+let birds = null; // un seul fichier pour toute l'année
+const readBirds = (signal) => (birds ??= get('oiseaux.json', (text) => parseBirds(JSON.parse(text)))(signal).catch((error) => { birds = null; throw error; }));
+/** Oiseaux : le rang de la période sert d'heure. La première montrée est celle d'aujourd'hui. */
+export const createBirds = (changed) => createTimeline(changed, {
+  life: Infinity, past: true, start: () => periodOf(new Date()),
+  readTimes: async (signal) => { await readBirds(signal); return { run: 1, times: PERIODS }; },
+  readGrid: async (run, period, signal) => ({ period, birds: (await readBirds(signal)).birds }),
+});
+
+function createTimeline(changed, { readGrid, readTimes, life, past = false, start = null }) {
   const grids = new Map(); // « calcul heure » -> octets ; en mémoire seulement
   const pending = new Map();
   let shown = null; // { run, t }
@@ -106,7 +116,7 @@ function createTimeline(changed, { readGrid, readTimes, life, past = false }) {
       const { run, times: all } = await readTimes(signal);
       const times = current(all);
       if (!times.length || seconds() - run > life) throw new Error('prévision trop ancienne');
-      const t = chosen && times.includes(shown?.t) ? shown.t : past ? times.at(-1) : times[0];
+      const t = chosen && times.includes(shown?.t) ? shown.t : start ? start() : past ? times.at(-1) : times[0];
       await fetchGrid(run, t);
       // La personne a pu choisir une autre heure pendant la lecture ; un nouveau calcul remplace quand même l'ancien.
       if (shown?.run !== run || !chosen) shown = { run, t };
