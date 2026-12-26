@@ -63,10 +63,12 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
     for (const key of Object.keys(copy.values)) if (!wanted.includes(key)) delete copy.values[key];
   }
 
+  let bulletin = null;
   async function refreshAmounts() {
     const now = clock();
     const city = upcoming(parseCity(await text(`${worker}/bulletin`)), now);
     if (!city) throw new Error('bulletin trop ancien');
+    bulletin = city;
     const { issued } = city;
 
     const wanted = needed(city);
@@ -176,6 +178,8 @@ export function createForecast({ worker = '', fetcher = fetch, log = console, cl
     refresh: () => Promise.all(jobs.map((job) => job())),
     start: () => { if (!stopped) for (const job of jobs) timers.set(job, setTimeout(loop, 1000, job)); },
     stop: () => { stopped = true; for (const timer of timers.values()) clearTimeout(timer); },
+    /** Bulletin officiel, ou null s'il est absent ou trop vieux. */
+    city: () => upcoming(bulletin, clock()),
     /** Valeurs déjà lues, ou null. L'app lit elle-même celles qui manquent. */
     amounts: () => (hourly.issued === null ? null
       : { ...hourly, days: Object.assign({}, ...models.map(({ current }) => current?.values)) }),

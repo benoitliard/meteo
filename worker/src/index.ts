@@ -246,6 +246,7 @@ export function parseStations(html: string): Station[] {
 
 const GEOMET = 'https://geo.weather.gc.ca/geomet';
 const BULLETIN = 'https://api.weather.gc.ca/collections/citypageweather-realtime/items/qc-165?f=json';
+const ALERTS = 'https://api.weather.gc.ca/collections/weather-alerts/items?f=json&bbox=-70.52,47.43,-70.50,47.45';
 /** Bulletins des glaces : la liste du dossier, puis un fichier de cette liste. */
 const ICE = 'https://ice-glaces.ec.gc.ca/prods/SRCN01CWIS/';
 const ICE_PATH = /^\/glaces\/(\d{14}_SRCN01CWIS_\d{1,12}\.txt)?$/;
@@ -421,6 +422,7 @@ export default {
     const camera = CAMERA_IDS.find((id) => pathname === `/camera/${id}`);
     if (camera !== undefined) return serveImage(env, camera);
     if (pathname === '/bulletin') return relay(BULLETIN);
+    if (pathname === '/avis') return relay(ALERTS);
     // Deux minutes de cache : la Ville reçoit peu de demandes, même si cette adresse est très appelée.
     if (pathname === '/stations-meteo') return relay(WEATHER_URL, { cacheEverything: true, cacheTtlByStatus: { '200-299': 120, '300-599': 0 } });
     const ice = ICE_PATH.exec(pathname);

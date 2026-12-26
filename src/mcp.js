@@ -1,0 +1,245 @@
+// Serveur MCP public, en lecture seule : un assistant (Claude, etc.) y lit les mêmes données que l'app.
+// Sans session ni compte. Chaque outil rend du JSON court, avec des heures du Québec et l'âge des mesures.
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import * as z from 'zod/v4';
+import { planDays } from '../public/amounts.js';
+import { airState } from '../public/api.js';
+import { ICE_LIFE, iceWords } from '../public/cover.js';
+import { OLD_WATER, currentState } from '../public/current.js';
+import { directionName } from '../public/format.js';
+import { tideState } from '../public/tide.js';
+import { iceView } from './ice.js';
+import { riversView } from './rivers.js';
+import { skyCondition } from './sky.js';
+import { tidesView } from './tides.js';
+import { mountainView, wharfAirView } from './townair.js';
+import { waterView } from './water.js';
+
+const BODY_LIMIT = 64_000; // octets : les demandes n'ont presque pas d'arguments
+const SILENT = 30 * 60; // s : la station envoie une mesure toutes les 5 minutes
+const LATE_LEVEL = 3 * 3600; // s
+
+const INSTRUCTIONS = `Météo, rivières, fleuve et routes de Baie-Saint-Paul (Charlevoix, Québec), lus sur meteobsp.org.
+Les heures sont celles du Québec. « inconnu » veut dire que la source ne répond pas : ce n'est jamais une bonne nouvelle, ni « aucun ».
+Dis l'âge d'une mesure quand elle est ancienne ou douteuse.
+Ce n'est pas un service d'alerte : pour la sécurité, renvoie aux avis officiels de la Ville et d'Environnement Canada, et au 911 en cas d'urgence.
+Les marées et le courant ne doivent pas servir à la navigation.`;
+
+const SKY = {
+  sunny: 'ensoleillé', partly: 'partiellement nuageux', cloudy: 'nuageux', rain: 'pluie', snow: 'neige', storm: 'orage',
+  night: 'nuit', sunrise: 'lever du soleil', sunset: 'coucher du soleil',
+};
+const PLACES = { 'seminaire-lac-a-foin': 'Lac-à-Foin', 'lac-double': 'Lac Double', 'grands-jardins': 'Parc des Grands-Jardins' };
+const KINDS = { rain: ['pluie', 'mm'], snow: ['neige', 'cm'] };
+
+const local = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** Secondes -> « 2026-12-26 08:05 », heure du Québec */
+const when = (t) => (Number.isFinite(t) ? local.format(t * 1000) : null);
+const round = (v, decimals = 1) => (Number.isFinite(v) ? Math.round(v * 10 ** decimals) / 10 ** decimals : null);
+const minutes = (from, now) => (Number.isFinite(from) ? Math.max(0, Math.round((now - from) / 60)) : null);
+const unknown = (reason) => ({ etat: 'inconnu', raison: reason });
+
+function townStation({ air, since, read }, now) {
+  if (!air || read === null) return unknown('aucune mesure de la Ville');
+  const state = airState({ since, read }, now);
+  return {
+    temperature_c: air.temp, ressenti_c: air.feels, min_du_jour_c: air.low, max_du_jour_c: air.high,
+    vent_kmh: air.wind, vent_de: air.wind > 0 && air.from !== null ? directionName(air.from) : null, humidite_pct: air.humidity,
+    lu_il_y_a_min: minutes(read, now),
+    ...(state === 'frozen' ? { attention: `aucun changement depuis ${when(since)} : station peut-être arrêtée` } : {}),
+    ...(state === 'late' ? { attention: 'ancienne lecture' } : {}),
+  };
+}
+
+export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
+  function weather() {
+    const now = clock();
+    const station = store.current();
+    const day = store.lastDay(now);
+    const silent = station && now - station.lastSeen > SILENT;
+    return {
+      ...(config.demo ? { attention: 'données simulées' } : {}),
+      station_du_centre: !station ? unknown('aucune mesure') : {
+        mesure_a: when(station.lastSeen), il_y_a_min: minutes(station.lastSeen, now),
+        ...(silent ? { attention: 'station muette : ces valeurs ne disent pas le temps actuel' } : {}),
+        temperature_c: round(station.temp_c), ressenti_c: round(station.feels_c), humidite_pct: station.humidity, point_de_rosee_c: round(station.dewpoint_c),
+        vent_kmh: round(station.wind_kmh, 0), rafales_kmh: round(station.gust_kmh, 0), vent_de: station.wind_kmh > 0 && station.wind_dir !== null ? directionName(station.wind_dir) : null,
+        pression_hpa: round(station.pressure_hpa), indice_uv: station.uv, pluie_depuis_minuit_mm: round(station.rain_day_mm),
+        ciel_deduit: silent ? null : SKY[skyCondition(store.recentSky(now), now, config.latitude, config.longitude)] ?? null,
+      },
+      dernieres_24_h: day && {
+        min_c: round(day.tempMin), max_c: round(day.tempMax), rafale_max_kmh: round(day.gustMax, 0), pluie_mm: round(day.rainTotal), eclairs: day.strikeTotal,
+        tendance_pression_3_h_hpa: round(day.pressureTrend),
+      },
+      quai: townStation(wharfAirView(store, now), now),
+      montagne: Object.fromEntries(mountainView(store, now).stations.map((view) => [PLACES[view.id] ?? view.id, townStation(view, now)])),
+      sources: 'Station météo locale ; stations météo de la Ville de Baie-Saint-Paul',
+    };
+  }
+
+  function outlook() {
+    const now = clock();
+    const city = forecast?.city() ?? null;
+    const hours = (air?.view()?.hours ?? []).filter(([t]) => t > now - 3600);
+    const top = hours.slice(0, 12).reduce((best, hour) => (!best || hour[1] > best[1] ? hour : best), null);
+    const risk = (v) => (v <= 3 ? 'faible' : v <= 6 ? 'modéré' : v <= 10 ? 'élevé' : 'très élevé');
+    const plans = city && planDays(city, { ...forecast.amounts()?.days, ...models?.view() });
+    const amount = ({ kind, value, high, model }) => {
+      const [name, unit] = KINDS[kind];
+      if (!Number.isFinite(value)) return `${name} : inconnu`;
+      return high === undefined ? `${name} : ${round(value)} ${unit} (bulletin officiel)` : `${name} : ${round(value)} à ${round(high)} ${unit} (écart entre modèles${model ? ', non officiel' : ''})`;
+    };
+    return {
+      previsions: !city ? unknown('bulletin d’Environnement Canada absent ou trop vieux') : {
+        publie_a: when(city.issued),
+        soleil: city.sun && { lever: when(city.sun.rise), coucher: when(city.sun.set) },
+        jours: city.days.map(({ day, night }, i) => ({
+          ...Object.fromEntries([['jour', day], ['nuit', night]].filter(([, part]) => part).map(([name, part]) => [name, { nom: part.name, temperature_c: part.temp, texte_officiel: part.text }])),
+          probabilite_pct: plans[i].chance.value ?? null, quantites: plans[i].amounts.map(amount),
+        })),
+        heures: city.hours.slice(0, 24).map(({ t, temp, condition, chance }) => ({ a: when(t), temperature_c: temp, ciel: condition, probabilite_pct: chance })),
+      },
+      qualite_de_l_air: !top ? unknown('aucune estimation')
+        : { cote_maintenant: hours[0][1], cote_max_12_h: top[1], risque_max: risk(top[1]), note: 'estimée par un modèle, non mesurée' },
+      sources: 'Environnement et Changement climatique Canada ; quantités non officielles : Open-Meteo (CC-BY 4.0) ; air : Copernicus CAMS par Open-Meteo',
+    };
+  }
+
+  function warnings() {
+    const view = alerts?.view() ?? null;
+    if (!view) return { avis: unknown('impossible de vérifier les avis en ce moment'), a_consulter: 'https://meteo.gc.ca' };
+    return {
+      verifie_a: when(view.at), nombre: view.alerts.length,
+      avis: view.alerts.map(({ name, text, colorName, area, issued, expires }) => ({ nom: name, niveau: colorName || null, secteur: area ?? null, publie_a: when(issued), expire_a: when(expires), texte_officiel: text ?? null })),
+      sources: 'Environnement et Changement climatique Canada',
+    };
+  }
+
+  function rivers() {
+    const now = clock();
+    const { levels, stations } = riversView(store, now, true);
+    return {
+      derniere_lecture: when(levels.ok), ...(levels.failing ? { attention: 'la dernière lecture du site de la Ville a échoué' } : {}),
+      stations: !stations.length ? unknown('aucune lecture du site de la Ville') : stations.map((s) => {
+        const steps = s.thresholds.filter(({ alert }) => alert);
+        const head = { nom: s.title, lieu: s.place || null };
+        if (s.out) return { ...head, ...unknown('capteur hors service') };
+        if (s.level === null || s.ts === null) return { ...head, ...unknown('aucun niveau publié') };
+        const next = steps[s.tier];
+        return {
+          ...head, niveau_m: s.level, mesure_a: when(s.ts), il_y_a_min: minutes(s.ts, now),
+          ...(s.doubtful ? { attention: 'mesure douteuse' } : now - s.ts > LATE_LEVEL ? { attention: 'ancienne mesure' } : {}),
+          seuil_atteint: s.tier ? steps[s.tier - 1].label : 'aucun à cette mesure',
+          prochain_seuil: next ? { nom: next.label, niveau_m: next.value, reste_m: round(next.value - s.level, 2) } : null,
+          changement_m: s.before ? { ecart: round(s.level - s.before.level, 2), depuis: when(s.before.t) } : null,
+          notes: s.notes,
+        };
+      }),
+      sources: 'Ville de Baie-Saint-Paul',
+    };
+  }
+
+  function river() {
+    const now = clock();
+    const water = waterView(store, now);
+    const flow = currentState(water.current.points, now);
+    const { bulletin } = iceView(store, now);
+    const measured = water.measured.point;
+    return {
+      marees: tidesView(store, now).stations.map((station) => {
+        const { rising, height, measure } = tideState(station, now);
+        return {
+          lieu: station.name, hauteur_prevue_m: round(height, 2), sens: rising === null ? 'inconnu' : rising ? 'monte' : 'descend',
+          prochaines: station.extremes.filter(({ t }) => t > now && t < now + 48 * 3600).map(({ t, v, high }) => ({ type: high ? 'pleine mer' : 'basse mer', a: when(t), hauteur_m: round(v, 2) })),
+          mesure: measure && { hauteur_m: round(measure.v, 2), a: when(measure.t), ...(measure.old ? { attention: 'ancienne mesure' } : {}) },
+        };
+      }),
+      courant_prevu: !flow ? unknown('aucune prévision') : {
+        vitesse_noeuds: round(flow.speed * 3600 / 1852), sens: flow.still ? 'presque nul' : flow.ebb ? 'descendant, vers le golfe' : 'montant, vers Québec',
+        prochain_changement: when(flow.slack),
+      },
+      eau_mesuree_a_saint_francois: !measured ? unknown('aucune mesure')
+        : { temperature_c: round(measured[1]), a: when(measured[0]), ...(now - measured[0] > OLD_WATER ? { attention: 'ancienne mesure' } : {}) },
+      glaces: !bulletin || now - bulletin.issued > ICE_LIFE ? unknown('aucun bulletin récent') : {
+        resume: iceWords(bulletin).headline, details: iceWords(bulletin).details, couverture_pct: bulletin.cover, publie_a: when(bulletin.issued), secteur: `${bulletin.from} – ${bulletin.to}`,
+        danger: 'Ne pas marcher sur les glaces du fleuve : la marée les déplace.',
+      },
+      vent_au_quai: townStation(wharfAirView(store, now), now),
+      note: 'Hauteurs au-dessus du zéro des cartes. Ne pas utiliser pour la navigation.',
+      sources: 'Service hydrographique du Canada ; Pêches et Océans Canada et OGSL ; Garde côtière canadienne ; Ville de Baie-Saint-Paul',
+    };
+  }
+
+  function roadState({ route }) {
+    const view = roads?.view() ?? null;
+    const layer = (name, show) => {
+      const part = view?.[name];
+      if (!part || part.at === null) return unknown('Québec 511 ne répond pas');
+      return part.items.filter((item) => !route || item.route.replace(/^0+/, '') === route.replace(/^0+/, '')).map(show);
+    };
+    return {
+      lu_a: when(view?.segments.at),
+      etat: layer('segments', (s) => ({ route: s.route, de: s.from.fr, a: s.to.fr, chaussee: s.surface.fr, visibilite: s.sight.fr, lames_de_neige: s.drifts, depuis: when(s.since) })),
+      avertissements: layer('events', (e) => ({ route: e.route, fermeture: e.closed, texte: e.text, depuis: when(e.since) })),
+      travaux: layer('works', (w) => ({ route: w.route, texte: w.text.fr, du: when(w.from), au: when(w.to) })),
+      sources: 'Québec 511, ministère des Transports et de la Mobilité durable (CC-BY 4.0)',
+    };
+  }
+
+  function record({ heures }) {
+    const { points, stats, step } = store.history(heures, clock());
+    const rows = points.map((p) => [when(p.t), round(p.tempMin), round(p.tempMax), round(p.humidity, 0), round(p.wind, 0), round(p.gust, 0), round(p.pressure)]);
+    return {
+      periode_h: heures, pas_min: step / 60, pluie_totale_mm: round(stats.rainTotal ?? null),
+      colonnes: ['heure', 'temp_min_c', 'temp_max_c', 'humidite_pct', 'vent_moyen_kmh', 'rafale_max_kmh', 'pression_hpa'], mesures: rows,
+      sources: 'Station météo locale',
+    };
+  }
+
+  const TOOLS = [
+    ['meteo_actuelle', 'Météo en ce moment', 'Mesures en ce moment à Baie-Saint-Paul : température, vent, pluie et pression au centre, vent au quai, trois stations en montagne, et bilan des 24 dernières heures.', weather],
+    ['previsions', 'Prévisions', 'Prévisions officielles pour Baie-Saint-Paul : 24 prochaines heures, 7 prochains jours, quantités de pluie et de neige, lever et coucher du soleil, qualité de l’air. Pour les avis de tempête, utilise avis_officiels.', outlook],
+    ['avis_officiels', 'Avis officiels', 'Avis météo d’Environnement Canada en vigueur à Baie-Saint-Paul : tempête, verglas, vent, pluie, froid.', warnings],
+    ['rivieres', 'Rivières', 'Niveau des rivières (Bras Nord-Ouest, des Mares, du Gouffre) et du fleuve au quai, seuils d’alerte de la Ville et tendance. Pour le risque d’inondation.', rivers],
+    ['fleuve', 'Fleuve', 'Fleuve Saint-Laurent devant Baie-Saint-Paul : marées des 48 prochaines heures, courant, température de l’eau, glaces et vent au quai.', river],
+    ['routes', 'Routes', 'État des routes de Charlevoix selon Québec 511 : chaussée, visibilité, fermetures, avertissements et travaux.', roadState,
+      z.object({ route: z.string().regex(/^\d{1,3}$/).optional().describe('Numéro de la route, par exemple 138, 362 ou 381. Sans lui : toutes les routes.') })],
+    ['historique', 'Relevé', 'Mesures passées de la station du centre : température, humidité, vent, pression et total de pluie.', record,
+      z.object({ heures: z.union([24, 48, 168, 720].map((n) => z.literal(n))).default(24).describe('Période : 24 h, 48 h, 168 h (7 jours) ou 720 h (30 jours).') })],
+  ];
+
+  const handler = createMcpHandler(() => {
+    const server = new McpServer({ name: 'meteobsp', title: 'Météo Baie-Saint-Paul', version: '1.0.0', websiteUrl: 'https://meteobsp.org' }, { instructions: INSTRUCTIONS });
+    for (const [name, title, description, read, inputSchema] of TOOLS) {
+      server.registerTool(name, { title, description, inputSchema: inputSchema ?? z.object({}), annotations: { readOnlyHint: true, openWorldHint: false } }, async (args) => {
+        try {
+          return { content: [{ type: 'text', text: JSON.stringify(read(args)) }] };
+        } catch (error) {
+          log.error(`MCP (${name}) :`, error);
+          return { isError: true, content: [{ type: 'text', text: 'Données indisponibles pour le moment.' }] };
+        }
+      });
+    }
+    return server;
+  }, { responseMode: 'json', maxSubscriptions: 0, maxRequestBodySize: BODY_LIMIT, onerror: () => {} }); // rien ne change ici : aucun abonnement à garder ouvert
+
+  /** Demande de Node -> demande web -> réponse de Node. */
+  async function handle(req, res) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > BODY_LIMIT) {
+        res.writeHead(413, { 'content-type': 'application/json', connection: 'close' });
+        return res.end('{"error":"Demande trop grosse."}');
+      }
+      chunks.push(chunk);
+    }
+    const headers = new Headers(Object.entries(req.headers).filter(([name]) => !name.startsWith(':')).map(([name, value]) => [name, String(value)]));
+    const response = await handler.fetch(new Request('http://app/mcp', { method: req.method, headers, ...(size ? { body: Buffer.concat(chunks) } : {}) }));
+    const body = Buffer.from(await response.arrayBuffer());
+    res.writeHead(response.status, { ...Object.fromEntries(response.headers), 'cache-control': 'no-store' });
+    return res.end(body);
+  }
+  return { handle, close: () => handler.close() };
+}

@@ -1,11 +1,13 @@
 import { loadConfig } from './config.js';
 import { openStore } from './db.js';
 import { createAir } from './air.js';
+import { createAlerts } from './alerts.js';
 import { createAppServer } from './app.js';
 import { createCurrents } from './currents.js';
 import { createForecast } from './forecast.js';
 import { createIngestServer } from './ingest.js';
 import { createIce } from './ice.js';
+import { createMcp } from './mcp.js';
 import { createModels } from './models.js';
 import { createPush } from './push.js';
 import { createRivers } from './rivers.js';
@@ -22,7 +24,9 @@ const currents = createCurrents();
 const roads = createRoads();
 const models = createModels();
 const air = createAir();
-const app = createAppServer(config, store, console, push, forecast, currents, roads, models, air);
+const alerts = createAlerts({ worker: config.riversUrl });
+const mcp = createMcp({ config, store, forecast, roads, models, air, alerts });
+const app = createAppServer(config, store, console, push, forecast, currents, roads, models, air, mcp);
 const ingest = createIngestServer(config, store);
 const tides = createTides(store);
 const water = createWater(store);
@@ -39,6 +43,7 @@ if (config.tides) { tides.start(); water.start(); ice.start(); currents.start();
 forecast.start();
 models.start();
 air.start();
+alerts.start();
 
 // Une source externe ne doit jamais arrêter la réception du hub.
 process.on('unhandledRejection', (error) => console.error('Erreur non gérée :', error));
@@ -55,6 +60,8 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     forecast.stop();
     models.stop();
     air.stop();
+    alerts.stop();
+    mcp.close();
     app.close();
     ingest.close();
     store.close();

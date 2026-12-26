@@ -1,4 +1,4 @@
-// App web publique : fichiers statiques et API JSON. Seule écriture possible : s'abonner aux alertes.
+// App web publique : fichiers statiques et API JSON et serveur MCP. Seule écriture possible : s'abonner aux alertes.
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -26,7 +26,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -39,6 +39,11 @@ export function createAppServer(config, store, log = console, push = null, forec
     const route = `${req.method} ${url.pathname}`;
     // Les moteurs de recherche montrent la page, pas les données brutes ni les photos de la Ville.
     if (url.pathname.startsWith('/api/')) res.setHeader('x-robots-tag', 'noindex');
+    if (mcp && url.pathname === '/mcp') {
+      res.setHeader('x-robots-tag', 'noindex');
+      if (!['GET', 'POST', 'DELETE'].includes(req.method)) return json(res, 405, { error: 'Méthode refusée.' });
+      return mcp.handle(req, res);
+    }
     if (route === 'GET /api/weather') {
       const history = store.history(Number(url.searchParams.get('hours') || 24));
       if (!history) return json(res, 400, { error: 'Période non prise en charge.' });

@@ -162,7 +162,10 @@ test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', a
   }
   assert.equal(asked.length, urls.length);
   globalThis.fetch = async () => new Response('', { status: 503 });
-  assert.equal((await get('/bulletin')).status, 502);
+  for (const path of ['/bulletin', '/avis']) assert.equal((await get(path)).status, 502, path);
+  globalThis.fetch = async (url) => { asked.push(url); return new Response('{}', { headers: { 'content-type': 'application/geo+json' } }); };
+  assert.equal((await get('/avis')).status, 200);
+  assert.match(asked.at(-1), /^https:\/\/api\.weather\.gc\.ca\/collections\/weather-alerts\//);
 });
 
 test('glaces : relaie la liste et un bulletin, rien d’autre du site', async () => {
