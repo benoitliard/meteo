@@ -20,8 +20,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Météo Baie-Saint-Paul","alternateName":"meteobsp.org","url":"https://meteobsp.org/","inLanguage":["fr","en","es","ar"]}</script>
 <meta name="version" content="">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f161c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edf1f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1116" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Météo BSP">
 <link rel="manifest" href="manifest.webmanifest">
@@ -63,6 +63,8 @@
   <div id="ec-alerts" role="status"></div>
   <div id="ec-check"></div>
   <div id="station-state" role="status"><p class="when">Lecture de la station…</p></div>
+  <div class="side">
+  <section id="now-card" class="card">
   <header id="now" hidden>
     <p id="temp"></p>
     <div id="sky"></div>
@@ -70,6 +72,7 @@
   <p id="say" hidden></p>
   <button id="source" type="button" popovertarget="info"><span id="origin">Station de Baie-Saint-Paul</span><span class="sr">. D’où viennent ces données ?</span>
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+  </section>
   <div id="info" class="panel" popover role="dialog" aria-labelledby="info-title" tabindex="-1" autofocus>
     <button class="close" type="button" popovertarget="info" popovertargetaction="hide" aria-label="Fermer"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     <h2 id="info-title">D’où viennent les données ?</h2>
@@ -77,10 +80,13 @@
     <p><b>Prévisions, avis, radar et soleil :</b> Environnement et Changement climatique Canada.</p>
     <p>La station et les prévisions peuvent donc être un peu différentes.</p>
   </div>
-  <dl id="tiles" hidden></dl>
-  <dl id="sun" hidden></dl>
+  <dl id="tiles" class="card" hidden></dl>
+  <dl id="sun" class="card" hidden></dl>
   <section id="forecast"></section>
-  <section id="mountain"></section>
+  </div>
+  <div class="side">
+  <section id="mountain" class="card"></section>
+  <section class="card">
   <div id="measures" class="head" hidden>
     <h2>Relevé</h2>
     <fieldset id="ranges">
@@ -93,9 +99,11 @@
   </div>
   <div id="charts" hidden></div>
   <p id="updated" hidden></p>
+  </section>
+  </div>
 </main>
 <main id="radar" hidden>
-  <section id="radar-card"></section>
+  <section id="radar-card" class="card"></section>
   <div class="about">
     <p>Pluie et neige détectées par radar, autour de Baie-Saint-Paul. Sans couleur, le radar ne détecte rien. Hors de la portée des radars, la carte reste aussi sans couleur.</p>
     <p>La suite de l’animation, jusqu’à environ une heure, est une prévision : Environnement Canada déplace les précipitations déjà détectées. Le type, pluie ou neige, y reste celui de la dernière image au même endroit.</p>
@@ -109,8 +117,8 @@
 <main id="rivers" hidden>
   <div id="rivers-notice" role="status"></div>
   <div id="rivers-summary"></div>
-  <section id="push" aria-label="Notifications" hidden></section>
-  <details id="meaning">
+  <section id="push" class="card" aria-label="Notifications" hidden></section>
+  <details id="meaning" class="card">
     <summary>Que veulent dire les seuils ?</summary>
     <p>La Ville s’en sert pour suivre la situation et ajuster peu à peu sa vigilance. Ce sont des outils de prévention.</p>
     <h3>Veille active</h3>
@@ -129,14 +137,18 @@
 <main id="fleuve" hidden>
   <h1 class="sr">Fleuve</h1>
   <div id="marine-alerts" role="status"></div>
-  <section id="wharf"></section>
+  <div class="side">
+  <section id="wharf" class="card"></section>
   <div class="head"><h2>Marées</h2></div>
   <div id="tides-notice" role="status"></div>
   <div id="tide-stations"></div>
-  <section id="current"></section>
-  <section id="water-temp"></section>
-  <section id="ice"></section>
-  <section id="marine"></section>
+  </div>
+  <div class="side">
+  <section id="current" class="card"></section>
+  <section id="water-temp" class="card"></section>
+  <section id="ice" class="card"></section>
+  <section id="marine" class="card"></section>
+  </div>
   <div class="about">
     <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
     <p>Une prédiction de marée ne tient pas compte de la météo. Le vent et la pression peuvent changer la hauteur réelle.</p>

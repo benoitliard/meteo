@@ -78,6 +78,13 @@ function showTemp(text) {
   $('temp').classList.toggle('long', text.length > 5);
 }
 
+/** L'icône et la couleur du bloc ; un ciel inconnu reste gris. */
+function showSky(sky) {
+  const known = skyText(sky) ? sky : null;
+  $('now-card').dataset.sky = known ?? '';
+  paint($('sky'), () => (known ? [skyGlyph(known)] : []));
+}
+
 /** Tout ce qui dépend de l'heure ou de l'état de la lecture. */
 function renderState() {
   const { data, failing, loading } = source.state;
@@ -107,7 +114,7 @@ function renderState() {
   if (relay) {
     for (const id of ['now', 'say']) $(id).classList.remove('old');
     showTemp(`${number(relay.temp)}°`);
-    paint($('sky'), () => (relay.sky ? [skyGlyph(relay.sky)] : []));
+    showSky(relay.sky);
     paint($('say'), () => [relay.condition ? `${relay.condition}. ` : '', el('span', {}, station && !failing
       ? tr('Station muette depuis {age}. Voici la prévision officielle en attendant.', { age: ageText(now - station.lastSeen) })
       : tr('La station ne répond pas. Voici la prévision officielle en attendant.'))]);
@@ -115,6 +122,7 @@ function renderState() {
     return;
   }
   if (!station) {
+    showSky(null);
     $('origin').textContent = tr(failing || data ? 'Station de Baie-Saint-Paul : aucune mesure' : 'Station de Baie-Saint-Paul');
     return;
   }
@@ -125,7 +133,7 @@ function renderState() {
   $('origin').textContent = tr(silent ? 'Station de Baie-Saint-Paul muette. Ancienne mesure, il y a {age}' : 'Station de Baie-Saint-Paul, il y a {age}', { age: ageText(age) });
   // Station muette ou injoignable : l'état du ciel n'est plus connu.
   const sky = old ? null : data.sky;
-  paint($('sky'), () => (skyText(sky) ? [skyGlyph(sky)] : []));
+  showSky(sky);
   const { tempMin, tempMax } = data.day;
   paint($('say'), () => [
     [skyText(sky), station.feels_c === null ? null : tr('Ressenti {v}°', { v: number(station.feels_c, 1) })].filter(Boolean).map((text) => `${text}. `).join(''),

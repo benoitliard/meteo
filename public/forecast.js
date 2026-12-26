@@ -106,7 +106,7 @@ function forecastCard(forecast, now) {
   const { failing, data } = city.state;
   const head = (title, ...rest) => el('div', { class: 'head' }, el('h2', {}, title), ...rest);
   if (!forecast) {
-    return [head(tr('Prévisions')), ...without()];
+    return [el('section', { class: 'card' }, head(tr('Prévisions')), ...without())];
   }
   function without() {
     if (failing) return [trouble(city, 'previsions', tr('Prévisions indisponibles pour le moment.'))];
@@ -127,16 +127,16 @@ function forecastCard(forecast, now) {
     ...amountCell(parts[i], top),
     el('span', { class: 'chance' }, chance === null ? '' : `${number(chance)} %`,
       el('span', { class: 'sr' }, tr(' de probabilité de précipitations')))));
-  return [
+  return [el('section', { class: 'card' },
     head(tr('Prochaines heures'), el('p', { class: 'when' }, tr('émises {when}', { when: whenText(forecast.issued, now) }))),
     ...(failing ? [trouble(city, 'previsions', tr('Source injoignable.'))] : []),
     ...totals(forecast, now),
     ...(hours.length ? [el('ul', { class: 'hours', tabindex: 0, 'data-keep': 'heures', 'aria-label': tr('Prochaines heures : température et précipitations') }, ...hours)] : []),
-    ...amountNote(plans, parts),
+    ...amountNote(plans, parts)),
+  el('section', { class: 'card' },
     head(tr('Prochains jours')),
     ...dayChart(forecast),
-    el('div', { class: 'days' }, ...forecast.days.map(dayRow)),
-  ];
+    el('div', { class: 'days' }, ...forecast.days.map(dayRow)))];
 }
 
 const FULL = { rain: tr(' de pluie'), snow: tr(' de neige'), freezing: tr(' de pluie verglaçante') };
