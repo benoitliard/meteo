@@ -70,7 +70,9 @@ test('curieux : une source en panne reste inconnue, et un vieil état aussi', as
   await curious.refresh();
   assert.deepEqual([curious.view().nights, curious.view().models.days.length], [null, 5]);
   now += 86400;
-  assert.equal(curious.view(), null);
+  // Les planètes se calculent ici : elles restent connues quand toutes les sources se taisent.
+  const { nights, models, tonight } = curious.view();
+  assert.deepEqual([nights, models, tonight.clouds, tonight.seen.length + tonight.gone.length + tonight.hidden.length], [null, null, null, 5]);
 });
 
 const gasRow = (i, more = {}) => ({ nom_station: 'x@exemple.test', banniere: 'Esso', adresse: `${i} rue A`, longitude: -70.5, latitude: 47.4 + i / 1e4, prix_regulier: 150 - i / 100, prix_super: null, prix_diesel: 1, ...more });

@@ -6,7 +6,9 @@ import { planDays } from '../public/amounts.js';
 import { airState } from '../public/api.js';
 import { HOME } from '../public/map.js';
 import { cheapest, nearest, parseEnergy } from '../public/energy.js';
+import { bansAt } from '../public/fires.js';
 import { ICE_LIFE, iceWords } from '../public/cover.js';
+import { parseHills } from '../public/hills.js';
 import { OLD_WATER, currentState } from '../public/current.js';
 import { directionName } from '../public/format.js';
 import { tideState } from '../public/tide.js';
@@ -21,7 +23,7 @@ const BODY_LIMIT = 64_000; // octets : les demandes n'ont presque pas d'argument
 const SILENT = 30 * 60; // s : la station envoie une mesure toutes les 5 minutes
 const LATE_LEVEL = 3 * 3600; // s
 
-const INSTRUCTIONS = `Météo, rivières, fleuve, routes, essence, bornes et aurores de Baie-Saint-Paul (Charlevoix, Québec), lus sur meteobsp.org.
+const INSTRUCTIONS = `Météo, rivières, fleuve, routes, essence, bornes, ski, planètes et aurores de Baie-Saint-Paul (Charlevoix, Québec), lus sur meteobsp.org.
 Les heures sont celles du Québec. « inconnu » veut dire que la source ne répond pas : ce n'est jamais une bonne nouvelle, ni « aucun ».
 Dis l'âge d'une mesure quand elle est ancienne ou douteuse.
 Ce n'est pas un service d'alerte : pour la sécurité, renvoie aux avis officiels de la Ville et d'Environnement Canada, et au 911 en cas d'urgence.
@@ -53,7 +55,7 @@ function townStation({ air, since, read }, now) {
   };
 }
 
-export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, curious = null, energy = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
+export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, curious = null, energy = null, ski = null, bans = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
   function weather() {
     const now = clock();
     const station = store.current();
@@ -187,12 +189,41 @@ export function createMcp({ config, store, forecast = null, roads = null, models
   }
 
   function extras() {
-    const { nights, needed, models: compared } = curious?.view() ?? {};
+    const { nights, needed, tonight, models: compared } = curious?.view() ?? {};
+    const byModel = (rows) => Object.fromEntries(['GEM (Canada)', 'ECMWF (Europe)', 'GFS (États-Unis)', 'ICON (Allemagne)'].map((name, i) => [name, rows[i]]));
     return {
+      ciel_cette_nuit: !tonight ? unknown('le ciel ne se calcule pas') : {
+        du_coucher_au_lever_du_soleil: [when(tonight.from), when(tonight.to)], nuages: tonight.clouds?.map(({ t, v }) => ({ a: when(t), nuages_pct: v })) ?? unknown('la prévision des nuages ne se charge pas'),
+        planetes_a_l_oeil_nu: tonight.seen.map(({ name, from, to, best, height, towards, ease }) => ({ nom: name, de: when(from), a: when(to), au_plus_haut: when(best), hauteur_degres: height, vers: directionName(towards), facilite: { hard: 'difficile', easy: 'facile', bright: 'très facile' }[ease] })),
+        planetes_deja_passees: tonight.gone, planetes_cachees: tonight.hidden,
+      },
       aurores: !nights ? unknown('la prévision des aurores ne se charge pas') : { kp_necessaire_ici: needed, nuits: nights.map(({ t, kp, chance, clouds }) => ({ vers: when(t), kp: round(kp), aurores: { none: 'peu probables', low: 'possibles, bas vers le nord', high: 'possibles, haut dans le ciel' }[chance], nuages_pct: clouds })) },
-      modeles: !compared?.days.length ? unknown('la comparaison ne se charge pas') : { heures: compared.days.map(when), temperature_c: Object.fromEntries(['GEM (Canada)', 'ECMWF (Europe)', 'GFS (États-Unis)', 'ICON (Allemagne)'].map((name, i) => [name, compared.models[i]])) },
+      modeles: !compared?.days.length ? unknown('la comparaison ne se charge pas') : { heures: compared.days.map(when), temperature_c: byModel(compared.models), pluie_et_neige_fondue_mm_en_24_h: byModel(compared.rains) },
       records_et_neige_au_sol: 'Affichés sur https://meteobsp.org, section « Pour les curieux » ; cet outil ne les lit pas.',
-      sources: 'NOAA (indice Kp) ; Open-Meteo (CC-BY 4.0)',
+      sources: 'NOAA (indice Kp) ; Open-Meteo (CC-BY 4.0) ; planètes : Astronomy Engine',
+    };
+  }
+
+  function hills() {
+    const view = ski?.view();
+    const { hour, weather, hills: list } = view ? parseHills(JSON.stringify(view)) : {};
+    return {
+      montagnes: !view ? unknown('la météo des montagnes ne se charge pas') : !list ? 'hors saison (de la mi-novembre à la fin d’avril)' : list.map((one) => ({
+        nom: one.name, distance_km: round(one.away, 0), meteo: !weather ? unknown('la météo des montagnes ne se charge pas')
+          : { prevu_a: when(hour), temperature_c: round(one.temp), vent_kmh: round(one.wind, 0), neige_a_venir_2_jours_cm: one.soon ?? unknown('prévision incomplète'), neige_a_venir_7_jours_cm: one.later ?? unknown('prévision incomplète') },
+        pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, lu_a: when(one.runs.t), neige_24_h_cm: one.runs.snow, couverture: one.runs.cover } : unknown('voir le site de la montagne'), site: one.url,
+      })),
+      sources: 'Open-Meteo, modèles d’Environnement Canada (CC-BY 4.0) ; sites des stations de ski',
+    };
+  }
+
+  function fireBans() {
+    const view = bans?.view();
+    const here = view && bansAt(view.bans, HOME);
+    return {
+      a_baie_saint_paul: !view ? unknown('impossible de vérifier les interdictions en ce moment') : { verifie_a: when(view.at), feux_a_ciel_ouvert_interdits: here.includes('open'), acces_a_la_foret_interdit: here.includes('access') },
+      note: 'Mesures provinciales seulement : la Ville peut avoir ses propres règles. Les foyers et la fumée sont sur la carte de https://meteobsp.org.', a_consulter: 'https://sopfeu.qc.ca',
+      sources: 'Ministère de la Sécurité publique du Québec (CC-BY 4.0)',
     };
   }
 
@@ -231,7 +262,9 @@ export function createMcp({ config, store, forecast = null, roads = null, models
     ['routes', 'Routes', 'État des routes de Charlevoix selon Québec 511 : chaussée, visibilité, fermetures, avertissements et travaux.', roadState,
       z.object({ route: z.string().regex(/^\d{1,3}$/).optional().describe('Numéro de la route, par exemple 138, 362 ou 381. Sans lui : toutes les routes.') })],
     ['essence', 'Essence et bornes', 'Prix de l’essence relevés à 7 h à moins de 30 km de Baie-Saint-Paul, du moins cher au plus cher, et bornes de recharge du Circuit électrique.', fuel],
-    ['curiosites', 'Aurores et modèles', 'Chances d’aurores boréales des trois prochaines nuits, et température de l’après-midi selon quatre modèles.', extras],
+    ['curiosites', 'Ciel, aurores et modèles', 'Ciel de cette nuit : nuages et planètes visibles à l’œil nu. Chances d’aurores boréales des trois prochaines nuits. Température et précipitations selon quatre modèles.', extras],
+    ['ski', 'Ski', 'Montagnes de ski à moins de 120 km de Baie-Saint-Paul : température, vent, neige à venir et pistes ouvertes.', hills],
+    ['feux', 'Interdictions de feu', 'Interdictions provinciales liées aux feux de forêt à Baie-Saint-Paul : feux à ciel ouvert et accès à la forêt.', fireBans],
     ['historique', 'Relevé', 'Mesures passées de la station du centre : température, humidité, vent, pression et total de pluie.', record,
       z.object({ heures: z.union([24, 48, 168, 720].map((n) => z.literal(n))).default(24).describe('Période : 24 h, 48 h, 168 h (7 jours) ou 720 h (30 jours).') })],
   ];

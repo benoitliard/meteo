@@ -3,6 +3,8 @@ import { packAir } from './airmap.js';
 import { PERIODS, parseBirds, periodOf } from './birds.js';
 import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
+import { packSea } from './sea.js';
+import { FINE, WIDE, addSnow, packTotal, parseRun, planSnow, snowParts, snowTimes } from './snowfall.js';
 import { readSatellite, readSatelliteTimes } from './satellite.js';
 import { createSource, get } from './source.js';
 import { GRID_BYTES, WIND_TIMES_URL, packWind, parseTiff, parseWindTimes, windUrl } from './wind.js';
@@ -47,16 +49,51 @@ export const createWind = (changed) => createTimeline(changed, {
 });
 /** Le calcul est nommé par sa première heure ; ses heures à venir disent seules s'il sert encore. */
 export const createFlow = (changed) => createTimeline(changed, { readGrid: readFlow, life: Infinity, readTimes: get('api/current', JSON.parse) });
-/** Température ou nuages : le navigateur lit Environnement Canada. */
-export const createAir = (spec) => (changed) => createTimeline(changed, {
+/** Température, nuages, fumée, vagues ou eau : le navigateur lit Environnement Canada. */
+const createField = (pack) => (spec) => (changed) => createTimeline(changed, {
   life: LIFE,
   readTimes: get(() => coverTimesUrl(spec), (xml) => parseCoverTimes(xml, seconds())),
   async readGrid(run, t, signal) {
     const response = await fetch(coverUrl(spec, run, t), { signal });
     if (!response.ok) throw new Error(`réponse ${response.status}`);
-    return packAir(spec, await response.arrayBuffer());
+    return pack(spec, await response.arrayBuffer());
   },
 });
+export const createAir = createField(packAir);
+export const createSea = createField(packSea);
+
+/** Neige à venir : des totaux de deux modèles, ajoutés et retranchés. La première montrée est à deux jours. */
+export function createSnowfall(changed) {
+  const plans = new Map(); // début du total -> plan ; le dernier et le précédent, qu'une page lit peut-être encore
+  const totals = new Map(); // « couche calcul heure » -> lecture : deux heures voisines partagent les mêmes totaux
+  const readRun = (spec) => get(coverTimesUrl(spec), parseRun);
+  const total = ({ spec, run, t }, signal) => {
+    const key = `${spec.layer} ${run} ${t}`;
+    if (!totals.has(key)) {
+      totals.set(key, fetch(coverUrl(spec, run, t), { signal }).then(async (response) => {
+        if (!response.ok) throw new Error(`réponse ${response.status}`);
+        return packTotal(spec, await response.arrayBuffer());
+      }).catch((error) => { totals.delete(key); throw error; }));
+    }
+    return totals.get(key);
+  };
+  return createTimeline(changed, {
+    life: LIFE, start: (times) => times.findLast((t) => t <= seconds() + 48 * HOUR) ?? times[0],
+    async readTimes(signal) {
+      const [fine, wide] = await Promise.all([readRun(FINE)(signal), readRun(WIDE)(signal).catch(() => null)]);
+      const fresh = planSnow(fine, wide, seconds());
+      // Un même début garde son plan : sinon, des grilles de deux calculs se mêleraient. Le modèle mondial peut seulement s'y ajouter.
+      const known = plans.get(fresh.from);
+      if (!known) { plans.set(fresh.from, fresh); totals.clear(); } else if (!known.wide && fresh.wide && fresh.fine === known.fine) known.wide = fresh.wide;
+      for (const from of [...plans.keys()].slice(0, -2)) plans.delete(from);
+      return { run: fresh.from, times: snowTimes(plans.get(fresh.from)) };
+    },
+    async readGrid(run, t, signal) {
+      const parts = snowParts(plans.get(run), t);
+      return addSnow(await Promise.all(parts.map(async (part) => ({ values: await total(part, signal), sign: part.sign }))));
+    },
+  });
+}
 const masks = new Map(); // couche -> grille qui dit où elle a un sens
 /** Glaces ou neige : le navigateur lit Environnement Canada. `past` : une analyse décrit une heure déjà passée. */
 export const createCover = (spec, past = false) => (changed) => createTimeline(changed, {
@@ -116,7 +153,7 @@ function createTimeline(changed, { readGrid, readTimes, life, past = false, star
       const { run, times: all } = await readTimes(signal);
       const times = current(all);
       if (!times.length || seconds() - run > life) throw new Error('prévision trop ancienne');
-      const t = chosen && times.includes(shown?.t) ? shown.t : start ? start() : past ? times.at(-1) : times[0];
+      const t = chosen && times.includes(shown?.t) ? shown.t : start ? start(times) : past ? times.at(-1) : times[0];
       await fetchGrid(run, t);
       // La personne a pu choisir une autre heure pendant la lecture ; un nouveau calcul remplace quand même l'ancien.
       if (shown?.run !== run || !chosen) shown = { run, t };

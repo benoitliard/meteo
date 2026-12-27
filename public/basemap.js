@@ -25,6 +25,8 @@ const COLORS = [
 /** Couleurs des routes, les mêmes que dans la liste (style.css). */
 const roadColor = () => ['match', ['get', 'state'], ...['clear', 'partly', 'covered'].flatMap((name) => [name, css(`--road-${name}`)]), css('--road-unknown')];
 
+const banColor = () => ['match', ['get', 'ban'], 'access', css('--ban-access'), css('--ban-open')];
+
 /** Repère carré, lisible sur les deux thèmes. */
 function pin(name, paper, ink, width = 52) {
   const side = 52;
@@ -69,12 +71,13 @@ function style(land) {
   const layers = [
     { id: 'sea', type: 'background' },
     { id: 'ice', type: 'raster', source: 'ice', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous la terre : les cases débordent sur la rive
+    ...['waves', 'water'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0 } })),
     { id: 'land', type: 'fill', source: 'land', filter: only('land') },
     { id: 'snow', type: 'raster', source: 'snow', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous l'eau : le vrai rivage la découpe
     { id: 'snow-sea', type: 'fill', source: 'land', filter: only('sea'), layout: { visibility: 'none' } },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
-    ...['temperature', 'clouds', 'birds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
+    ...['temperature', 'clouds', 'snowfall', 'smoke', 'birds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
     { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' }, paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 } },
     { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
@@ -82,6 +85,8 @@ function style(land) {
     { id: 'river', type: 'line', source: 'land', filter: only('river'), minzoom: 6.5, paint: { 'line-width': 0.7, 'line-opacity': 0.6 } },
     { id: 'border', type: 'line', source: 'land', filter: only('border'), paint: { 'line-width': 1, 'line-dasharray': [4, 3] } },
     { id: 'shore', type: 'line', source: 'land', filter: ['in', ['get', 'kind'], ['literal', ['land', 'lake']]], paint: { 'line-width': 1 } },
+    { id: 'bans', type: 'fill', source: 'fires', filter: only('ban'), paint: { 'fill-color': banColor(), 'fill-opacity': 0.18 } },
+    { id: 'ban-edges', type: 'line', source: 'fires', filter: only('ban'), paint: { 'line-width': 2, 'line-color': banColor() } },
     { id: 'road-case', type: 'line', source: 'roads', filter: ['in', ['get', 'kind'], ['literal', ['road', 'closed']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 9 } },
     { id: 'road', type: 'line', source: 'roads', filter: only('road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 5.5, 'line-color': roadColor() } },
     { id: 'road-dim', type: 'line', source: 'roads', filter: ['all', only('road'), ['get', 'dim']], paint: { 'line-width': 2, 'line-dasharray': [2, 3] } },
@@ -100,6 +105,9 @@ function style(land) {
     // Deux repères ne se recouvrent jamais : le prix le plus bas passe d'abord.
     { id: 'gas', type: 'symbol', source: 'energy', filter: only('gas'), layout: {
       'icon-image': 'price', 'icon-size': 0.9, 'icon-padding': 1, 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 14 }, paint: { 'text-color': '#ffffff' } },
+    { id: 'hills', type: 'symbol', source: 'energy', filter: only('hill'), layout: {
+      'icon-image': 'hill', 'icon-size': 0.9, 'icon-padding': 1, 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 14 }, paint: { 'text-color': '#ffffff' } },
+    { id: 'fires', type: 'symbol', source: 'fires', filter: only('fire'), layout: { 'icon-image': 'fire', 'icon-size': 0.72, 'icon-allow-overlap': true } },
   ];
   for (const [id, property, name] of COLORS) (layers.find((layer) => layer.id === id).paint ??= {})[property] = css(name);
   return {
@@ -111,6 +119,11 @@ function style(land) {
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       temperature: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       clouds: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      snowfall: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      smoke: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      waves: { type: 'image', coordinates: cornersOf(ICE.box) },
+      water: { type: 'image', coordinates: cornersOf(ICE.box) },
+      fires: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       birds: { type: 'image', coordinates: cornersOf(BIRD_BOX) },
       satellite: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
       energy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -141,6 +154,8 @@ export async function createMap(container) {
   map.addImage('price', pin(null, '#14202b', '#ffffff', 104), { pixelRatio: 2 });
   map.addImage('fast', pin('bolt', '#0f7a4d', '#ffffff'), { pixelRatio: 2 });
   map.addImage('slow', pin('bolt', '#ffffff', '#0f7a4d'), { pixelRatio: 2 });
+  map.addImage('hill', pin(null, '#1f5fa8', '#ffffff', 124), { pixelRatio: 2 });
+  map.addImage('fire', pin('flame', '#c2281d', '#ffffff'), { pixelRatio: 2 });
   map.addImage('note', pin('alert', '#ffd23c', '#14202b'), { pixelRatio: 2 });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => repaint());
   let photo = false;
@@ -148,7 +163,7 @@ export async function createMap(container) {
   const repaint = () => { for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, photo && ['shore', 'border'].includes(id) ? '#ffffff' : css(name)); };
 
   // La souris montre ce qui se touche.
-  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers']) {
+  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers', 'hills', 'fires']) {
     map.on('mousemove', id, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -187,9 +202,12 @@ export async function createMap(container) {
       const pins = under(8, ['road-pins']);
       return pins.length ? pins : under(14, ['road', 'road-closed']);
     },
-    /** Stations-service et bornes (energy.js). */
+    /** Stations-service, bornes et montagnes de ski (energy.js, hills.js). */
     setEnergy(data) { map.getSource('energy').setData(data ?? { type: 'FeatureCollection', features: [] }); },
-    energyAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ['gas', 'chargers'] }).map(({ properties }) => properties.key))],
+    energyAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: ['gas', 'chargers', 'hills'] }).map(({ properties }) => properties.key))],
+    /** Foyers et interdictions (fires.js). */
+    setFires(data) { map.getSource('fires').setData(data ?? { type: 'FeatureCollection', features: [] }); },
+    firesAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['fires'] }).map(({ properties }) => properties.key))],
     /** [ouest, sud, est, nord] visible */
     view: () => map.getBounds().toArray().flat(),
   };

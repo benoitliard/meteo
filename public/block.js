@@ -39,8 +39,7 @@ export function retryButton(source, name) {
 }
 
 /** Phrase courte et bouton. Avec une ancienne donnée, son âge est dit. */
-export function trouble(source, name, text) {
-  const { at } = source.state;
+export function trouble(source, name, text, at = source.state.at) {
   return el('div', { class: 'trouble' },
     el('p', { class: 'when warn' }, `${text}${at === null ? '' : tr(' Dernière lecture il y a {age}.', { age: ageText(Date.now() / 1000 - at) })}`),
     retryButton(source, name));

@@ -6,6 +6,7 @@
   color-scheme: light dark;
   --ground: #edf1f4; --page: #fff; --ink: #14202b; --soft: #526070; --line: #dde3e8; --round: 18px; --side: 20px; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */
   --alert: #ffd23c; --on-alert: #14202b; --danger: #b3261e; --on-danger: #fff;
+  --ban-open: #3b62d6; --ban-access: #8a34c4;
   --sea: #dcebf6; --shore: #566370;
   --road-clear: #18a295; --road-partly: #f3ca49; --road-covered: #f07f2e; --road-closed: #d3222a; --road-unknown: #8a97a2;
   --tier-none: #bdccd4; --tier-green: #18a295; --tier-yellow: #12766f; --tier-orange: #f3ca49; --tier-red: #fc5854; /* couleurs du cadran de la Ville ; ses classes « yellow » et « orange » s’affichent en vert foncé et en jaune */
@@ -14,6 +15,7 @@
   :root {
     --ground: #0b1116; --page: #161f27; --ink: #e9eef2; --soft: #9caab5; --line: #2b3741; --water: #6db4ea; --wash: #17334a; --edge: #fff;
     --alert: #f2c230; --danger: #ff8a80; --on-danger: #14202b;
+    --ban-open: #8aa6ff; --ban-access: #cf94f5;
     --sea: #17334a; --shore: #98a5b0;
     --tier-none: #4a5a67;
   }
@@ -319,6 +321,20 @@ select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; 
 .controls { display: flex; align-items: center; min-height: 44px; }
 .controls input { flex: 1; min-width: 0; height: 44px; accent-color: var(--water); }
 .levels { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 10px; padding: 0; font-size: 16px; list-style: none; }
+.levels .fire { background: #c2281d; border-radius: 4px; }
+.levels .ban { background: color-mix(in srgb, var(--tone) 18%, transparent); box-shadow: inset 0 0 0 2px var(--tone); }
+.levels .open { --tone: var(--ban-open); }
+.levels .access { --tone: var(--ban-access); }
+/* Carte en grand : elle remplit la fenêtre, et le reste de la page ne répond plus. */
+.still { overflow: hidden; }
+.large { position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column; margin: 0; overflow-y: auto; border-radius: 0; background: var(--page);
+  padding: max(10px, env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left)); }
+.large > * { flex: none; }
+#radar-card.large .layers { flex-wrap: nowrap; overflow-x: auto; }
+#radar-card.large .layers label { flex: none; }
+.large > .map-box { flex: 1 1 0; min-height: 220px; margin-block: 6px; }
+.large .map { height: 100%; aspect-ratio: auto; }
+.large > .map-legend { max-height: 20vh; overflow-y: auto; }
 .levels i { display: inline-block; width: 22px; height: 14px; margin-inline-end: 8px; border-radius: 3px; vertical-align: -2px; }
 .legend { margin-top: 18px; font-size: 16px; }
 .legend div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
@@ -415,6 +431,7 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 #invite .close { margin-block: -10px; margin-inline-end: -10px; }
 
 /* Pour les curieux, et détails d'une station ou d'une borne */
+#night > * + h3 { margin-top: 24px; }
 #curious h3 { margin-top: 24px; }
 #curious .head + h3 { margin-top: 8px; }
 .facts { margin: 4px 0; padding: 0; list-style: none; }
@@ -429,6 +446,8 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 .models th .when { display: block; font-weight: 400; }
 .models tfoot :is(th, td) { border-top: 1px solid var(--line); color: var(--soft); }
 .roads .spot { display: block; }
+.roads .spot .facts li { padding-block: 0 6px; border-top: 0; }
+.roads .spot small { white-space: nowrap; }
 .levels .plug { background: #0f7a4d; }
 .levels .plug.slow { background: #fff; box-shadow: inset 0 0 0 2px #0f7a4d; }
 .out .icon { width: 13px; height: 13px; margin-inline-start: 5px; vertical-align: -1px; }

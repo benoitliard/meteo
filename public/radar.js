@@ -1,5 +1,5 @@
-// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), le courant et les glaces prévus du fleuve, la neige au sol ou l'état des routes.
-import { CLOUDS, CLOUD_LEVELS, TEMPERATURE, airAt, airColors } from './airmap.js';
+// Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), la neige à venir, la fumée et les feux, le courant, les vagues, l'eau et les glaces du fleuve, la neige au sol, l'essence, le ski ou l'état des routes.
+import { CLOUDS, CLOUD_LEVELS, SMOKE, TEMPERATURE, airAt, airColors } from './airmap.js';
 import { BIRDS, BIRD_BOX, BIRD_SCALE, bestMonths, birdColors, birdOf, daysOf, oneIn, periodOf, seasonOf, shareAt } from './birds.js';
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
@@ -8,17 +8,22 @@ import { POINT } from './current.js';
 import { NEXT_TIMES_URL, TIMES_URL, nextUrl, parseNext, parseTimes, radarUrl } from './ec.js';
 import { energyFeatures, parseEnergy } from './energy.js';
 import { energyList, energySummary, openEnergy, priceText } from './energypanel.js';
+import { FIRES_URL, OLDEST_URL, SMOKE_LEVELS, bansAt, fireFeatures, nearestFire, parseBanView, parseFires } from './fires.js';
 import { FLOW_BOX, FLOW_SCALE, flowAt, flowColors, towardOf } from './flow.js';
-import { ageText, directionName, monthDay, number, whenText } from './format.js';
+import { ageText, atTime, dayLabel, directionName, monthDay, number, whenText } from './format.js';
+import { hillFeatures, isSkiSeason } from './hills.js';
 import { locale, shown as fit, tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
-import { openRoad, roadsLegend, roadsList, summary } from './roadpanel.js';
+import { openRoad, openSheet, roadsLegend, roadsList, summary } from './roadpanel.js';
 import { ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
 import { SATELLITE_BOX } from './satellite.js';
+import { WATER, WAVES, seaAt, seaColors } from './sea.js';
+import { createHills, hillList, hillNote, openHills, snowLabel } from './ski.js';
+import { FINE, SNOWFALL_SCALE, SOME } from './snowfall.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createAir, createBirds, createCover, createFlow, createSatellite, createWind } from './windmap.js';
+import { createAir, createBirds, createCover, createFlow, createSatellite, createSea, createSnowfall, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -39,7 +44,7 @@ const LEGEND = [
 const images = new Map(); // « zoom heure calcul » -> <img> chargée ; en mémoire seulement. Calcul 0 : image observée.
 let plan = { seen: [], next: null }; // heures observées, puis extrapolation { run, times } ou null
 const pending = new Map(); // même clé -> lecture en cours
-let mode = 'radar'; // ou « roads », « gas », « sites », ou une clé de FORECASTS
+let mode = 'radar'; // ou « roads », « gas », « sites », « ski », ou une clé de FORECASTS
 const WIDEST = VIEWS.length - 1;
 let zoom = 0; // rang dans VIEWS de l'image radar affichée
 let zoomFailed = false;
@@ -54,6 +59,18 @@ const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roa
 
 const energy = createSource({ every: 30 * 60, load: get('api/energy', parseEnergy) });
 const isEnergy = () => mode === 'gas' || mode === 'sites'; // deux onglets, une seule lecture
+const hills = createHills();
+const isSpots = () => isEnergy() || mode === 'ski'; // des repères à toucher, sans heure à choisir
+// Foyers : le navigateur lit Environnement Canada. Interdictions : notre serveur. Une panne laisse l'autre servir.
+const fires = createSource({ every: 30 * 60, timeout: 40, load: async (signal) => {
+  const [body, oldest] = await Promise.all([FIRES_URL, OLDEST_URL].map((url) => get(url, String)(signal)));
+  return parseFires(body, oldest, seconds());
+} });
+const bans = createSource({ every: 30 * 60, load: get('api/bans', parseBanView), stamp: (data) => data.at });
+/** Une liste trop vieille ne permet plus de dire « aucun ». */
+const recent = ({ data, at }, stamp = at) => (data && seconds() - stamp < 6 * 3600 ? data : null);
+const knownFires = () => recent(fires.state);
+const knownBans = () => recent(bans.state, bans.state.data?.at)?.bans ?? null;
 
 const redraw = (name) => () => { if (mode === name) update(); };
 /** Glaces ou neige : des classes nommées par des mots, au lieu d'une vitesse. */
@@ -66,6 +83,12 @@ const cover = (spec) => ({
 const air = (name, spec) => ({
   line: createAir(spec)(redraw(name)), point: HOME, box: spec.box, size: [260, 360], scale: spec.scale, marks: spec.marks, unit: spec.unit, plain: true,
   colors: (grid, width, height) => airColors(spec, grid, width, height), at: airAt,
+  about: (run, now) => tr('Prévision calculée il y a {age}', { age: ageText(now - run) }),
+});
+/** Vagues ou eau : un nombre par case, sur le fleuve seulement. */
+const sea = (name, spec) => ({
+  line: createSea(spec)(redraw(name)), point: [...POINT].reverse(), box: spec.box, size: spec.size, scale: spec.scale, marks: spec.marks, unit: spec.unit, plain: true, on: 'sea',
+  colors: (grid, width, height) => seaColors(spec, grid, width, height), at: seaAt,
   about: (run, now) => tr('Prévision calculée il y a {age}', { age: ageText(now - run) }),
 });
 const depth = (cm) => `${number(cm < 10 ? cm : Math.round(cm / 5) * 5)} cm`; // le modèle n'est pas plus précis
@@ -113,6 +136,28 @@ const FORECASTS = {
     missing: () => tr('Prévision des nuages indisponible pour le moment.'), failing: () => tr('Prévision des nuages injoignable.'),
     loading: () => tr('Chargement des nuages…'), hint: () => tr('Part du ciel couverte de nuages. Touche la carte pour la lire à un autre endroit.'),
   },
+  // Un total, et non une heure : ce qui tombera d'ici là.
+  snowfall: {
+    ...air('snowfall', FINE), line: createSnowfall(redraw('snowfall')), scale: SNOWFALL_SCALE, marks: [0, 25, 50, 75, 100], unit: 'cm',
+    colors: (grid, width, height) => airColors({ scale: SNOWFALL_SCALE }, grid, width, height),
+    when: (t) => tr('D’ici {when}', { when: t - seconds() > 6 * 86400 ? `${dayLabel(t)} ${atTime(t)}` : whenText(t, seconds(), true) }), // plus loin, « lundi » serait ambigu
+    text: (value) => (value < SOME ? tr('presque rien') : depth(Math.max(1, value))),
+    label: (when) => (when ? tr('Carte de la neige à venir. {when}', { when }) : tr('Carte sans prévision de neige')),
+    say: (value, found, home) => tr(home ? 'Neige à venir à Baie-Saint-Paul : {text}.' : 'Neige à venir au point choisi : {text}.', { text: found < SOME ? value : tr('environ {v}', { v: value }) }),
+    about: (run, now, t) => (t - now > 5 * 86400 ? tr('Si loin, c’est une tendance.') : tr('Estimation d’Environnement Canada, et non une mesure')),
+    missing: () => tr('Prévision de neige indisponible pour le moment.'), failing: () => tr('Prévision de neige injoignable.'),
+    loading: () => tr('Chargement de la neige…'),
+    hint: () => tr('Neige qui tombera d’ici l’heure choisie : environ 1 cm par millimètre d’eau. Une neige légère en donne plus, une neige mouillée moins. Touche la carte pour lire un autre endroit.'),
+  },
+  smoke: {
+    ...air('smoke', SMOKE),
+    text: (value) => `${number(Math.max(0, Math.round(value)) || 0)} µg/m³`,
+    label: (when) => (when ? tr('Carte de la fumée et des feux, {when}', { when }) : tr('Carte sans prévision de fumée')),
+    say: (value, found, home) => tr(home ? 'Fumée prévue à Baie-Saint-Paul : {text}.' : 'Fumée prévue au point choisi : {text}.', { text: tr(SMOKE_LEVELS.findLast(([from]) => Math.max(0, found) >= from)[1]) }),
+    missing: () => tr('Prévision de la fumée indisponible pour le moment.'), failing: () => tr('Prévision de la fumée injoignable.'),
+    loading: () => tr('Chargement de la fumée…'),
+    legend: () => smokeLegend(),
+  },
   // Une moyenne sur cinq ans, deux périodes par mois, avec les mêmes gestes.
   birds: {
     line: createBirds(redraw('birds'), sortBirds), point: HOME, box: BIRD_BOX, size: [288, 208], plain: true, slider: true,
@@ -142,6 +187,25 @@ const FORECASTS = {
     missing: () => tr('Prévision du courant indisponible pour le moment.'), failing: () => tr('Prévision du courant injoignable.'),
     loading: () => tr('Chargement du courant…'), hint: () => tr('Touche le fleuve pour lire le courant à un autre endroit.'),
   },
+  waves: {
+    ...sea('waves', WAVES),
+    text: (value) => `${number(value, 1)} m`,
+    label: (when) => (when ? tr('Carte des vagues prévues, {when}', { when }) : tr('Carte sans prévision des vagues')),
+    say: (value, found, home) => (found === null ? tr('Aucune donnée sur les vagues à cet endroit : la terre, la glace ou la rive.')
+      : tr(home ? 'Vagues prévues devant Baie-Saint-Paul : {v}.' : 'Vagues prévues au point choisi : {v}.', { v: value })),
+    missing: () => tr('Prévision des vagues indisponible pour le moment.'), failing: () => tr('Prévision des vagues injoignable.'),
+    loading: () => tr('Chargement des vagues…'),
+    hint: () => tr('Hauteur moyenne des plus hautes vagues : une vague seule peut être presque deux fois plus haute.'),
+  },
+  water: {
+    ...sea('water', WATER),
+    text: (value) => `${number(Math.round(value) || 0)} °C`,
+    label: (when) => (when ? tr('Carte de la température de l’eau prévue, {when}', { when }) : tr('Carte sans température de l’eau')),
+    say: (value, found, home) => (found === null ? tr('Aucune donnée sur l’eau à cet endroit.')
+      : tr(home ? 'Eau prévue devant Baie-Saint-Paul : {v}.' : 'Eau prévue au point choisi : {v}.', { v: value })),
+    missing: () => tr('Température de l’eau indisponible pour le moment.'), failing: () => tr('Température de l’eau injoignable.'),
+    loading: () => tr('Chargement de la température…'), hint: () => tr('Température de l’eau en surface. Touche le fleuve pour lire un autre endroit.'),
+  },
   ice: {
     ...cover(ICE), line: createCover(ICE)(redraw('ice')), point: [...POINT].reverse(),
     text: (value) => tr(ICE.levels[levelOf(ICE.levels, value)][1]),
@@ -168,7 +232,7 @@ const FORECASTS = {
 };
 for (const layer of Object.values(FORECASTS)) layer.home = layer.point;
 const line = () => FORECASTS[mode]?.line;
-const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); energy.setActive(visible && isEnergy()); };
+const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); energy.setActive(visible && isEnergy()); hills.setActive(visible && mode === 'ski'); for (const source of [fires, bans]) source.setActive(visible && mode === 'smoke'); };
 
 // Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
 const readRelay = get('api/radar', (text) => {
@@ -217,13 +281,17 @@ const times = createSource({
 const view = createView([times], update);
 roads.subscribe(() => { if (visible && mode === 'roads') update(); });
 energy.subscribe(() => { if (visible && isEnergy()) update(); });
+hills.subscribe(() => { if (visible && mode === 'ski') update(); });
+for (const source of [fires, bans]) source.subscribe(() => { if (visible && mode === 'smoke') update(); });
 const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
+/** Un lien de l'app ouvre directement une couche. */
+const LINKS = { '#radar/glaces': 'ice', '#radar/ski': 'ski' };
 let visible = false;
 export function show(value) {
   visible = value;
-  if (visible) { ui ??= build(); if (location.hash === '#radar/glaces') pick('ice'); } else halt();
+  if (visible) { ui ??= build(); if (LINKS[location.hash]) pick(LINKS[location.hash]); } else { enlarge(false); halt(); }
   activate();
   view(visible);
 }
@@ -243,8 +311,10 @@ function build() {
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
   const button = el('button', { type: 'button', class: 'play' }); // dans la carte, comme le zoom
+  const full = el('button', { type: 'button' }); // carte en grand
+  full.addEventListener('click', () => enlarge(!large));
   const slider = el('input', { type: 'range', min: 0, step: 1 });
-  const legend = el('div');
+  const legend = el('div', { class: 'map-legend' });
   const controls = el('div', { class: 'controls' }, slider);
   const keys = el('div'); // légende des routes
   const list = el('div');
@@ -263,15 +333,39 @@ function build() {
     return el('label', {}, input, el('span', {}, text));
   };
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
-    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('satellite', tr('Satellite')), layer('wind', tr('Vent')), layer('temperature', tr('Température')), layer('clouds', tr('Nuages')), layer('current', tr('Courant')), layer('ice', tr('Glaces')), layer('snow', tr('Neige')), layer('roads', tr('Routes')), layer('gas', tr('Essence')), layer('sites', tr('Bornes')), layer('birds', tr('Oiseaux'))),
+    el('fieldset', { class: 'layers' }, el('legend', { class: 'sr' }, tr('Couche de la carte')), layer('radar', tr('Radar')), layer('satellite', tr('Satellite')), layer('wind', tr('Vent')), layer('temperature', tr('Température')), layer('clouds', tr('Nuages')), layer('snowfall', tr('Neige à venir')), layer('snow', tr('Neige au sol')), ...(isSkiSeason(seconds()) ? [layer('ski', tr('Ski'))] : []), layer('current', tr('Courant')), layer('waves', tr('Vagues')), layer('water', tr('Eau')), layer('ice', tr('Glaces')), layer('roads', tr('Routes')), layer('gas', tr('Essence')), layer('sites', tr('Bornes')), layer('smoke', tr('Feux et fumée')), layer('birds', tr('Oiseaux'))),
     birds,
     time, status,
-    el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider)),
+    el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider, full)),
     controls, legend, keys, all);
   birds.value = bird;
   birds.addEventListener('change', () => { bird = birds.value; birdPicked = true; update(); });
+  drawFull(full);
+  document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !document.querySelector('dialog[open]')) enlarge(false); });
   loadMap(canvas);
-  return { birds, canvas, spinner, closer, wider, time, status, button, slider, controls, legend, keys, list, all };
+  return { birds, canvas, spinner, closer, wider, full, time, status, button, slider, controls, legend, keys, list, all };
+}
+
+let large = false; // la carte remplit la fenêtre
+let aside = []; // le reste de la page, hors d'atteinte pendant ce temps
+function drawFull(button) {
+  const label = tr(large ? 'Réduire la carte' : 'Carte en grand');
+  button.replaceChildren(icon(large ? 'shrink' : 'expand'));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+function enlarge(next) {
+  if (!ui || next === large) return;
+  large = next;
+  const card = $('radar-card');
+  card.classList.toggle('large', large);
+  document.documentElement.classList.toggle('still', large);
+  if (large) for (let one = card; one !== document.body; one = one.parentElement) aside.push(...[...one.parentElement.children].filter((other) => other !== one && !other.inert));
+  for (const other of aside) other.inert = large;
+  if (!large) aside = [];
+  drawFull(ui.full);
+  card.querySelector('.layers input:checked').parentElement.scrollIntoView({ block: 'nearest', inline: 'center' }); // en grand, les couches tiennent sur une ligne qui défile
+  if (visible) ui.full.focus({ preventScroll: true });
 }
 
 /** La bibliothèque de carte pèse lourd : elle est lue à la première ouverture de l'onglet. */
@@ -285,6 +379,8 @@ async function loadMap(container) {
     ready.map.on('click', ({ lngLat, point }) => {
       if (mode === 'roads') { openRoad(roadsNow(roads.state.data, seconds()), map.roadsAt(point), seconds()); return; }
       if (isEnergy()) { openEnergy(energy.state.data, map.energyAt(point), tr(mode === 'gas' ? 'Essence' : 'Bornes')); return; }
+      if (mode === 'ski') { if (hills.state.data?.hills) openHills(hills.state.data.hills, map.energyAt(point)); return; }
+      if (mode === 'smoke') { const keys = map.firesAt(point); if (keys.length) { openFires(keys); return; } }
       if (!line() || FORECASTS[mode].photo) return;
       const layer = FORECASTS[mode];
       layer.point = [lngLat.lng, lngLat.lat];
@@ -301,10 +397,11 @@ async function loadMap(container) {
   update();
 }
 
-/** Un lien de l'app ouvre directement une couche. */
+/** Choisit une couche à la place de la personne. */
 function pick(name) {
-  if (mode === name) return;
-  $('radar-card').querySelector(`input[value="${name}"]`).checked = true;
+  const input = $('radar-card').querySelector(`input[value="${name}"]`);
+  if (mode === name || !input) return; // le ski disparaît hors saison
+  input.checked = true;
   changeMode(name);
 }
 
@@ -435,15 +532,16 @@ function update() {
   if (!ui) return;
   if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].legend ? FORECASTS[mode].legend() : FORECASTS[mode].photo ? photoLegend(FORECASTS[mode]) : FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : ENERGY_LEGENDS[mode] ? [ENERGY_LEGENDS[mode]()] : [])); }
   const onRoads = mode === 'roads';
-  const onEnergy = isEnergy();
+  const onSpots = isSpots();
   ui.birds.hidden = mode !== 'birds';
-  ui.controls.hidden = onRoads || onEnergy || mode === 'snow'; // une seule heure : ni curseur ni animation
+  ui.controls.hidden = onRoads || onSpots || mode === 'snow'; // une seule heure : ni curseur ni animation
   ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
   ui.button.hidden = ui.controls.hidden;
   ui.keys.hidden = !onRoads;
-  ui.all.hidden = !onRoads && !onEnergy;
+  ui.all.hidden = !onRoads && !onSpots;
   if (!onRoads) setRoads(null, null);
-  if (!onEnergy) setEnergy(null, null);
+  if (!onSpots) setEnergy(null, null);
+  if (mode !== 'smoke') setFires(null, null);
   if (map) {
     ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
     // La région entière est visible : la carte ne s'éloigne plus.
@@ -451,7 +549,7 @@ function update() {
     const [minWest, , maxEast] = boxOf(VIEWS.at(-1));
     ui.wider.disabled = east - west >= (maxEast - minWest) * 0.99;
   } else ui.closer.disabled = ui.wider.disabled = true;
-  if (onRoads) updateRoads(); else if (onEnergy) updateEnergy(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
+  if (onRoads) updateRoads(); else if (isEnergy()) updateEnergy(); else if (mode === 'ski') updateSki(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
 }
 
 function setBusy(busy, text) {
@@ -481,6 +579,20 @@ function setRoads(key, data) {
   map.setRoads(data);
 }
 
+function setFires(key, data) {
+  if (!map || (map.fires ?? null) === key) return;
+  map.fires = key;
+  map.setFires(data);
+}
+
+/** Repères seuls : ni image, ni particules, ni point choisi. */
+function clearLayers() {
+  setRadar(null);
+  for (const name of Object.keys(FORECASTS)) setLayer(name, null, () => null);
+  map?.particles.show(null);
+  map?.pin.remove();
+}
+
 function setEnergy(key, data) {
   if (!map || (map.energy ?? null) === key) return;
   map.energy = key;
@@ -491,10 +603,7 @@ function setEnergy(key, data) {
 function updateEnergy() {
   const { data, failing, loading, at } = energy.state;
   const list = data?.[mode] ?? null;
-  setRadar(null);
-  for (const name of Object.keys(FORECASTS)) setLayer(name, null, () => null);
-  map?.particles.show(null);
-  map?.pin.remove();
+  clearLayers();
   setEnergy(list && `${mode} ${at}`, list && energyFeatures({ [mode]: list }, priceText));
   const missing = failing || (data && !list);
   ui.time.textContent = !list ? (missing ? '–' : '\u00a0') : mode === 'sites' ? tr('Bornes de recharge') : tr('Prix du {date}, à 7 h', { date: monthDay(Date.parse(`${data.date}T16:00:00Z`) / 1000) });
@@ -509,16 +618,54 @@ function updateEnergy() {
   setBusy(!data && !failing && loading, tr('Chargement…'));
 }
 
+function updateSki() {
+  const now = seconds();
+  const { data, failing, loading, at } = hills.state;
+  const list = data?.hills ?? null;
+  clearLayers();
+  setEnergy(list && `ski ${at}`, list && hillFeatures(list, snowLabel));
+  const missing = failing || (data && !list);
+  const week = list?.some(({ later }) => later !== null); // sinon, seulement les deux prochains jours
+  ui.time.textContent = !data?.weather ? (missing || list ? '–' : '\u00a0') : tr(week ? 'Neige à venir d’ici 7 jours' : 'Neige à venir d’ici 2 jours');
+  setLabel(tr('Carte des montagnes de ski'));
+  paint(ui.status, () => {
+    if (!list) return [missing ? trouble(hills, 'ski', tr('La météo des montagnes est indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
+    return [data.weather ? el('p', { class: 'when' }, hillNote(data.hour, now)) : trouble(hills, 'ski-meteo', tr('La météo des montagnes est indisponible pour le moment.'), null), ...(failing ? [trouble(hills, 'ski', tr('Serveur injoignable. Dernières données connues.'))] : [])];
+  });
+  paint(ui.list, () => (list ? [hillList(list, now)] : []));
+  ui.all.hidden = !list;
+  if (mapFailed) ui.all.open = true;
+  setBusy(!data && !failing && loading, tr('Chargement…'));
+}
+
+function openFires(keys) {
+  const now = seconds();
+  openSheet(tr('Feux et fumée'), keys.flatMap((key) => (knownFires()?.[key] ? [knownFires()[key]] : [])).map(({ t, count }) => el('li', { class: 'spot' },
+    el('p', {}, el('strong', {}, tr('Foyer vu par satellite'))), el('p', {}, tr('Dernière détection {when}.', { when: whenText(t, now) })),
+    el('p', {}, tr(count > 1 ? '{n} détections en deux jours.' : '{n} détection en deux jours.', { n: number(count) })),
+    el('p', { class: 'when' }, tr('Un point chaud est parfois un brûlage agricole ou une usine.')))));
+}
+/** Foyers et interdictions autour du point lu. Une source muette est dite : la carte ne laisse pas croire qu'il n'y a rien. */
+function fireLines(point) {
+  const [near, here] = [knownFires(), knownBans()];
+  const waiting = (source) => source.state.at === null && !source.state.failing;
+  const km = near && nearestFire(near, point);
+  const inside = here ? bansAt(here, point) : [];
+  return [
+    ...(near ? [el('p', {}, km !== null && km < 300 ? tr('Foyer le plus proche : {n} km.', { n: number(Math.max(1, Math.round(km))) }) : tr('Aucun foyer vu à moins de 300 km.'))]
+      : waiting(fires) ? [] : [el('p', { class: 'when warn' }, tr('Les foyers sont inconnus pour le moment.'))]),
+    ...(inside.includes('open') ? [el('p', { class: 'wind-now' }, tr('Feux à ciel ouvert interdits ici.'))] : []), ...(inside.includes('access') ? [el('p', { class: 'wind-now' }, tr('Accès à la forêt interdit ici.'))] : []),
+    ...(here || waiting(bans) ? [] : [el('p', { class: 'when warn' }, tr('Impossible de vérifier les interdictions de feu.'))]),
+  ];
+}
+
 function updateRoads() {
   const now = seconds();
   const { data, failing, loading } = roads.state;
   const view = roadsNow(data, now);
   const { segments } = view;
   const read = segments && data.segments.at;
-  setRadar(null);
-  for (const name of Object.keys(FORECASTS)) setLayer(name, null, () => null);
-  map?.particles.show(null);
-  map?.pin.remove();
+  clearLayers();
   const drawn = roadFeatures(view);
   setRoads(JSON.stringify(drawn), drawn);
 
@@ -615,6 +762,8 @@ function updateForecast(layer) {
   setLayer(mode, view ? `${view.run} ${view.t} ${layer.key?.() ?? ''}` : null, () => (!view ? null : layer.photo ? view.grid.canvas : colorImage(layer, view.grid)), layer.box);
   map?.particles.show(layer.levels || layer.plain ? null : view?.grid ?? null, layer === FORECASTS.current);
 
+  if (mode === 'smoke') { const [near, here] = [knownFires(), knownBans()]; setFires(`${near && fires.state.at} ${here && bans.state.at}`, fireFeatures(near, here)); }
+
   const speeds = view && !layer.outside ? layer.at(view.grid, ...layer.point) : null; // sauf pour le vent et le courant : un seul nombre
   const value = layer.text ? speeds !== null && layer.text(speeds) : speeds && `${number(Math.hypot(...speeds), layer.decimals)} km/h`;
   if (map && view && !layer.photo) {
@@ -625,14 +774,15 @@ function updateForecast(layer) {
   ui.time.textContent = view ? layer.when?.(view.t) ?? whenText(view.t, now, true) : failing ? '–' : '\u00a0';
   setLabel(layer.label(view && (layer.when?.(view.t) ?? whenText(view.t, now))));
   paint(ui.status, () => {
-    if (!view) return [failing ? trouble(source, mode, layer.missing()) : el('p', { class: 'when' }, '\u00a0')];
+    const extra = mode === 'smoke' ? fireLines(layer.point) : [];
+    if (!view) return [failing ? trouble(source, mode, layer.missing()) : el('p', { class: 'when' }, '\u00a0'), ...extra];
     const lines = [el('p', { class: layer.levels ? 'wind-now state' : 'wind-now' }, layer.say(value, speeds, layer.point === layer.home))];
     const when = layer.levels ? [whenText(view.t, now, true)] : [];
     if (when.length && (failing || failed)) lines.push(el('p', { class: 'when' }, ...when));
     if (failing) lines.push(trouble(source, mode, layer.failing()));
     else if (failed) lines.push(el('p', { class: 'when warn' }, tr('Cette heure ne s’est pas chargée.')));
     else lines.push(el('p', { class: 'when' }, [...when, layer.about(view.run, now, view.t, speeds)].join(' · ')));
-    return lines;
+    return [...lines, ...extra];
   });
   setBusy(!playing && (wanted !== null || (!view && !failing)), layer.loading());
   setButton(playing, tr('Animer'));
@@ -652,6 +802,7 @@ const radarLegend = () => el('dl', { class: 'legend' }, ...LEGEND.map(([name, co
 const photoLegend = ({ hint }) => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { style: 'background: #ffd23c' }), tr('éclairs des 10 dernières minutes'))), el('p', { class: 'when' }, hint()));
 const ENERGY_LEGENDS = {
   gas: () => el('p', { class: 'when' }, tr('Ordinaire, en cents le litre, à 7 h ce jour-là : le prix a pu changer. Touche un prix pour les détails.')),
+  ski: () => el('p', { class: 'when' }, tr('Chaque étiquette donne la neige prévue, en centimètres. Touche une montagne pour les détails. Les pistes ouvertes viennent du site des stations qui permettent la lecture automatique.')),
   sites: () => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'plug' }), tr('borne rapide')), el('li', {}, el('i', { class: 'plug slow' }), tr('borne de niveau 2'))),
     el('p', { class: 'when' }, tr('Bornes du Circuit électrique seulement. La carte ne dit pas si elles sont libres. Touche une borne pour les détails.'))),
 };
@@ -672,6 +823,11 @@ const birdLegend = () => el('div', { class: 'wind-legend' },
 
 const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'levels' }, ...levels.filter(([, , color]) => color).map(([, words, color]) => el('li', {},
   el('i', { style: `background: rgb(${color})` }), tr(words)))), el('p', { class: 'when' }, hint()));
+
+const smokeLegend = () => el('div', {},
+  el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'fire' }), tr('foyer vu par satellite')), el('li', {}, el('i', { class: 'ban open' }), tr('feux à ciel ouvert interdits')), el('li', {}, el('i', { class: 'ban access' }), tr('accès à la forêt interdit'))),
+  scaleLegend({ ...SMOKE, hint: () => tr('Fumée des feux de forêt près du sol. Touche la carte pour lire un autre endroit. Les foyers datent de deux jours au plus, et les nuages en cachent.') }),
+  el('p', { class: 'when' }, tr('Ta municipalité peut avoir ses propres règles. Avant de faire un feu, vérifie :'), ' ', el('a', { href: 'https://sopfeu.qc.ca', rel: 'noopener' }, 'sopfeu.qc.ca')));
 
 function scaleLegend({ scale, marks, hint, unit = 'km/h' }) {
   const [from, top] = [scale[0][0], scale.at(-1)[0]];

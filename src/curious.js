@@ -1,7 +1,8 @@
-// Pour les curieux : aurores boréales et comparaison des modèles. Lu pour tous les visiteurs, gardé en mémoire.
+// Pour les curieux et ciel ce soir : aurores boréales, nuages, planètes et comparaison des modèles. Lu pour tous les visiteurs, gardé en mémoire.
 // Records et neige au sol : lus par le navigateur (public/climate.js), car ce serveur ne peut pas joindre api.weather.gc.ca.
 import { HOME } from '../public/map.js';
 import { MODELS } from './models.js';
+import { cloudHours, nightAt, planetsOf } from './night.js';
 import { download } from './rivers.js';
 
 const HOUR = 3600;
@@ -53,7 +54,7 @@ export function nightsOf(list, now) {
 
 /* Température à la même heure selon les quatre modèles d'Open-Meteo (CC-BY 4.0), et nuages du modèle canadien. */
 export const TEMPS_URL = `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
-  latitude: '47.44', longitude: '-70.51', hourly: 'temperature_2m,cloud_cover', models: MODELS.join(), timezone: 'GMT', timeformat: 'unixtime', forecast_days: '7',
+  latitude: '47.44', longitude: '-70.51', hourly: 'temperature_2m,cloud_cover,precipitation', models: MODELS.join(), timezone: 'GMT', timeformat: 'unixtime', forecast_days: '7',
 })}`;
 export function parseTemps(text) {
   const { hourly, hourly_units: units } = JSON.parse(text);
@@ -62,7 +63,17 @@ export function parseTemps(text) {
     if (units[`temperature_2m_${model}`] !== '°C') throw new Error('unité inattendue');
     return hourly[`temperature_2m_${model}`].map((v) => (finite(v) !== null && v > -70 && v < 55 ? v : null));
   });
-  return { time: hourly.time, temps, clouds: hourly[`cloud_cover_${MODELS[0]}`] ?? [] };
+  // Une précipitation dans une autre unité reste inconnue : elle ne cache pas les températures.
+  const rains = MODELS.map((model) => (units[`precipitation_${model}`] === 'mm' ? hourly[`precipitation_${model}`].map((v) => (finite(v) !== null && v >= 0 && v < 200 ? v : null)) : null));
+  return { time: hourly.time, temps, rains, clouds: hourly[`cloud_cover_${MODELS[0]}`] ?? [] };
+}
+/** Pluie et neige fondue des 24 h qui commencent à 12 h, temps universel (7 h l'hiver), pour chaque jour comparé. Une heure absente ne compte pas pour zéro. */
+export function rainfalls({ time, rains }, days) {
+  const at = new Map(time.map((t, i) => [t, i]));
+  return rains.map((list) => days.map((day) => {
+    const hours = Array.from({ length: 24 }, (_, i) => list?.[at.get(day - 6 * HOUR + (i + 1) * HOUR)] ?? null); // chaque valeur couvre l'heure qui finit
+    return hours.includes(null) ? null : Math.round(hours.reduce((a, b) => a + b, 0) * 10) / 10;
+  }));
 }
 /** 18 h, temps universel : le début de l'après-midi. */
 export function afternoons({ time, temps }, now) {
@@ -72,6 +83,12 @@ export function afternoons({ time, temps }, now) {
 
 export function createCurious({ fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
   const known = {}; // nom -> { at, data }
+  let tried = false; // avant la première lecture, la page doit réessayer et non croire que tout est en panne
+  let sky = null; // les planètes changent peu : un calcul par quart d'heure
+  function tonight(now) {
+    if (!sky || now - sky.at > 900 || now < sky.at || now > sky.night.to) { const night = nightAt(now); sky = { at: now, night, planets: planetsOf(night, now) }; }
+    return sky;
+  }
   const read = async (url, type = 'application/') => (await download(fetcher, url, { timeout: 30_000, limit: 5_000_000, type })).toString('utf8');
   const READERS = {
     kp: async () => parseKp(await read(KP_URL)),
@@ -83,6 +100,7 @@ export function createCurious({ fetcher = fetch, log = console, clock = () => Ma
     for (const [name, load] of Object.entries(READERS)) {
       try { known[name] = { data: await load(), at: clock() }; } catch (error) { whole = false; log.error(`Curieux (${name}) :`, error.message); }
     }
+    tried = true;
     return whole;
   }
   let timer;
@@ -98,11 +116,13 @@ export function createCurious({ fetcher = fetch, log = console, clock = () => Ma
     stop: () => { stopped = true; clearTimeout(timer); },
     /** Absent d'une source : `null`, donc inconnu. */
     view() {
+      if (!tried) return null;
       const now = clock();
       const [kp, temps] = ['kp', 'temps'].map(fresh);
-      if (!kp && !temps) return null;
       const cloudsAt = (t) => finite(temps?.clouds[temps.time.indexOf(Math.round(t / HOUR) * HOUR)]);
-      return { now, needed: KP_NEEDED, nights: kp && nightsOf(kp, now).map((night) => ({ ...night, clouds: cloudsAt(night.t) })), models: temps && afternoons(temps, now) };
+      const { night, planets } = tonight(now);
+      const compared = temps && afternoons(temps, now);
+      return { now, tonight: { ...night, clouds: temps && cloudHours({ from: Math.max(night.from, now), to: night.to }).map((t) => ({ t, v: cloudsAt(t) })), ...planets }, needed: KP_NEEDED, nights: kp && nightsOf(kp, now).map((night) => ({ ...night, clouds: cloudsAt(night.t) })), models: compared && { ...compared, rains: rainfalls(temps, compared.days) } };
     },
   };
 }

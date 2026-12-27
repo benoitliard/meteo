@@ -35,7 +35,7 @@ test('chaque texte de l’app existe dans les quatre langues', () => {
     }
   }
   const body = read('public/index.html').split('<body>')[1].replace(/<noscript>.*?<\/noscript>/, '');
-  const proper = /^(benoitliard|GBIF|Le Charlevoisien|,|GitHub|FR|EN|ES|AR|Français|English|Español|العربية|\.|)$/;
+  const proper = /^(benoitliard|GBIF|Astronomy Engine|sopfeu\.qc\.ca|Le Charlevoisien|,|GitHub|FR|EN|ES|AR|Français|English|Español|العربية|\.|)$/;
   for (const [, text] of body.matchAll(/>([^<]*)</g)) if (!proper.test(text.trim()) && !(text.trim() in TEXTS)) missing.add(`index.html : ${text.trim()}`);
   for (const [, text] of body.matchAll(/aria-label="([^"]*)"/g)) if (!proper.test(text) && !(text in TEXTS)) missing.add(`index.html : ${text}`);
   assert.deepEqual([...missing], []);

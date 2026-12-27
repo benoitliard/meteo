@@ -19,11 +19,17 @@ export const CLOUDS = {
 /** Du moins au plus : [à partir de (%), mots]. */
 export const CLOUD_LEVELS = [[0, 'ciel dégagé'], [15, 'quelques nuages'], [40, 'ciel partagé'], [70, 'ciel nuageux'], [95, 'ciel couvert']];
 
+/** Fumée des feux de forêt près du sol, en µg/m³ de particules fines. La source écrit des kilogrammes. */
+export const SMOKE = {
+  ...grid, layer: 'RAQDPS.Sfc_PM2.5-WildfireSmokePlume', limits: [-1e-9, 1e-3], factor: 1e9, unit: 'µg/m³', marks: [0, 50, 100, 150, 200, 250],
+  scale: [[0, [240, 222, 160, 0]], [3, [240, 222, 160, 0]], [10, [240, 214, 140, 150]], [30, [232, 172, 88, 205]], [60, [208, 116, 62, 230]], [120, [150, 66, 62, 245]], [250, [92, 42, 66, 255]]],
+};
+
 /** Une valeur impossible refuse la grille : une couleur fausse ne se verrait pas. */
-export function packAir({ limits: [low, high] }, buffer) {
+export function packAir({ limits: [low, high], factor = 1 }, buffer) {
   const values = parseTiff(buffer);
   if (!values.every((value) => value >= low && value <= high)) throw new Error('valeur impossible');
-  return values;
+  return factor === 1 ? values : values.map((value) => value * factor);
 }
 
 const between = (value, top) => Math.max(0, Math.min(top, value));

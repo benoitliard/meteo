@@ -21,6 +21,9 @@ export function el(name, attributes = {}, ...children) {
 
 // Tracés de Lucide (https://lucide.dev), licence ISC, © Lucide Icons and Contributors.
 const ICONS = {
+  flame: 'M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4',
+  expand: 'M9 3H3v6M15 3h6v6M21 15v6h-6M3 15v6h6',
+  shrink: 'M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3',
   out: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   bolt: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z',
   temperature: 'M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0',

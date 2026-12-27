@@ -1,0 +1,128 @@
+// Montagnes de ski proches : météo d'Open-Meteo (CC-BY 4.0), et pistes ouvertes lues sur le site des stations qui le permettent.
+// Une lecture pour tous les visiteurs, gardée en mémoire. Rien n'est lu hors saison.
+// Vérifié le 26 décembre 2026 pour chaque site lu : robots.txt n'interdit pas la page, et aucun texte trouvé ne réserve son contenu.
+// Mont-Sainte-Anne, Stoneham, le Massif du Sud, Saint-Raymond et le Mont Orignal : seulement un lien.
+import { COVERS, MOUNTAINS, RUNS_FRESH, isSkiSeason } from '../public/hills.js';
+import { download } from './rivers.js';
+
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+const EVERY = 60 * 60_000;
+const LIFE = 12 * HOUR;
+
+/** `at` : repère dans la page ; le texte est lu après lui, sur `reach` caractères. `count` nomme les pistes autant que possible. */
+const AFTER = /(\d{1,3}) ?\/ ?(\d{1,3})/;
+export const SITES = [
+  { mountain: 'Le Massif de Charlevoix', url: 'https://www.lemassif.com/fr', at: 'Pistes ouvertes</div>', reach: 300, count: AFTER },
+  { mountain: 'Mont Grand-Fonds', url: 'https://montgrandfonds.com/fr/live', at: 'Ski Alpin', reach: 1500, count: /Pistes \((\d{1,3}) ?\/ ?(\d{1,3})\)/ },
+  { mountain: 'Le Relais', url: 'https://www.skirelais.com/', at: 'Pistes de jour</span>', reach: 200, count: AFTER },
+  { mountain: 'Mont Édouard', url: 'https://www.montedouard.com/fr/conditions-de-montagne', at: 'Secteur Alpin</strong>', reach: 600, count: /(\d{1,3}) ?\/ ?(\d{1,3}) pistes ouvertes/ },
+  { mountain: 'Mont-Bélu', url: 'https://www.montbelu.com/conditions', at: '<strong>Pistes</strong>', reach: 120, count: AFTER, snow: /(\d{1,3}(?:[.,]\d)?) ?cm \/ 24 h/i },
+];
+
+const textOf = (part) => part.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|svg)\b[\s\S]*?(?:<\/\1>|$)/gi, ' ').replace(/^[^<]*>|<[^>]*(?:>|$)/g, ' ')
+  .replace(/&nbsp;|&#160;/g, ' ').replace(/&(?:eacute|#xE9);/gi, 'é').replace(/&(?:egrave|#xE8);/gi, 'è').replace(/\s+/g, ' ');
+/** Null si la page a changé : un compte douteux ne s'affiche pas. */
+export function runsIn(body, { at, reach, count }) {
+  const place = body.indexOf(at);
+  if (place < 0) return null;
+  const found = textOf(body.slice(place + at.length, place + reach)).match(count);
+  const [open, total] = [Number(found?.[1]), Number(found?.[2])];
+  return found && total >= 5 && total <= 200 && open <= total ? { open, total } : null;
+}
+const FELL = /(?<!prochaines )24 ?h(?:eures)? ?:? ?(\d{1,3}(?:[.,]\d)?) ?cm/i;
+const COVER = new RegExp(`couverture ?:? ?(${Object.keys(COVERS).join('|')})(?!\\p{L})`, 'iu');
+/** Premier extrait qui répond, autour de chaque `word`. Nettoyer la page entière coûterait trop de calcul. */
+function near(body, word, before, after, wanted) {
+  for (const { index } of body.matchAll(word)) {
+    const found = textOf(body.slice(Math.max(0, index - before), index + after)).match(wanted)?.[1];
+    if (found) return found;
+  }
+  return null;
+}
+/** Neige des 24 dernières heures (cm) et couverture, dans les mots de la station. Null : la page ne le dit pas. */
+export function stateIn(body, { snow = FELL }) {
+  const fell = near(body, /24 ?h|24 derni/gi, 500, 900, snow);
+  const cm = fell === null ? null : Number(fell.replace(',', '.'));
+  return { snow: cm !== null && cm <= 150 ? cm : null, cover: near(body, /couverture/gi, 0, 1200, COVER)?.toLowerCase() ?? null };
+}
+/** De 5 h à 22 h, heure de l'Est : la nuit, les pistes ne changent pas. */
+export const isReading = (now) => { const hour = new Date((now - 5 * HOUR) * 1000).getUTCHours(); return isSkiSeason(now) && hour >= 5 && hour <= 22; };
+
+export const SKI_URL = `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
+  latitude: MOUNTAINS.map(({ at }) => at[1]).join(), longitude: MOUNTAINS.map(({ at }) => at[0]).join(), hourly: 'temperature_2m,wind_speed_10m,snowfall',
+  models: 'gem_seamless', timezone: 'GMT', timeformat: 'unixtime', forecast_days: '9',
+})}`;
+const between = (list, low, high) => list.map((v) => (typeof v === 'number' && v >= low && v <= high ? v : null));
+/** Une prévision par montagne, dans l'ordre de MOUNTAINS. */
+export function parseSki(text) {
+  const places = JSON.parse(text);
+  if (!Array.isArray(places) || places.length !== MOUNTAINS.length) throw new Error('réponse inattendue');
+  return places.map(({ hourly, hourly_units: units }) => {
+    if (units?.temperature_2m !== '°C' || units.wind_speed_10m !== 'km/h' || units.snowfall !== 'cm') throw new Error('unité inattendue');
+    if (!hourly.time?.length) throw new Error('aucune heure');
+    return { time: hourly.time, temps: between(hourly.temperature_2m, -70, 55), winds: between(hourly.wind_speed_10m, 0, 300), snow: between(hourly.snowfall, 0, 60) };
+  });
+}
+/** L'heure à montrer : 13 h (18 h, temps universel), aujourd'hui, puis demain dès 16 h. */
+export const skiHour = (now) => Math.ceil((now - 21 * HOUR) / DAY) * DAY + 18 * HOUR;
+/** Neige des `days` prochains jours. Une heure absente ne compte pas pour zéro. */
+export function snowWithin({ time, snow }, now, days) {
+  const from = Math.floor(now / HOUR) * HOUR; // chaque valeur couvre l'heure qui finit
+  const hours = snow.filter((_, i) => time[i] > from && time[i] <= from + days * DAY);
+  return hours.length === days * 24 && hours.every((v) => v !== null) ? Math.round(hours.reduce((a, b) => a + b, 0) * 10) / 10 : null;
+}
+
+export function createSki({ fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
+  let weather = null; // { at, places }
+  const runs = new Map(); // montagne -> { open, total, t, snow, cover }
+  async function refresh() {
+    const now = clock();
+    if (!isSkiSeason(now)) return true;
+    let whole = true;
+    const fail = (name, error) => { whole = false; log.error(`Ski (${name}) :`, error.message); };
+    try {
+      const body = await download(fetcher, SKI_URL, { timeout: 30_000, limit: 2_000_000, type: 'application/json' });
+      weather = { at: clock(), places: parseSki(body.toString('utf8')) };
+    } catch (error) { fail('météo', error); }
+    // Une page illisible garde l'ancien compte, qui finit par expirer.
+    for (const site of isReading(now) ? SITES : []) {
+      try {
+        const body = (await download(fetcher, site.url, { timeout: 30_000, limit: 3_000_000, type: 'text/html' })).toString('utf8');
+        const found = runsIn(body, site);
+        if (!found) throw new Error('compte introuvable');
+        runs.set(site.mountain, { ...found, t: clock(), ...stateIn(body, site) });
+      } catch (error) { log.error(`Ski (${site.mountain}) :`, error.message); } // relu à la prochaine heure, sans insister
+    }
+    return whole;
+  }
+  let timer;
+  let stopped = false;
+  async function loop() {
+    const whole = await refresh();
+    if (!stopped) timer = setTimeout(loop, whole ? EVERY : EVERY / 6);
+  }
+  return {
+    refresh,
+    start: () => { timer = setTimeout(loop, 6000); },
+    stop: () => { stopped = true; clearTimeout(timer); },
+    /** `hills` : null hors saison. `weather` : faux si la météo est inconnue ; les pistes peuvent l'être quand même. */
+    view() {
+      const now = clock();
+      if (!isSkiSeason(now)) return { now, hour: null, weather: false, hills: null };
+      const places = weather && now - weather.at < LIFE ? weather.places : null;
+      const fresh = (last) => last && now - last.t < RUNS_FRESH;
+      if (!places && ![...runs.values()].some(fresh)) return null;
+      const hour = skiHour(now);
+      return { now, hour, weather: Boolean(places), hills: MOUNTAINS.map(({ name }, i) => {
+        const place = places?.[i];
+        const at = place ? place.time.indexOf(hour) : -1;
+        const last = runs.get(name);
+        return {
+          name, temp: place?.temps[at] ?? null, wind: place?.winds[at] ?? null, soon: place ? snowWithin(place, now, 2) : null, later: place ? snowWithin(place, now, 7) : null,
+          runs: fresh(last) ? last : null,
+        };
+      }) };
+    },
+  };
+}
