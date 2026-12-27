@@ -1,5 +1,6 @@
 // Vent, température, nuages, courant et glaces prévus, et neige au sol : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
 import { packAir } from './airmap.js';
+import { parseAuroraView } from './aurora.js';
 import { PERIODS, parseBirds, periodOf } from './birds.js';
 import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
@@ -114,6 +115,13 @@ export const createCover = (spec, past = false) => (changed) => createTimeline(c
 
 /** Satellite et foudre : des images déjà prises, au lieu de grilles. */
 export const createSatellite = (changed) => createTimeline(changed, { life: 3 * HOUR, past: true, readTimes: readSatelliteTimes, readGrid: readSatellite });
+
+/** Aurores : une seule heure, la NOAA ne prévoit pas plus loin sur cette carte. */
+export function createAurora(changed) {
+  let view = null;
+  const read = get('api/aurora', parseAuroraView);
+  return createTimeline(changed, { life: HOUR, readTimes: async (signal) => { view = await read(signal); return { run: view.t, times: [view.t] }; }, readGrid: async () => view.grid });
+}
 
 let birds = null; // un seul fichier pour toute l'année
 const readBirds = (signal) => (birds ??= get('oiseaux.json', (text) => parseBirds(JSON.parse(text)))(signal).catch((error) => { birds = null; throw error; }));

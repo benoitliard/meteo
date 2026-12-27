@@ -1,5 +1,6 @@
 // Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), la neige à venir, la fumée et les feux, le courant, les vagues, l'eau et les glaces du fleuve, la neige au sol, l'essence, le ski ou l'état des routes.
 import { CLOUDS, CLOUD_LEVELS, SMOKE, TEMPERATURE, airAt, airColors } from './airmap.js';
+import { AURORA, DARK, auroraAt, auroraColors, sunAltitude } from './aurora.js';
 import { BIRDS, BIRD_BOX, BIRD_SCALE, bestMonths, birdColors, birdOf, daysOf, oneIn, periodOf, seasonOf, shareAt } from './birds.js';
 import { createView, paint, trouble, warmer } from './block.js';
 import { el, icon } from './chart.js';
@@ -27,7 +28,7 @@ import { createHills, hillList, hillNote, openHills, snowLabel } from './ski.js'
 import { FINE, SNOWFALL_SCALE, SOME } from './snowfall.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createAir, createBirds, createCover, createFlow, createSatellite, createSea, createSnowfall, createWind } from './windmap.js';
+import { createAir, createAurora, createBirds, createCover, createFlow, createSatellite, createSea, createSnowfall, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -50,7 +51,7 @@ let plan = { seen: [], next: null }; // heures observées, puis extrapolation { 
 const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou « roads », « ski », ou une clé de FORECASTS
 /** Onglets, dans l'ordre de Météo simple. Le troisième élément : les couches réunies sous un seul onglet. */
-const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['temperature', 'Température'], ['clouds', 'Nuages'], ['wind', 'Vent'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
+const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['temperature', 'Température'], ['clouds', 'Nuages'], ['aurora', 'Aurores'], ['wind', 'Vent'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
   ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces']]], ['smoke', 'Feux et fumée'], ['birds', 'Oiseaux']];
 const tabOf = (name) => TABS.find(([tab, , kinds]) => tab === name || kinds?.some(([kind]) => kind === name))[0];
 const lastKind = { neige: 'snowfall', fleuve: 'current' }; // un onglet rouvre la dernière sorte choisie
@@ -147,6 +148,16 @@ const FORECASTS = {
     say: (value, found, home) => tr(home ? 'Prévu à Baie-Saint-Paul : {sky}.' : 'Prévu au point choisi : {sky}.', { sky: tr(CLOUD_LEVELS.findLast(([from]) => Math.max(0, found) >= from)[1]) }),
     missing: () => tr('Prévision des nuages indisponible pour le moment.'), failing: () => tr('Prévision des nuages injoignable.'),
     loading: () => tr('Chargement des nuages…'), hint: () => tr('Part du ciel couverte de nuages. Touche la carte pour la lire à un autre endroit.'),
+  },
+  aurora: {
+    line: createAurora(redraw('aurora')), point: HOME, box: AURORA.box, size: [260, 360], scale: AURORA.scale, marks: AURORA.marks, unit: AURORA.unit, plain: true, single: true,
+    colors: auroraColors, at: auroraAt, text: (value) => `${number(Math.round(value))} %`,
+    label: (when) => (when ? tr('Carte des aurores, {when}', { when }) : tr('Carte sans prévision des aurores')),
+    say: (value, found, home) => tr(home ? 'Chances d’aurores à Baie-Saint-Paul : {v}.' : 'Chances d’aurores au point choisi : {v}.', { v: value }),
+    about: (run, now, t) => (sunAltitude(t, FORECASTS.aurora.point) < DARK ? tr('Prévision de la NOAA') : tr('Le ciel n’y sera pas assez noir à cette heure-là.')),
+    missing: () => tr('Carte des aurores indisponible pour le moment.'), failing: () => tr('Carte des aurores injoignable.'),
+    loading: () => tr('Chargement des aurores…'),
+    hint: () => tr('Chances de voir une aurore dans l’heure qui vient, si le ciel est noir et dégagé. Une aurore forte se voit aussi de plus loin, bas vers le nord. Touche la carte pour lire un autre endroit.'),
   },
   // Un total, et non une heure : ce qui tombera d'ici là.
   snowfall: {
@@ -573,7 +584,7 @@ function update() {
   const onRoads = mode === 'roads';
   const onSpots = mode === 'ski' || mode === 'outages' || mode === 'quakes'; // des repères à toucher, sans heure à choisir
   ui.birds.hidden = mode !== 'birds';
-  ui.controls.hidden = onRoads || onSpots || mode === 'snow'; // une seule heure : ni curseur ni animation
+  ui.controls.hidden = onRoads || onSpots || mode === 'snow' || FORECASTS[mode]?.single; // une seule heure : ni curseur ni animation
   ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
   ui.button.hidden = ui.controls.hidden;
   ui.keys.hidden = !onRoads;

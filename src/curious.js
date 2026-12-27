@@ -1,6 +1,8 @@
 // Pour les curieux et ciel ce soir : aurores boréales, nuages, planètes et comparaison des modèles. Lu pour tous les visiteurs, gardé en mémoire.
 // Records et neige au sol : lus par le navigateur (public/climate.js), car ce serveur ne peut pas joindre api.weather.gc.ca.
+import { DARK, sunAltitude } from '../public/aurora.js';
 import { HOME } from '../public/map.js';
+export { sunAltitude };
 import { MODELS } from './models.js';
 import { cloudHours, nightAt, planetsOf } from './night.js';
 import { download } from './rivers.js';
@@ -20,16 +22,6 @@ export function parseKp(text) {
   return list;
 }
 const rad = (degrees) => degrees * Math.PI / 180;
-/** Hauteur du soleil en degrés, à une fraction de degré près. */
-export function sunAltitude(t, [lon, lat] = HOME) {
-  const days = (t - 946728000) / DAY;
-  const mean = rad(357.529 + 0.98560028 * days);
-  const along = rad(280.459 + 0.98564736 * days + 1.915 * Math.sin(mean) + 0.02 * Math.sin(2 * mean));
-  const tilt = rad(23.439);
-  const hour = rad(280.46062 + 360.98564737 * days + lon) - Math.atan2(Math.cos(tilt) * Math.sin(along), Math.cos(along));
-  const rise = Math.asin(Math.sin(tilt) * Math.sin(along));
-  return Math.asin(Math.sin(rad(lat)) * Math.sin(rise) + Math.cos(rad(lat)) * Math.cos(rise) * Math.cos(hour)) * 180 / Math.PI;
-}
 // Latitude comptée depuis le pôle magnétique (dipôle de 2025) : les aurores suivent celle-là, pas la latitude des cartes.
 const MAGNETIC = Math.asin(Math.sin(rad(HOME[1])) * Math.sin(rad(80.8)) + Math.cos(rad(HOME[1])) * Math.cos(rad(80.8)) * Math.cos(rad(HOME[0] + 72.8))) * 180 / Math.PI;
 // Bord sud de l'ovale selon la NOAA : 66,5 degrés à Kp 0, environ 2 degrés plus bas par point. Au nord, une aurore se voit encore à quelques degrés de là.
@@ -38,7 +30,6 @@ const SEEN_FROM = 3; // prudent : une aurore faible ne se voit pas de plus loin
 export const KP_NEEDED = Math.ceil((66.5 - SEEN_FROM - MAGNETIC) / 2.05);
 /** « high » : haut dans le ciel ; « low » : bas vers le nord ; « none » : peu probables. */
 export const chanceOf = (kp) => (MAGNETIC >= edge(kp) ? 'high' : MAGNETIC >= edge(kp) - SEEN_FROM ? 'low' : 'none');
-const DARK = -9; // degrés : assez noir pour une aurore
 const dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', dateStyle: 'short' });
 /** Le meilleur moment de chacune des trois prochaines nuits. */
 export function nightsOf(list, now) {

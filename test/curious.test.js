@@ -7,6 +7,8 @@ import { cheapest, energyFeatures, nearestFast, parseEnergy, routeTo } from '../
 import { HOME } from '../public/map.js';
 import { nearestFlash, satelliteTimes } from '../public/satellite.js';
 import { createAppServer } from '../src/app.js';
+import { auroraAt, auroraColors, parseAuroraView } from '../public/aurora.js';
+import { createAurora, parseAurora } from '../src/aurora.js';
 import { KP_NEEDED, afternoons, chanceOf, createCurious, nightsOf, parseKp, parseTemps, sunAltitude } from '../src/curious.js';
 import { createEnergy, parseChargers, parseGas } from '../src/energy.js';
 
@@ -131,4 +133,22 @@ test('foudre : distance de l’éclair le plus proche, et six images au plus', (
 test('itinéraire : Plans chez Apple, Google Maps ailleurs, latitude en premier', () => {
   assert.equal(routeTo([-70.5, 47.44], 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)'), 'https://maps.apple.com/?daddr=47.44000,-70.50000');
   assert.equal(routeTo([-70.5, 47.44], 'Mozilla/5.0 (Linux; Android 15)'), 'https://www.google.com/maps/dir/?api=1&destination=47.44000%2C-70.50000');
+});
+
+test('carte des aurores : chaque degré à sa place, et rien d’inventé', async () => {
+  const world = (skip) => JSON.stringify({ 'Forecast Time': '2026-12-27T14:34:00Z', coordinates: Array.from({ length: 360 * 181 }, (_, i) => [Math.floor(i / 181), i % 181 - 90, i % 181 - 90 === 50 && Math.floor(i / 181) === 290 ? 40 : 0]).filter(([lon]) => lon !== skip) });
+  const { t, grid } = parseAuroraView(JSON.stringify(parseAurora(world())));
+  assert.equal(auroraAt(grid, -70, 50), 40);
+  assert.equal(auroraAt(grid, -70.5, 50), 20);
+  assert.equal(auroraAt(grid, ...HOME), 0);
+  assert.equal(auroraColors(grid, 4, 4).length, 64);
+  assert.throws(() => parseAurora(world(290)));
+  assert.throws(() => parseAurora('{}'));
+  let now = t;
+  const aurora = createAurora({ clock: () => now, log: { error() {} }, fetcher: async () => new Response(world(), { headers: { 'content-type': 'application/json' } }) });
+  assert.equal(aurora.view(), null);
+  assert.ok(await aurora.refresh());
+  assert.equal(aurora.view().t, t);
+  now += 3600; // trop vieille : inconnue, et non zéro
+  assert.equal(aurora.view(), null);
 });
