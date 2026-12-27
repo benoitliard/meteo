@@ -415,8 +415,14 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 /* Grand écran : deux colonnes. L'ordre de lecture reste celui du téléphone. */
 @media (min-width: 1000px) {
   main, #tabs, #river-alerts { max-width: 1120px; }
-  #weather, #fleuve { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  :is(#weather, #fleuve) > :not(.side) { grid-column: 1 / -1; }
+  #fleuve { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  #fleuve > :not(.side) { grid-column: 1 / -1; }
+  /* Mesures d'un côté, prévisions de l'autre. Chaque colonne avance seule ; le HTML garde l'ordre du téléphone. */
+  #weather { display: flow-root; }
+  #weather > * { margin-bottom: 16px; }
+  #weather > .side { width: calc(50% - 8px); }
+  #weather > .start { float: left; float: inline-start; clear: left; clear: inline-start; }
+  #weather > .end { float: right; float: inline-end; clear: right; clear: inline-end; }
   .side, #forecast, #stations, #tide-stations, #cameras { gap: 16px; }
   #stations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .days summary { grid-template-columns: 96px 24px minmax(0, 1fr) 40px 40px; gap: 12px; }
