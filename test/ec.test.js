@@ -23,7 +23,7 @@ test('la CSP ne permet que les sources prévues', async () => {
   app.close();
   const csp = response.headers.get('content-security-policy');
   assert.match(csp, /^default-src 'self';/);
-  assert.deepEqual(csp.match(/https?:[^ ;]+/g).filter((source) => !source.endsWith('.weather.gc.ca')), ['https://www.quebec511.info']);
+  assert.deepEqual(csp.match(/https?:[^ ;]+/g).filter((source) => !source.endsWith('.weather.gc.ca')), ['https://www.earthquakescanada.nrcan.gc.ca', 'https://www.quebec511.info']);
   assert.match(csp, /; media-src https:\/\/www\.quebec511\.info;/); // la vidéo des caméras, et rien d'autre de ce site
   assert.doesNotMatch(csp, /unsafe|\*/);
 });

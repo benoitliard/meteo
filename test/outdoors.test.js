@@ -13,6 +13,7 @@ import { COLS, ROWS } from '../public/wind.js';
 import { createBans, parseBans } from '../src/bans.js';
 import { rainfalls } from '../src/curious.js';
 import { nightAt, planetsOf } from '../src/night.js';
+import { currentQuakes, nearHome, parseQuakes } from '../public/quakes.js';
 import { VERSION_URL, createOutages, parseOutages, parseVersion } from '../src/outages.js';
 import { SITES, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
 
@@ -199,4 +200,23 @@ test('pannes : une liste illisible ou vieille ne devient jamais « aucune panne 
   now = NOW + 3700;
   assert.equal(outages.view(), null);
   assert.equal(currentOutages({ t: NOW, list: [] }, now), null);
+});
+
+// Lignes réelles de Séismes Canada.
+const TREMORS = [
+  'ca2026zcza|2026-12-20T12:38:58.000Z|47.7365|-70.111|10.38|MwN|1.51|10 km NNE of La Malbaie, QC/10 km NNE de La Malbaie, QC',
+  'ca2026yxtc|2026-12-17T16:43:28.000Z|47.2771|-70.7472|0|MwN|1.38|Quarry blast, 19 km NNE of Saint-Ferréol-les-Neiges, QC/Dynamitage de carrière, 19 km NNE de Saint-Ferréol-les-Neiges, QC',
+  'ca2026nbel|2026-07-03T15:12:20.000Z|47.8091|-69.9619|16.18|MwN|2.66|6 km WSW of Saint-Siméon, QC, felt/6 km OSO de Saint-Siméon, QC, ressenti',
+  'ca2026gzzz|2026-04-09T16:49:00.000Z|47.508|-70.5643|0|MwN|1.22|Blast, 8 km NW of Baie-Saint-Paul, QC/Dynamitage, 8 km NO de Baie-Saint-Paul, QC',
+  'ca2026lqkn|2026-06-15T12:23:10.000Z|48.5321|-71.157|0.5|MwN|2.8|Mining event, Niobec Mine, QC, felt/Événement minier, Mine Niobec, QC, ressenti',
+];
+test('séismes : les dynamitages sont comptés à part', () => {
+  const data = parseQuakes(TREMORS.join('\n'), NOW);
+  assert.equal(data.list.length, 4); // Niobec : trop loin et trop vieux
+  const { recent, strongest, felt, blasts } = nearHome(data.list, NOW);
+  assert.deepEqual([recent.length, strongest.town, felt.town, blasts.map(({ town, km, away }) => [town, km, away])], [1, 'La Malbaie', 'Saint-Siméon', [['Saint-Ferréol-les-Neiges', 19, 26], ['Baie-Saint-Paul', 8, 9]]]);
+});
+test('séismes : une réponse vide, illisible ou vieille ne devient jamais « aucun séisme »', () => {
+  for (const body of ['', '#EventID|Time', '<html></html>']) assert.throws(() => parseQuakes(body, NOW));
+  assert.equal(currentQuakes({ t: NOW - 13 * 3600, list: [] }, NOW), null);
 });
