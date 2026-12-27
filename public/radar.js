@@ -927,7 +927,8 @@ const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'level
 const smokeLegend = () => el('div', {},
   el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'fire' }), tr('foyer vu par satellite')), el('li', {}, el('i', { class: 'ban open' }), tr('feux à ciel ouvert interdits')), el('li', {}, el('i', { class: 'ban access' }), tr('accès à la forêt interdit'))),
   scaleLegend({ ...SMOKE, hint: () => tr('Fumée des feux de forêt près du sol. Touche la carte pour lire un autre endroit. Les foyers datent de deux jours au plus, et les nuages en cachent.') }),
-  el('p', { class: 'when' }, tr('Ta municipalité peut avoir ses propres règles. Avant de faire un feu, vérifie :'), ' ', el('a', { href: 'https://sopfeu.qc.ca', rel: 'noopener' }, 'sopfeu.qc.ca')));
+  el('p', { class: 'when' }, tr('Ta municipalité peut avoir ses propres règles. Avant de faire un feu, vérifie :'), ' ', el('a', { href: 'https://sopfeu.qc.ca', rel: 'noopener' }, 'sopfeu.qc.ca')),
+  el('p', { class: 'when' }, tr('Selon la SOPFEU :'), ' ', el('a', { href: 'https://sopfeu.qc.ca/prevention/danger-incendie/', rel: 'noopener' }, tr('danger d’incendie')), ', ', el('a', { href: 'https://sopfeu.qc.ca/carte/', rel: 'noopener' }, tr('feux en cours')), '.'));
 
 function scaleLegend({ scale, marks, hint, unit = 'km/h' }) {
   const [from, top] = [scale[0][0], scale.at(-1)[0]];

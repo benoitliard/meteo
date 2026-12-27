@@ -16,6 +16,7 @@ test('lune : nouvelle aux éclipses de Soleil, pleine aux éclipses de Lune', ()
     assert.equal(moonAt(at(eclipse)).phase, 'Nouvelle lune');
   }
   assert.ok(Math.abs(moonAngle(at('2026-08-28T04:18:00Z')) - 180) < 0.6);
+  assert.ok(Math.abs(moonAt(at('2027-01-25T00:00:00Z')).dark - at('2027-02-06T15:56:00Z')) < 3600);
   assert.ok(Math.abs(moonAt(at('2026-08-15T00:00:00Z')).full - at('2026-08-28T04:18:00Z')) < 3600);
 });
 

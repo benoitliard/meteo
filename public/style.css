@@ -127,6 +127,8 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; paddin
 :is(#tiles, #sun, #wharf-tiles) dd { grid-column: 2; line-height: 1.25; }
 :is(#tiles, #sun, #wharf-tiles) dd b { font-size: 21px; }
 :is(#tiles, #sun, #wharf-tiles) dd span { display: block; min-height: 1.25em; font-size: 15px; color: var(--soft); }
+#tiles dd .icon { display: inline-block; width: 17px; height: 17px; margin: 0; margin-inline-end: 4px; vertical-align: -3px; color: var(--water); stroke-width: 2.6; }
+[dir=rtl] #tiles dd .icon { transform: scaleX(-1); }
 #sun div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* Claire du côté éclairé, dans les deux thèmes. */
 .moon circle { fill: #3a4652; stroke: var(--soft); }

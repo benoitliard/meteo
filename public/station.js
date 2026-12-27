@@ -53,12 +53,11 @@ function renderMeasures(data) {
   const { station, day, history } = data;
   const label = tr({ 24: '24 h', 48: '48 h', 168: '7 jours', 720: '30 jours' }[spanOf(history)]);
 
-  const trend = day.pressureTrend;
   $('tiles').replaceChildren(
     tile('wind', tr('Vent'), `${number(station.wind_kmh)} km/h`, [windName(station), tr('rafales {v}', { v: number(station.gust_kmh) })].filter(Boolean).join(', ')),
     tile('rain', tr('Pluie, 24 h'), `${number(day.rainTotal, 1)} mm`, tr('aujourd’hui {v}', { v: number(station.rain_day_mm, 1) })),
     tile('humidity', tr('Humidité'), `${number(station.humidity)} %`, tr('rosée {v}°', { v: number(station.dewpoint_c, 1) })),
-    tile('pressure', tr('Pression'), `${number(kpa(station.pressure_hpa), 1)} kPa`, trend === null ? '' : tr(trend > 1 ? 'en hausse' : trend < -1 ? 'en baisse' : 'stable')),
+    tile('pressure', tr('Pression'), `${number(kpa(station.pressure_hpa), 1)} kPa`, ...trendOf(day.pressureTrend)),
     tile('uv', tr('Indice UV'), number(station.uv), uvText(station.uv)),
     tile('lightning', tr('Foudre, 24 h'), number(day.strikeTotal), day.strikeTotal === null ? '' : tr(day.strikeTotal > 1 ? 'éclairs' : 'éclair')));
 
@@ -66,7 +65,14 @@ function renderMeasures(data) {
   if (!hovering || shownHours !== spanOf(history)) renderRecord(history, label);
 }
 
-const tile = (iconName, label, value, detail) => el('div', {}, icon(iconName), el('dt', {}, label), el('dd', {}, el('b', {}, value), el('span', {}, detail)));
+/** Flèche et tendance de la pression en 3 h, `change` en hPa. Moins de 1 hPa : stable. */
+function trendOf(change) {
+  if (change === null) return [''];
+  const [arrow, word] = change > 1 ? ['rising', 'en hausse'] : change < -1 ? ['falling', 'en baisse'] : ['steady', 'stable'];
+  return [icon(arrow), tr(word), ...(arrow === 'steady' ? [] : [el('br'), tr('{v} kPa en 3 h', { v: number(Math.abs(kpa(change)), 1) })])];
+}
+
+const tile = (iconName, label, value, ...detail) => el('div', {}, icon(iconName), el('dt', {}, label), el('dd', {}, el('b', {}, value), el('span', {}, ...detail)));
 /** wind_dir indique d'où vient le vent. */
 const windName = ({ wind_dir: from, wind_kmh: speed }) => (from === null || !speed ? '' : directionName(from));
 
@@ -163,7 +169,7 @@ function renderRecord(history, label) {
   const points = history.points.map((p) => ({ ...p, end: p.t + history.step, pressure: kpa(p.pressure), label: format(p.t) }));
   record = createRecord({ from: history.from, to: history.to, step: history.step, hours: span }, points, rainRows(history, span > 48, span > 24),
     tr('Pluie, total {period} : {v} mm', { period: label, v: number(history.stats.rainTotal, 1) }), (value) => { hovering = value; });
-  replace($('charts'), [record.card]); // garde les tableaux ouverts et le focus
+  replace($('charts'), [record.card, el('p', { class: 'when' }, tr('Une pression qui baisse annonce souvent du mauvais temps ; une pression qui monte, du beau temps.'))]); // garde les tableaux ouverts et le focus
   record.draw();
 }
 

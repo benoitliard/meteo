@@ -61,14 +61,17 @@ export function moonEvents(now, latitude, longitude) {
 const PHASES = ['Nouvelle lune', 'Premier croissant', 'Premier quartier', 'Gibbeuse croissante', 'Pleine lune', 'Gibbeuse décroissante', 'Dernier quartier', 'Dernier croissant'];
 const NEAR = 6; // degrés : environ une demi-journée autour de chaque phase principale
 
-/** { angle, lit : part éclairée de 0 à 1, phase, full : heure de la prochaine pleine lune } */
+/** { angle, lit : part éclairée de 0 à 1, phase, full et dark : heures de la prochaine pleine lune et de la prochaine nouvelle lune } */
 export function moonAt(t) {
   const angle = moonAngle(t);
   const quarter = Math.round(angle / 90);
   const phase = Math.abs(angle - quarter * 90) <= NEAR ? (quarter % 4) * 2 : Math.floor(angle / 90) * 2 + 1;
-  let full = t + (turn(180 - angle) / 360) * MONTH;
-  for (let i = 0; i < 6; i++) full += ((turn(180 - moonAngle(full) + 180) - 180) / 360) * MONTH;
-  return { angle, lit: (1 - Math.cos((angle * Math.PI) / 180)) / 2, phase: PHASES[phase], full };
+  const next = (target) => {
+    let when = t + (turn(target - angle) / 360) * MONTH;
+    for (let i = 0; i < 6; i++) when += ((turn(target - moonAngle(when) + 180) - 180) / 360) * MONTH;
+    return when;
+  };
+  return { angle, lit: (1 - Math.cos((angle * Math.PI) / 180)) / 2, phase: PHASES[phase], full: next(180), dark: next(0) };
 }
 
 /** Partie éclairée, vue du Québec : à droite quand la lune croît. Tracé dans une boîte de 24. */

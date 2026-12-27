@@ -60,13 +60,14 @@ function drawSun(now) {
   paint($('sun'), () => {
     const row = (glyph, label, value, ...details) => el('div', {}, glyph, el('dt', {}, label), el('dd', {}, el('b', {}, value), ...details.map((detail) => el('span', {}, ...[detail].flat()))));
     const moon = moonAt(now);
+    const phases = [['Pleine lune', 'pleine le {day}', moon.full], ['Nouvelle lune', 'nouvelle le {day}', moon.dark]].filter(([name]) => name !== moon.phase).sort((a, b) => a[2] - b[2]);
     const index = airNow(air.state.data, now);
     // La lune en dernier : c'est la tuile la plus longue, et la dernière prend toute la largeur sur téléphone.
     const rows = [
       row(icon('air'), tr('Qualité de l’air'), index === null ? (air.state.failing || air.state.data ? '–' : '…') : `~${index > 10 ? '10+' : index}`,
         ...(index === null ? [] : [tr(airRisk(index)), [`${tr('estimation')} `, el('a', { href: 'https://open-meteo.com/', rel: 'noopener' }, 'Open-Meteo')]])),
       row(el('svg', { class: 'icon moon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('circle', { cx: 12, cy: 12, r: 9.5 }), el('path', { d: moonPath(moon.angle) })),
-        tr('Lune'), `${number(moon.lit * 100)} %`, tr(moon.phase), ...(moon.phase === 'Pleine lune' ? [] : [tr('pleine le {day}', { day: monthDay(moon.full) })]),
+        tr('Lune'), `${number(moon.lit * 100)} %`, tr(moon.phase), ...phases.map(([, text, t]) => tr(text, { day: monthDay(t) })),
         ...moonEvents(now, ...PLACE).map(({ t, rises }) => tr(rises ? 'lever {when}' : 'coucher {when}', { when: whenText(t, now) }))),
     ];
     if (!sun) return rows;
