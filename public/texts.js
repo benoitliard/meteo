@@ -198,6 +198,8 @@ export const TEXTS = {
   'Touche le menu ⋯, puis ouvre la page dans Safari ou Chrome.': ['Tap the ⋯ menu, then open the page in Safari or Chrome.', 'Toca el menú ⋯ y abre la página en Safari o Chrome.'],
   Installer: ['Install', 'Instalar'],
   'Installer l’app': ['Install the app', 'Instalar la app'],
+  'Envoyer ces instructions': ['Send these instructions', 'Enviar estas instrucciones'],
+  'Dans Facebook, Messenger ou Instagram, touche d’abord le menu ⋯, puis ouvre la page dans Safari ou Chrome.': ['In Facebook, Messenger or Instagram, first tap the ⋯ menu, then open the page in Safari or Chrome.', 'En Facebook, Messenger o Instagram, toca primero el menú ⋯ y abre la página en Safari o Chrome.'],
   'Sur iPhone ou iPad': ['On iPhone or iPad', 'En iPhone o iPad'],
   'Sur Android': ['On Android', 'En Android'],
   'Ouvre cette page dans Safari.': ['Open this page in Safari.', 'Abre esta página en Safari.'],

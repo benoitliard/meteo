@@ -142,10 +142,12 @@ export function createAppServer(config, store, log = console, push = null, forec
       return res.end(image);
     }
 
-    const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    const installing = url.pathname === '/installer'; // adresse à envoyer : la même app, ouverte sur les étapes d'installation
+    const name = url.pathname === '/' || installing ? 'index.html' : url.pathname.slice(1);
     if (!['GET', 'HEAD'].includes(req.method) || !files.has(name)) return json(res, 404, { error: 'Introuvable.' });
     let content = readFileSync(join(PUBLIC, name));
     if (name === 'index.html') content = content.toString().replace('<meta name="version" content="">', `<meta name="version" content="${version}">`);
+    if (installing) content = content.replace(/(<meta property="og:title" content=")[^"]*/, '$1Installer Météo BSP sur ton téléphone').replace(/(<meta property="og:description" content=")[^"]*/, '$1Les étapes pour iPhone et Android. Gratuit, sans compte.');
     // Le navigateur vérifie chaque fichier, mais ne le télécharge de nouveau que s'il a changé.
     const tag = `"${createHash('sha256').update(content).digest('hex').slice(0, 16)}"`;
     const headers = { 'cache-control': 'no-cache', etag: tag };

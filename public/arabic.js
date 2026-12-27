@@ -191,6 +191,8 @@ export const ARABIC = {
   'Touche le menu ⋯, puis ouvre la page dans Safari ou Chrome.': 'اضغط على القائمة ⋯ ثم افتح الصفحة في Safari أو Chrome.',
   Installer: 'تثبيت',
   'Installer l’app': 'تثبيت التطبيق',
+  'Envoyer ces instructions': 'إرسال هذه التعليمات',
+  'Dans Facebook, Messenger ou Instagram, touche d’abord le menu ⋯, puis ouvre la page dans Safari ou Chrome.': 'في Facebook أو Messenger أو Instagram، اضغط أولًا على القائمة ⋯ ثم افتح الصفحة في Safari أو Chrome.',
   'Sur iPhone ou iPad': 'على iPhone أو iPad',
   'Sur Android': 'على Android',
   'Ouvre cette page dans Safari.': 'افتح هذه الصفحة في Safari.',

@@ -120,19 +120,32 @@ for (const id of ['install', 'invite-install']) $(id).addEventListener('click', 
 });
 
 // Le menu de partage du téléphone, sinon le lien copié.
-$('share').addEventListener('click', async () => {
-  const url = `${location.origin}${location.pathname}`;
-  const label = $('share-label');
-  try {
-    if (navigator.share) return await navigator.share({ title: document.title, url });
-    await navigator.clipboard.writeText(url);
-    label.textContent = tr('Lien copié');
-  } catch (error) {
-    if (error.name === 'AbortError') return; // menu fermé sans choisir
-    label.textContent = url; // à copier à la main
-  }
-  setTimeout(() => { label.textContent = tr('Partager l’app'); }, 5000);
-});
+function sharing(button, label, text, path) {
+  button.addEventListener('click', async () => {
+    const url = `${location.origin}${path}`;
+    try {
+      if (navigator.share) return await navigator.share({ title: document.title, url });
+      await navigator.clipboard.writeText(url);
+      label.textContent = tr('Lien copié');
+    } catch (error) {
+      if (error.name === 'AbortError') return; // menu fermé sans choisir
+      label.textContent = url; // à copier à la main
+    }
+    setTimeout(() => { label.textContent = tr(text); }, 5000);
+  });
+}
+sharing($('share'), $('share-label'), 'Partager l’app', '/');
+sharing($('send-install'), $('send-install').querySelector('span'), 'Envoyer ces instructions', '/installer');
+
+// Adresse envoyée par quelqu'un : le menu s'ouvre sur les étapes de ce téléphone. Fermé, l'adresse redevient celle de l'app.
+if (location.pathname === '/installer') {
+  const [apple, android] = $('how-install').querySelectorAll('details');
+  const phone = /iPhone|iPad/.test(navigator.userAgent) ? apple : /Android/.test(navigator.userAgent) ? android : null;
+  for (const one of [apple, android]) one.open = !phone || one === phone;
+  try { $('about').showPopover(); } catch { /* sans popover, le menu est déjà dans la page */ }
+  $('how-install').scrollIntoView({ block: 'nearest' });
+  $('about').addEventListener('toggle', (event) => { if (event.newState === 'closed') history.replaceState(null, '', `/${location.hash}`); });
+}
 
 // Une app gardée en arrière-plan, ou ouverte sur sa copie, a un ancien code. Elle se recharge si le serveur a une autre version.
 // Elle vérifie à l'ouverture, à chaque retour, au retour du réseau, puis chaque minute : au réveil, un téléphone est souvent

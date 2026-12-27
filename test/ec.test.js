@@ -28,6 +28,16 @@ test('la CSP ne permet que les sources prévues', async () => {
   assert.doesNotMatch(csp, /unsafe|\*/);
 });
 
+test('/installer ouvre l’app, avec son propre titre quand on l’envoie', async () => {
+  const app = createAppServer({}, {}).listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  const [home, page] = await Promise.all(['/', '/installer'].map(async (path) => (await fetch(`http://127.0.0.1:${app.address().port}${path}`)).text()));
+  app.close();
+  assert.match(page, /og:title" content="Installer Météo BSP sur ton téléphone"/);
+  assert.match(page, /id="how-install"/);
+  assert.doesNotMatch(home, /content="Installer Météo BSP/);
+});
+
 test('regroupe jour et nuit, et garde les textes officiels', () => {
   const city = parseCity(fixture('ec-city.json'));
   assert.equal(city.issued, at('2026-12-24T10:00:00Z'));
