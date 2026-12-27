@@ -20,8 +20,8 @@ jobs:
 
   deploy:
     needs: test
-    # Inactif tant que la variable SERVER n'existe pas dans les réglages du dépôt.
-    if: github.ref == 'refs/heads/main' && vars.SERVER != ''
+    # Inactif tant que la variable DEPLOY n'existe pas dans les réglages du dépôt. Les adresses sont des secrets : les journaux sont publics.
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY != ''
     runs-on: ubuntu-24.04
     concurrency: deploy
     steps:
@@ -29,7 +29,7 @@ jobs:
       - name: Clé SSH
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          SERVER_HOST_KEY: ${{ secrets.SERVER_HOST_KEY }}
         run: |
           install -d -m 700 ~/.ssh
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
@@ -37,11 +37,11 @@ jobs:
       - run: deploy/deploy.sh
         env:
           SSH_KEY: ~/.ssh/deploy
-          SERVER: ${{ vars.SERVER }}
+          SERVER: ${{ secrets.SERVER }}
           APP_DOMAIN: ${{ vars.APP_DOMAIN }}
-          HUB_DOMAIN: ${{ vars.HUB_DOMAIN }}
-          REDIRECT_DOMAINS: ${{ vars.REDIRECT_DOMAINS }}
-          RIVERS_URL: ${{ vars.RIVERS_URL }}
+          HUB_DOMAIN: ${{ secrets.HUB_DOMAIN }}
+          REDIRECT_DOMAINS: ${{ secrets.REDIRECT_DOMAINS }}
+          RIVERS_URL: ${{ secrets.RIVERS_URL }}
           HUB_ID: ${{ secrets.HUB_ID }}
           LATITUDE: ${{ secrets.LATITUDE }}
           LONGITUDE: ${{ secrets.LONGITUDE }}
