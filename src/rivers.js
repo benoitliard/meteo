@@ -251,7 +251,7 @@ export function currentTier(readings, thresholds) {
 }
 
 /** Mesure d'environ 3 h avant la dernière, pour la tendance. */
-function earlier(readings, ts) {
+export function earlier(readings, ts) {
   const distance = (r) => Math.abs(r.t - (ts - 3 * 3600));
   return readings.filter((r) => r.t <= ts - 3600 && r.t >= ts - 6 * 3600).sort((a, b) => distance(a) - distance(b))[0] ?? null;
 }

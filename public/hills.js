@@ -4,6 +4,8 @@ import { kmBetween } from './energy.js';
 import { HOME } from './map.js';
 
 const HOUR = 3600;
+/** Page des caméras de la station : un lien seulement, les images sont à elle. */
+export const CAMERA_PAGES = { 'Mont Grand-Fonds': 'https://montgrandfonds.com/fr/webcam' };
 /** De la plus proche à la plus lointaine. */
 export const MOUNTAINS = [
   ['Le Massif de Charlevoix', -70.61, 47.28, 'https://www.lemassif.com/fr'], ['Mont Grand-Fonds', -70.103, 47.771, 'https://montgrandfonds.com/fr/'],

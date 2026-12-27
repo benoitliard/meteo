@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { overview, riverState } from '../public/alert.js';
+import { parseGaugeView } from '../public/gaugelist.js';
 import { createAppServer } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { openStore } from '../src/db.js';
+import { createProvincial, parseGauges } from '../src/provincial.js';
 import { CAMERAS, PAGE, createRivers, currentTier, measuredTime, parseStations, quebecTime, riversView } from '../src/rivers.js';
 
 const HTML = readFileSync(join(import.meta.dirname, 'fixtures', 'stations.html'), 'utf8');
@@ -262,4 +264,36 @@ test('une page mal formée ne bloque pas le processus', () => {
     parseStations(card + piece.repeat(1_000_000 / piece.length));
   }
   assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
+});
+
+const FEATURE = (station, extra = {}) => ({ properties: { station, etat: 'État normal', dern_valeur_niv: 48.15, dern_valeur_deb: 19.27, dern_date_prise_valeur_utc: '2026/12/27 13:30:00', ...extra } });
+const MEASURED = Date.parse('2026-12-27T13:30:00Z') / 1000;
+
+test('stations du Québec : heure universelle, état inconnu et station muette', () => {
+  const read = (...features) => parseGauges(JSON.stringify({ features }));
+  assert.deepEqual(read(FEATURE('051305'), FEATURE('999999')), [{ id: '051305', ts: MEASURED, level: 48.15, flow: 19.27, state: 'État normal' }]);
+  assert.equal(read(FEATURE('051502', { etat: 'Nouveau mot' }))[0].state, null); // jamais « normal » par défaut
+  assert.throws(() => read(FEATURE('051305', { dern_valeur_niv: null, dern_valeur_deb: null })));
+  assert.throws(() => read(FEATURE('051305', { dern_date_prise_valeur_utc: null })));
+});
+
+test('stations du Québec : la tendance vient des lectures gardées, à part de celles de la Ville', async () => {
+  const store = openStore(':memory:');
+  let [now, extra] = [MEASURED + 600, {}];
+  const quebec = createProvincial(store, { log: { error() {} }, clock: () => now, fetcher: async () => {
+    if (!extra) throw new Error('panne');
+    return new Response(JSON.stringify({ features: [FEATURE('051305', extra)] }), { headers: { 'content-type': 'application/json' } });
+  } });
+  assert.equal(quebec.view(), null);
+  await quebec.refresh();
+  assert.equal(quebec.view().stations[0].before, null);
+  now += 3 * 3600;
+  extra = { dern_valeur_niv: 48.4, dern_date_prise_valeur_utc: '2026/12/27 16:30:00' };
+  await quebec.refresh();
+  assert.deepEqual(parseGaugeView(JSON.stringify(quebec.view())).stations[0].before, { t: MEASURED, level: 48.15 });
+  extra = null; // panne : la dernière lecture reste, avec son heure
+  await quebec.refresh();
+  assert.equal(quebec.view().stations[0].level, 48.4);
+  assert.equal(store.rivers(), null);
+  store.close();
 });

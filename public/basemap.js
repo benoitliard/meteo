@@ -1,5 +1,6 @@
 // Carte MapLibre GL JS (https://maplibre.org, licence BSD-3-Clause : maplibre-LICENSE.txt), servie par ce site.
 // Rivage, lacs, rivières et limites : Natural Earth 1:10m (https://www.naturalearthdata.com), domaine public.
+// Rivage du Québec : adapté de Statistique Canada, limites des provinces de 2021, par scripts/land.py du projet meteosimple.
 import { BIRD_BOX } from './birds.js';
 import { iconPath } from './chart.js';
 import { ICE, SNOW } from './cover.js';
@@ -57,7 +58,7 @@ export function withSea({ features }) {
 /** Sans le rivage, la carte sert quand même. */
 async function readLand() {
   try {
-    const response = await fetch(new URL('land.json', import.meta.url));
+    const response = await fetch(new URL('land.json?v=2', import.meta.url));
     if (!response.ok) throw new Error(`réponse ${response.status}`);
     return withSea(await response.json());
   } catch (error) {

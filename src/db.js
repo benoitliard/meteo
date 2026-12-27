@@ -182,6 +182,10 @@ export function openStore(path) {
     savePage.run(JSON.stringify(stations));
     for (const { id, ts, level } of stations) if (ts !== null && level !== null) insertLevel.run(id, ts, level);
   });
+  /** Niveaux d'autres sources, sans toucher à la page de la Ville. */
+  const saveLevels = db.transaction((stations) => {
+    for (const { id, ts, level } of stations) if (level !== null) insertLevel.run(id, ts, level);
+  });
   function rivers() {
     const row = page.get();
     return row ? { stations: JSON.parse(row.stations) } : null;
@@ -248,7 +252,7 @@ export function openStore(path) {
     notified: (station) => readNotified.get(station) ?? { tier: 0, sentTier: 0, sentAt: 0 },
     setNotified: (station, { tier, sentTier, sentAt }) => writeNotified.run(station, tier, sentTier, sentAt),
     save, saveMany, current, history, lastDay, recentSky,
-    saveRivers, rivers, riverReadings, sourceResult, source, saveImage, imageInfo, image,
+    saveRivers, saveLevels, rivers, riverReadings, sourceResult, source, saveImage, imageInfo, image,
     close: () => db.close(),
   };
 }

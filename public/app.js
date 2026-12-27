@@ -3,7 +3,7 @@ const TABS = { '#meteo': 'weather', '#radar': 'radar', '#rivieres': 'rivers', '#
 // module -> [onglet, boîte où dire qu'il manque]
 const BLOCKS = {
   station: ['#meteo', 'station-state'], forecast: ['#meteo', 'forecast'], mountain: ['#meteo', 'mountain'], power: ['#meteo', 'power'], night: ['#meteo', 'night'], ski: ['#meteo', 'ski'], quakepanel: ['#meteo', 'quakes'], springpanel: ['#meteo', 'spring'], curious: ['#meteo', 'curious'], radar: ['#radar', 'radar-card'],
-  rivers: ['#rivieres', 'rivers-summary'], wharf: ['#fleuve', 'wharf'], tides: ['#fleuve', 'tide-stations'], water: ['#fleuve', 'current'], ice: ['#fleuve', 'ice'], marine: ['#fleuve', 'marine'],
+  rivers: ['#rivieres', 'rivers-summary'], gauges: ['#rivieres', 'gauges'], wharf: ['#fleuve', 'wharf'], tides: ['#fleuve', 'tide-stations'], water: ['#fleuve', 'current'], ice: ['#fleuve', 'ice'], marine: ['#fleuve', 'marine'],
 };
 const $ = (id) => document.getElementById(id);
 let tr = (text) => text; // sans le module de langue, l'app reste en français

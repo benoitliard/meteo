@@ -7,6 +7,7 @@ import { airState } from '../public/api.js';
 import { HOME } from '../public/map.js';
 import { cheapest, nearest, parseEnergy } from '../public/energy.js';
 import { bansAt } from '../public/fires.js';
+import { STATIONS } from '../public/gaugelist.js';
 import { ICE_LIFE, iceWords } from '../public/cover.js';
 import { parseHills } from '../public/hills.js';
 import { OLD_WATER, currentState } from '../public/current.js';
@@ -55,7 +56,7 @@ function townStation({ air, since, read }, now) {
   };
 }
 
-export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, curious = null, energy = null, ski = null, bans = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
+export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, curious = null, energy = null, ski = null, bans = null, provincial = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
   function weather() {
     const now = clock();
     const station = store.current();
@@ -139,8 +140,23 @@ export function createMcp({ config, store, forecast = null, roads = null, models
           notes: s.notes,
         };
       }),
-      sources: 'Ville de Baie-Saint-Paul',
+      ailleurs_dans_charlevoix: provincialRivers(now),
+      sources: 'Ville de Baie-Saint-Paul ; Vigilance, Sécurité publique du Québec',
     };
+  }
+
+  function provincialRivers(now) {
+    const view = provincial?.view();
+    return !view ? unknown('aucune lecture des stations du Québec') : Object.entries(STATIONS).map(([id, { name, note }]) => {
+      const one = view.stations.find((station) => station.id === id);
+      const head = { nom: name, ...(note ? { note } : {}) };
+      if (!one) return { ...head, ...unknown('aucune mesure publiée') };
+      const late = now - one.ts > LATE_LEVEL;
+      return {
+        ...head, etat_officiel: late ? 'inconnu' : one.state ?? 'inconnu', debit_m3_s: one.flow, niveau_m: one.level, mesure_a: when(one.ts), il_y_a_min: minutes(one.ts, now),
+        ...(late ? { attention: 'ancienne mesure' } : {}), changement_m: one.before && one.level !== null ? { ecart: round(one.level - one.before.level, 2), depuis: when(one.before.t) } : null,
+      };
+    });
   }
 
   function river() {
@@ -257,7 +273,7 @@ export function createMcp({ config, store, forecast = null, roads = null, models
     ['meteo_actuelle', 'Météo en ce moment', 'Mesures en ce moment à Baie-Saint-Paul : température, vent, pluie et pression au centre, vent au quai, trois stations en montagne, et bilan des 24 dernières heures.', weather],
     ['previsions', 'Prévisions', 'Prévisions officielles pour Baie-Saint-Paul : 24 prochaines heures, 7 prochains jours, quantités de pluie et de neige, lever et coucher du soleil, qualité de l’air. Pour les avis de tempête, utilise avis_officiels.', outlook],
     ['avis_officiels', 'Avis officiels', 'Avis météo d’Environnement Canada en vigueur à Baie-Saint-Paul : tempête, verglas, vent, pluie, froid.', warnings],
-    ['rivieres', 'Rivières', 'Niveau des rivières (Bras Nord-Ouest, des Mares, du Gouffre) et du fleuve au quai, seuils d’alerte de la Ville et tendance. Pour le risque d’inondation.', rivers],
+    ['rivieres', 'Rivières', 'Niveau des rivières (Bras Nord-Ouest, des Mares, du Gouffre) et du fleuve au quai, seuils d’alerte de la Ville et tendance. Aussi la rivière du Gouffre à Saint-Urbain, en amont, et la rivière Malbaie à Clermont. Pour le risque d’inondation.', rivers],
     ['fleuve', 'Fleuve', 'Fleuve Saint-Laurent devant Baie-Saint-Paul : marées des 48 prochaines heures, courant, température de l’eau, glaces et vent au quai.', river],
     ['routes', 'Routes', 'État des routes de Charlevoix selon Québec 511 : chaussée, visibilité, fermetures, avertissements et travaux.', roadState,
       z.object({ route: z.string().regex(/^\d{1,3}$/).optional().describe('Numéro de la route, par exemple 138, 362 ou 381. Sans lui : toutes les routes.') })],

@@ -1,16 +1,23 @@
-// Aucun appel réseau : réponses du Service hydrographique du Canada enregistrées le 24 décembre 2026.
+// Aucun appel réseau. Marées inventées, dans le format du Service hydrographique du Canada : ses données ne sont pas copiées ici.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { dayWord, heightAt, tideState } from '../public/tide.js';
 import { openStore } from '../src/db.js';
 import { TIDE_STATIONS, classify, createTides, parseSeries, tidesView } from '../src/tides.js';
 
-const DATA = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'tides.json'), 'utf8'));
 const at = (iso) => Date.parse(iso) / 1000;
 const NOW = at('2026-12-24T13:00:00Z');
 const HOUR = 3600;
+const START = at('2026-12-24T00:00:00Z');
+const HALF = 6.2 * HOUR; // de la basse mer à la pleine mer
+const event = (t, value) => ({ eventDate: new Date(t * 1000).toISOString().replace('.000', ''), value: Math.round(value * 1000) / 1000 });
+/** Vague régulière de 1 à 6 m ; `low` : heure d'une basse mer. */
+function wave(low) {
+  const height = (t) => 3.5 - 2.5 * Math.cos((Math.PI * (t - low)) / HALF);
+  const every = (count, more = 0) => Array.from({ length: count }, (_, i) => event(START + i * 900, height(START + i * 900) + more));
+  return { wlp: every(193), hilo: Array.from({ length: 8 }, (_, i) => event(low + (i - 2) * HALF, i % 2 ? 6 : 1)), wlo: every(53, 0.25) };
+}
+const DATA = { cap: wave(at('2026-12-24T15:00:00Z')), joseph: wave(at('2026-12-24T14:50:00Z')) };
 
 function setup() {
   const state = { now: NOW, down: () => false };
@@ -21,7 +28,7 @@ function setup() {
     const station = pathname.includes(TIDE_STATIONS[0].api) ? 'cap' : 'joseph';
     const series = searchParams.get('time-series-code').replace('wlp-hilo', 'hilo');
     if (state.down(series)) return new Response('', { status: 503 });
-    return new Response(JSON.stringify(DATA[`${station}-${series}`]), { headers: { 'content-type': 'application/json' } });
+    return new Response(JSON.stringify(DATA[station][series]), { headers: { 'content-type': 'application/json' } });
   };
   const store = openStore(':memory:');
   const tides = createTides(store, { fetcher, log: { error() {} }, clock: () => state.now });
@@ -46,8 +53,8 @@ test('trouve le sens, la prochaine pleine mer et la prochaine basse mer', async 
   const falling = tideState(view()[0], NOW);
   assert.equal(falling.rising, false);
   assert.deepEqual(falling.next.map(({ t, v, high }) => [t, v, high]), [
-    [at('2026-12-24T14:49:00Z'), 0.856, false], [at('2026-12-24T21:05:00Z'), 6.712, true]]);
-  assert.equal(tideState(view()[0], at('2026-12-24T15:00:00Z')).rising, true);
+    [at('2026-12-24T15:00:00Z'), 1, false], [at('2026-12-24T21:12:00Z'), 6, true]]);
+  assert.equal(tideState(view()[0], at('2026-12-24T15:15:00Z')).rising, true);
 });
 
 test("calcule l'écart entre la mesure et la prédiction de la même heure", async () => {
@@ -55,7 +62,7 @@ test("calcule l'écart entre la mesure et la prédiction de la même heure", asy
   await tides.refresh();
   const { measure } = tideState(view()[1], NOW + 300);
   assert.equal(measure.t, NOW);
-  assert.equal(Math.round(measure.gap * 1000), 274); // 2,046 m mesurés, 1,772 m prédits
+  assert.equal(Math.round(measure.gap * 1000), 250); // mesure inventée 25 cm au-dessus de la prédiction
   assert.equal(measure.old, false);
   assert.equal(tideState(view()[1], NOW + HOUR).measure.old, true);
 });
@@ -70,7 +77,7 @@ test('garde les prédictions pendant une panne, sans arrêter les autres lecture
   state.now += 12 * HOUR;
   await tides.refresh();
   assert.equal(view()[0].failing, true);
-  assert.equal(tideState(view()[0], state.now).rising, false); // 01:00 UTC, avant la basse mer de 03:36
+  assert.equal(tideState(view()[0], state.now).rising, false); // 01:00 UTC, avant la basse mer de 03:24
 });
 
 test('sans donnée, ne dit rien plutôt que de deviner', async () => {

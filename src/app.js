@@ -26,7 +26,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null, ski = null, bans = null, outages = null, aurora = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null, ski = null, bans = null, outages = null, aurora = null, provincial = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -87,6 +87,10 @@ export function createAppServer(config, store, log = console, push = null, forec
     if (route === 'GET /api/aurora') {
       const view = aurora?.view();
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune carte des aurores pour le moment.' });
+    }
+    if (route === 'GET /api/gauges') {
+      const view = provincial?.view();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune station du Québec pour le moment.' });
     }
     if (route === 'GET /api/outages') {
       const view = outages?.view();

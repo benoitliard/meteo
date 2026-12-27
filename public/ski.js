@@ -2,7 +2,7 @@
 import { createView, paint, trouble, waiting, warmer } from './block.js';
 import { el, icon } from './chart.js';
 import { number, whenText } from './format.js';
-import { COVERS, isSkiSeason, parseHills } from './hills.js';
+import { CAMERA_PAGES, COVERS, isSkiSeason, parseHills } from './hills.js';
 import { tr } from './lang.js';
 import { openSheet } from './roadpanel.js';
 import { createSource, get } from './source.js';
@@ -28,7 +28,8 @@ function row({ name, away, url, temp, wind, soon, later, runs }, now) {
     el('ul', { class: 'facts' }, el('li', {}, el('span', {}, el('a', { class: 'out', href: url, rel: 'noopener' }, el('strong', { lang: 'fr' }, name), icon('out')), ' ', el('small', { class: 'when' }, tr('à {km} km', { km: number(away) }))), ' ', el('b', {}, weather || '–'))),
     el('p', {}, snow ? tr('Neige à venir : {snow}', { snow }) : tr('Neige à venir inconnue')),
     ...(runs ? [el('p', {}, tr('Pistes ouvertes : {open} sur {total}, lu {when}', { open: number(runs.open), total: number(runs.total), when: whenText(runs.t, now) }))] : []),
-    ...(state ? [el('p', {}, tr('Selon la station : {state}', { state }))] : []));
+    ...(state ? [el('p', {}, tr('Selon la station : {state}', { state }))] : []),
+    ...(CAMERA_PAGES[name] ? [el('p', {}, el('a', { href: CAMERA_PAGES[name], rel: 'noopener' }, tr('Voir les caméras en direct')))] : []));
 }
 export const hillList = (hills, now) => el('ul', { class: 'roads' }, ...hills.map((one) => row(one, now)));
 export const openHills = (hills, keys) => openSheet(tr('Ski'), keys.flatMap((key) => { const one = hills[key.split(' ')[1]]; return one ? [row(one, Date.now() / 1000)] : []; }));

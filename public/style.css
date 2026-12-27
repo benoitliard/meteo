@@ -241,6 +241,8 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 .thresholds dd { font-weight: 700; white-space: nowrap; }
 .thresholds .passed { color: var(--danger); }
 .notes { margin-top: 8px; }
+.gauges { display: grid; gap: 12px; margin-bottom: 12px; }
+#gauges .station { padding: 18px var(--side); border: 0; }
 #cameras { display: grid; gap: 12px; }
 #cameras figure { padding-top: 0; }
 #cameras .picture { margin-inline: calc(-1 * var(--side)); }
@@ -421,7 +423,7 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
   :is(#tiles, #sun, #wharf-tiles) { grid-template-columns: repeat(3, 1fr); }
   #sun div:last-child:nth-child(odd) { grid-column: auto; }
   #wharf-tiles { grid-template-columns: repeat(4, auto); }
-  #cameras { grid-template-columns: 1fr 1fr; }
+  :is(#cameras, .gauges) { grid-template-columns: 1fr 1fr; }
 }
 /* Grand écran : deux colonnes. L'ordre de lecture reste celui du téléphone. */
 @media (min-width: 1000px) {
