@@ -6,12 +6,14 @@ import { ICE } from '../public/cover.js';
 import { bansAt, nearestFire, parseFires } from '../public/fires.js';
 import { MOUNTAINS, hillFeatures, isSkiSeason, parseHills } from '../public/hills.js';
 import { HOME } from '../public/map.js';
+import { currentOutages, customers, outagesNear } from '../public/outages.js';
 import { WATER, WAVES, packSea, seaAt } from '../public/sea.js';
 import { FINE, WIDE, addSnow, planSnow, snowParts, snowTimes } from '../public/snowfall.js';
 import { COLS, ROWS } from '../public/wind.js';
 import { createBans, parseBans } from '../src/bans.js';
 import { rainfalls } from '../src/curious.js';
 import { nightAt, planetsOf } from '../src/night.js';
+import { VERSION_URL, createOutages, parseOutages, parseVersion } from '../src/outages.js';
 import { SITES, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -162,4 +164,39 @@ test('neige à venir : le modèle fin d’abord, puis ce que le modèle mondial 
   assert.equal(planSnow(run, run - 40 * HOUR, NOW).wide, null);
   assert.throws(() => planSnow(run - 30 * HOUR, run, NOW));
   assert.ok(WIDE.reach > FINE.reach);
+});
+
+// Lignes réelles d'Hydro-Québec, le 26 décembre 2026. Les codes « N » et « 99 » ne sont pas documentés.
+const OUTAGES = [
+  [2, '2026-12-24 15:25:39', '2026-12-27 12:15:00', 'P', '[-70.69132986910662, 46.75251819433738]', 'N', '', '', '7710', ''],
+  [4, '2026-12-26 09:36:32', '', 'P', '[-70.52, 47.45]', 'L', '1', '11', '2261', ''],
+  [35, '2026-12-26 09:50:00', '2026-12-27 00:00:00', 'P', '[-70.45, 47.40]', 'R', '5', '99', '1149', ''],
+];
+test('pannes : heures du Québec, codes inconnus laissés inconnus', () => {
+  assert.equal(parseVersion('"20261226100000"').t, NOW);
+  assert.equal(parseVersion('"20260726100000"').t, at('2026-07-26T14:00:00Z'));
+  assert.throws(() => parseVersion('"erreur"'));
+  const list = parseOutages(JSON.stringify({ pannes: OUTAGES }));
+  assert.deepEqual(list.map(({ clients, until, state, cause }) => [clients, until, state, cause]), [
+    [2, at('2026-12-27T17:15:00Z'), null, null], [4, null, 'équipe au travail', 'bris d’équipement'], [35, at('2026-12-27T05:00:00Z'), 'équipe en route', null]]);
+  const near = outagesNear(list, HOME);
+  assert.deepEqual([near.map(({ key }) => key), customers(near)], [[1, 2], 39]);
+});
+test('pannes : une liste illisible ou vieille ne devient jamais « aucune panne »', async () => {
+  assert.throws(() => parseOutages('{}'));
+  assert.throws(() => parseOutages(JSON.stringify({ pannes: [['?'], ['?']] })));
+  assert.deepEqual(parseOutages('{"pannes":[]}'), []);
+  let now = NOW + 300;
+  let broken = false;
+  const fetcher = async (url) => (broken ? new Response('', { status: 503 }) : Response.json(url === VERSION_URL ? '20261226100000' : { pannes: OUTAGES }));
+  const outages = createOutages({ fetcher, log: quiet, clock: () => now });
+  assert.equal(outages.view(), null);
+  await outages.refresh();
+  assert.equal(outages.view().list.length, 3);
+  broken = true;
+  await outages.refresh();
+  assert.equal(outages.view().t, NOW);
+  now = NOW + 3700;
+  assert.equal(outages.view(), null);
+  assert.equal(currentOutages({ t: NOW, list: [] }, now), null);
 });

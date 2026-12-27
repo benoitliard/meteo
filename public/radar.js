@@ -15,6 +15,8 @@ import { hillFeatures, isSkiSeason } from './hills.js';
 import { locale, shown as fit, tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
+import { currentOutages, customers, outageFeatures, outagesNear } from './outages.js';
+import { createOutages, nearText, openOutages, outageList, siteLink } from './power.js';
 import { openRoad, openSheet, roadsLegend, roadsList, summary } from './roadpanel.js';
 import { ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
 import { SATELLITE_BOX } from './satellite.js';
@@ -46,7 +48,7 @@ let plan = { seen: [], next: null }; // heures observées, puis extrapolation { 
 const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou « roads », « ski », ou une clé de FORECASTS
 /** Onglets, dans l'ordre de Météo simple. Le troisième élément : les couches réunies sous un seul onglet. */
-const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['temperature', 'Température'], ['clouds', 'Nuages'], ['wind', 'Vent'], ['ski', 'Ski'], ['roads', 'Circulation'],
+const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['temperature', 'Température'], ['clouds', 'Nuages'], ['wind', 'Vent'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'],
   ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces']]], ['smoke', 'Feux et fumée'], ['birds', 'Oiseaux']];
 const tabOf = (name) => TABS.find(([tab, , kinds]) => tab === name || kinds?.some(([kind]) => kind === name))[0];
 const lastKind = { neige: 'snowfall', fleuve: 'current' }; // un onglet rouvre la dernière sorte choisie
@@ -67,6 +69,7 @@ const roads = createSource({ key: 'routes-v1', every: 2 * 60, load: get('api/roa
 const energy = createSource({ every: 30 * 60, load: get('api/energy', parseEnergy) });
 const isEnergy = () => mode === 'roads' && (over.gas || over.sites); // deux cases, une seule lecture
 const hills = createHills();
+const outages = createOutages();
 // Foyers : le navigateur lit Environnement Canada. Interdictions : notre serveur. Une panne laisse l'autre servir.
 const fires = createSource({ every: 30 * 60, timeout: 40, load: async (signal) => {
   const [body, oldest] = await Promise.all([FIRES_URL, OLDEST_URL].map((url) => get(url, String)(signal)));
@@ -238,7 +241,7 @@ const FORECASTS = {
 };
 for (const layer of Object.values(FORECASTS)) layer.home = layer.point;
 const line = () => FORECASTS[mode]?.line;
-const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); energy.setActive(visible && isEnergy()); hills.setActive(visible && mode === 'ski'); for (const source of [fires, bans]) source.setActive(visible && mode === 'smoke'); };
+const activate = () => { for (const [name, layer] of Object.entries(FORECASTS)) layer.line.source.setActive(visible && mode === name); roads.setActive(visible && mode === 'roads'); energy.setActive(visible && isEnergy()); hills.setActive(visible && mode === 'ski'); outages.setActive(visible && mode === 'outages'); for (const source of [fires, bans]) source.setActive(visible && mode === 'smoke'); };
 
 // Notre serveur garde les heures et les images déjà lues. Sinon, le navigateur lit Environnement Canada.
 const readRelay = get('api/radar', (text) => {
@@ -289,12 +292,13 @@ times.subscribe(() => { if (visible && !zoomFailed) matchZoom(); }); // un grand
 roads.subscribe(() => { if (visible && mode === 'roads') update(); });
 energy.subscribe(() => { if (visible && isEnergy()) update(); });
 hills.subscribe(() => { if (visible && mode === 'ski') update(); });
+outages.subscribe(() => { if (visible && mode === 'outages') update(); });
 for (const source of [fires, bans]) source.subscribe(() => { if (visible && mode === 'smoke') update(); });
 const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
 /** Un lien de l'app ouvre directement une couche. */
-const LINKS = { '#radar/glaces': 'ice', '#radar/ski': 'ski' };
+const LINKS = { '#radar/glaces': 'ice', '#radar/ski': 'ski', '#radar/pannes': 'outages' };
 let visible = false;
 export function show(value) {
   visible = value;
@@ -397,6 +401,7 @@ async function loadMap(container) {
       if (isEnergy()) { const keys = map.energyAt(point); if (keys.length) { openEnergy(energy.state.data, keys, tr(keys.every((key) => key.startsWith('gas')) ? 'Essence' : keys.every((key) => key.startsWith('sites')) ? 'Bornes' : 'Essence et bornes')); return; } }
       if (mode === 'roads') { openRoad(roadsNow(roads.state.data, seconds()), map.roadsAt(point), seconds()); return; }
       if (mode === 'ski') { if (hills.state.data?.hills) openHills(hills.state.data.hills, map.energyAt(point)); return; }
+      if (mode === 'outages') { const list = currentOutages(outages.state.data, seconds()); if (list) openOutages(list, map.outagesAt(point)); return; }
       if (mode === 'smoke') { const keys = map.firesAt(point); if (keys.length) { openFires(keys); return; } }
       if (!line() || FORECASTS[mode].photo) return;
       const layer = FORECASTS[mode];
@@ -559,9 +564,9 @@ function halt() {
 
 function update() {
   if (!ui) return;
-  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].legend ? FORECASTS[mode].legend() : FORECASTS[mode].photo ? photoLegend(FORECASTS[mode]) : FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : mode === 'ski' ? [ENERGY_LEGENDS.ski()] : ENERGY.filter(([key]) => over[key]).map(([key]) => ENERGY_LEGENDS[key]()))); }
+  if (ui.mode !== mode) { ui.mode = mode; ui.legend.replaceChildren(...(line() ? [FORECASTS[mode].legend ? FORECASTS[mode].legend() : FORECASTS[mode].photo ? photoLegend(FORECASTS[mode]) : FORECASTS[mode].levels ? levelLegend(FORECASTS[mode]) : scaleLegend(FORECASTS[mode])] : mode === 'radar' ? [radarLegend()] : mode === 'ski' || mode === 'outages' ? [ENERGY_LEGENDS[mode]()] : ENERGY.filter(([key]) => over[key]).map(([key]) => ENERGY_LEGENDS[key]()))); }
   const onRoads = mode === 'roads';
-  const onSpots = mode === 'ski'; // des repères à toucher, sans heure à choisir
+  const onSpots = mode === 'ski' || mode === 'outages'; // des repères à toucher, sans heure à choisir
   ui.birds.hidden = mode !== 'birds';
   ui.controls.hidden = onRoads || onSpots || mode === 'snow'; // une seule heure : ni curseur ni animation
   ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
@@ -569,8 +574,9 @@ function update() {
   ui.keys.hidden = !onRoads;
   ui.all.hidden = !onRoads && !onSpots;
   if (!onRoads) setRoads(null, null);
-  if (!onSpots && !isEnergy()) setEnergy(null, null);
   if (mode !== 'smoke') setFires(null, null);
+  if (mode !== 'outages') setOutages(null, null);
+  if (mode !== 'ski' && !isEnergy()) setEnergy(null, null);
   if (map) {
     ui.closer.disabled = map.map.getZoom() >= map.map.getMaxZoom() - 0.01;
     // La région entière est visible : la carte ne s'éloigne plus.
@@ -578,7 +584,7 @@ function update() {
     const [minWest, , maxEast] = boxOf(VIEWS.at(-1));
     ui.wider.disabled = east - west >= (maxEast - minWest) * 0.99;
   } else ui.closer.disabled = ui.wider.disabled = true;
-  if (onRoads) updateRoads(); else if (mode === 'ski') updateSki(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
+  if (onRoads) updateRoads(); else if (mode === 'ski') updateSki(); else if (mode === 'outages') updateOutages(); else if (line()) updateForecast(FORECASTS[mode]); else updateRadar();
 }
 
 function setBusy(busy, text) {
@@ -612,6 +618,12 @@ function setFires(key, data) {
   if (!map || (map.fires ?? null) === key) return;
   map.fires = key;
   map.setFires(data);
+}
+
+function setOutages(key, data) {
+  if (!map || (map.outages ?? null) === key) return;
+  map.outages = key;
+  map.setOutages(data);
 }
 
 /** Repères seuls : ni image, ni particules, ni point choisi. */
@@ -661,6 +673,27 @@ function updateSki() {
   });
   paint(ui.list, () => (list ? [hillList(list, now)] : []));
   ui.all.hidden = !list;
+  if (mapFailed) ui.all.open = true;
+  setBusy(!data && !failing && loading, tr('Chargement…'));
+}
+
+const LISTED = 20; // pannes en texte, les plus proches d'abord : une tempête en compte plus de mille
+function updateOutages() {
+  const now = seconds();
+  const { data, failing, loading } = outages.state;
+  const list = currentOutages(data, now);
+  clearLayers();
+  setOutages(list && `pannes ${data.t}`, list && outageFeatures(list));
+  const missing = !list && (failing || data);
+  ui.time.textContent = list ? tr(list.length > 1 ? '{n} pannes au Québec' : list.length ? '{n} panne au Québec' : 'Aucune panne signalée au Québec', { n: number(list.length) }) : missing ? '–' : '\u00a0';
+  setLabel(tr('Carte des pannes d’électricité'));
+  paint(ui.status, () => {
+    if (!list) return [missing ? trouble(outages, 'pannes', tr('Impossible de vérifier les pannes pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
+    return [el('p', { class: 'wind-now' }, nearText(list)),
+      el('p', { class: 'when' }, `${list.length ? `${tr('Clients sans courant au Québec : {n}.', { n: number(customers(list)) })} ` : ''}${tr('Liste faite {when}.', { when: whenText(data.t, now) })}`)];
+  });
+  paint(ui.list, () => (list?.length ? [outageList(outagesNear(list, HOME, Infinity).slice(0, LISTED), now)] : []));
+  ui.all.hidden = !list?.length;
   if (mapFailed) ui.all.open = true;
   setBusy(!data && !failing && loading, tr('Chargement…'));
 }
@@ -832,6 +865,9 @@ const photoLegend = ({ hint }) => el('div', {}, el('ul', { class: 'levels' }, el
 const ENERGY_LEGENDS = {
   gas: () => el('p', { class: 'when' }, tr('Ordinaire, en cents le litre, à 7 h ce jour-là : le prix a pu changer. Touche un prix pour les détails.')),
   ski: () => el('p', { class: 'when' }, tr('Chaque étiquette donne la neige prévue, en centimètres. Touche une montagne pour les détails. Les pistes ouvertes viennent du site des stations qui permettent la lecture automatique.')),
+  outages: () => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'outage' }), tr('panne : plus le point est gros, plus elle touche de clients'))),
+    el('p', { class: 'when' }, tr('Touche un point pour les détails. Chaque panne est placée à un seul point, au milieu du secteur touché. Certaines villes ont leur propre réseau, comme Saguenay ou Sherbrooke : leurs pannes peuvent manquer.')),
+    el('p', {}, siteLink())),
   sites: () => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'plug' }), tr('borne rapide')), el('li', {}, el('i', { class: 'plug slow' }), tr('borne de niveau 2'))),
     el('p', { class: 'when' }, tr('Bornes du Circuit électrique seulement. La carte ne dit pas si elles sont libres. Touche une borne pour les détails.'))),
 };

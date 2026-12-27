@@ -96,6 +96,10 @@ function style(land) {
     // Sous les noms, donc placées après eux : une borne ne cache jamais une ville.
     { id: 'chargers', type: 'symbol', source: 'energy', filter: only('charger'),
       layout: { 'icon-image': ['case', ['get', 'fast'], 'fast', 'slow'], 'icon-size': 0.72, 'icon-padding': 1, 'symbol-sort-key': ['get', 'order'] } },
+    // Sous les noms des villes. La plus petite passe par-dessus : une grande panne ne la cache pas. De loin, les points rapetissent : une tempête en compte plus de mille.
+    { id: 'outages', type: 'circle', source: 'outages', layout: { 'circle-sort-key': ['-', ['get', 'clients']] }, paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['interpolate', ['linear'], ['log10', ['max', 1, ['get', 'clients']]], 0, 2.5, 2, 4, 3, 7, 4.5, 14], 8, ['interpolate', ['linear'], ['log10', ['max', 1, ['get', 'clients']]], 0, 5, 2, 8, 3, 13, 4.5, 22], 11, ['interpolate', ['linear'], ['log10', ['max', 1, ['get', 'clients']]], 0, 8, 2, 12, 3, 17, 4.5, 28]],
+      'circle-color': '#e8590c', 'circle-opacity': 0.85, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 9, 2], 'circle-stroke-color': '#ffffff' } },
     { id: 'names', type: 'symbol', source: 'places', layout: {
       'text-field': ['get', 'name'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 15, 'symbol-sort-key': ['get', 'rank'],
       'text-variable-anchor': ['left', 'right', 'top', 'bottom', 'top-left', 'bottom-left', 'top-right', 'bottom-right'], 'text-radial-offset': 0.6, 'text-justify': 'auto',
@@ -124,6 +128,7 @@ function style(land) {
       waves: { type: 'image', coordinates: cornersOf(ICE.box) },
       water: { type: 'image', coordinates: cornersOf(ICE.box) },
       fires: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      outages: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       birds: { type: 'image', coordinates: cornersOf(BIRD_BOX) },
       satellite: { type: 'image', coordinates: cornersOf(boxOf(VIEWS.at(-1))) },
       energy: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -163,7 +168,7 @@ export async function createMap(container) {
   const repaint = () => { for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, photo && ['shore', 'border'].includes(id) ? '#ffffff' : css(name)); };
 
   // La souris montre ce qui se touche.
-  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers', 'hills', 'fires']) {
+  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers', 'hills', 'fires', 'outages']) {
     map.on('mousemove', id, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -208,6 +213,9 @@ export async function createMap(container) {
     /** Foyers et interdictions (fires.js). */
     setFires(data) { map.getSource('fires').setData(data ?? { type: 'FeatureCollection', features: [] }); },
     firesAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['fires'] }).map(({ properties }) => properties.key))],
+    /** Pannes d'électricité (outages.js). */
+    setOutages(data) { map.getSource('outages').setData(data ?? { type: 'FeatureCollection', features: [] }); },
+    outagesAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['outages'] }).map(({ properties }) => properties.key))],
     /** [ouest, sud, est, nord] visible */
     view: () => map.getBounds().toArray().flat(),
   };
