@@ -18,6 +18,8 @@ import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
 import { currentOutages, customers, outageFeatures, outagesNear } from './outages.js';
 import { currentQuakes, lately, nearHome, quakeFeatures } from './quakes.js';
+import { SIGNS, WEEKS, bestDays, isSpring, oneIn as signIn, signAt, signsAt } from './spring.js';
+import { daysText, signName } from './springpanel.js';
 import { createQuakes, openQuakes, quakeLink, quakeList, quakesNear } from './quakepanel.js';
 import { createOutages, nearText, openOutages, outageList, siteLink } from './power.js';
 import { openRoad, openSheet, roadsLegend, roadsList, summary } from './roadpanel.js';
@@ -28,7 +30,7 @@ import { createHills, hillList, hillNote, openHills, snowLabel } from './ski.js'
 import { FINE, SNOWFALL_SCALE, SOME } from './snowfall.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createAir, createAurora, createBirds, createCover, createFlow, createSatellite, createSea, createSnowfall, createWind } from './windmap.js';
+import { createAir, createAurora, createBirds, createCover, createFlow, createSatellite, createSea, createSnowfall, createSpring, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -52,7 +54,9 @@ const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou « roads », « ski », ou une clé de FORECASTS
 /** Onglets, dans l'ordre de Météo simple. Le troisième élément : les couches réunies sous un seul onglet. */
 const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['temperature', 'Température'], ['clouds', 'Nuages'], ['aurora', 'Aurores'], ['wind', 'Vent'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
-  ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces']]], ['smoke', 'Feux et fumée'], ['birds', 'Oiseaux']];
+  ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces']]], ['smoke', 'Feux et fumée'], ['spring', 'Printemps'], ['birds', 'Oiseaux']];
+/** Le ski et le printemps ont leur saison. */
+const inSeason = ([name]) => (name !== 'ski' || isSkiSeason(seconds())) && (name !== 'spring' || isSpring(new Date()));
 const tabOf = (name) => TABS.find(([tab, , kinds]) => tab === name || kinds?.some(([kind]) => kind === name))[0];
 const lastKind = { neige: 'snowfall', fleuve: 'current' }; // un onglet rouvre la dernière sorte choisie
 const ENERGY = [['gas', 'Prix de l’essence'], ['sites', 'Bornes de recharge']];
@@ -107,6 +111,8 @@ const sea = (name, spec) => ({
 const depth = (cm) => `${number(cm < 10 ? cm : Math.round(cm / 5) * 5)} cm`; // le modèle n'est pas plus précis
 let bird = birdOf(new Date());
 let birdPicked = false; // oiseau choisi par la personne
+let sign = SIGNS[0][0];
+let signPicked = false; // signe choisi par la personne
 const birdName = () => tr(BIRDS.find(([key]) => key === bird)[1]);
 const monthName = (month) => new Date(Date.UTC(2025, month, 15)).toLocaleDateString(locale, { timeZone: 'UTC', month: 'long' });
 /** « avril à mai, septembre à novembre » */
@@ -198,6 +204,24 @@ const FORECASTS = {
     missing: () => tr('Données sur les oiseaux indisponibles pour le moment.'), failing: () => tr('Données sur les oiseaux injoignables.'),
     loading: () => tr('Chargement des oiseaux…'),
     legend: () => birdLegend(),
+  },
+  // Même lecture que les oiseaux, de mars à juin.
+  spring: {
+    line: createSpring(redraw('spring'), sortSigns), point: HOME, box: BIRD_BOX, size: [288, 208], plain: true, slider: true,
+    key: () => sign, colors: ({ period, signs }, width, height) => birdColors(signs[sign].grids[WEEKS.indexOf(period)], width, height),
+    at: ({ period, signs }, ...place) => ({ share: signAt(signs[sign], period, ...place), best: bestDays(signs[sign], ...place) }),
+    when: (period) => daysText(daysOf(period)),
+    text: ({ share }) => (share !== null && signIn(share) ? tr('1 sur {n}', { n: number(signIn(share)) }) : '–'),
+    label: (when) => (when ? tr('Carte des signes du printemps, {when}', { when }) : tr('Carte sans données sur le printemps')),
+    say: (value, { share }, home) => {
+      const n = share !== null && signIn(share);
+      const text = share === null ? tr('trop peu de gens observent la nature ici pour le dire') : n ? tr('environ 1 observation de la nature sur {n}', { n: number(n) }) : tr('presque aucune observation');
+      return tr(home ? '{bird} près de Baie-Saint-Paul : {text}.' : '{bird} au point choisi : {text}.', { bird: signName(sign), text });
+    },
+    about: (run, now, t, { best }) => `${best ? `${tr('Meilleur moment ici : {when}.', { when: daysText(best) })} ` : ''}${tr('Moyenne de 2021 à 2026')}`,
+    missing: () => tr('Les signes du printemps ne se chargent pas.'), failing: () => tr('Les signes du printemps ne se chargent pas.'),
+    loading: () => tr('Chargement des signes du printemps…'),
+    legend: () => shareLegend(`${tr('Moyenne de 2021 à 2026, et non les observations d’aujourd’hui. La couleur montre la part de cette espèce parmi toutes les observations de la nature. Sans couleur : presque aucune, ou trop peu de gens pour le dire. Touche la carte pour lire un autre endroit.')} ${tr('Source : iNaturalist, publié par GBIF, données simplifiées, licence CC BY-NC 4.0.')}`),
   },
   current: {
     line: createFlow(redraw('current')), point: [...POINT].reverse(), box: FLOW_BOX, size: [1076, 990], colors: flowColors, scale: FLOW_SCALE, marks: [0, 4, 8, 12, 16],
@@ -313,7 +337,7 @@ const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
 /** Un lien de l'app ouvre directement une couche. */
-const LINKS = { '#radar/glaces': 'ice', '#radar/ski': 'ski', '#radar/pannes': 'outages', '#radar/seismes': 'quakes' };
+const LINKS = { '#radar/glaces': 'ice', '#radar/ski': 'ski', '#radar/pannes': 'outages', '#radar/seismes': 'quakes', '#radar/printemps': 'spring' };
 let visible = false;
 export function show(value) {
   visible = value;
@@ -334,6 +358,7 @@ function build() {
   const closer = zoomButton(-1, 'M5 12h14M12 5v14', 'Agrandir la carte');
   const wider = zoomButton(1, 'M5 12h14', 'Voir une région plus large');
   const birds = el('select', { class: 'bird', 'aria-label': tr('Oiseau') }, ...BIRDS.map(([key, name]) => el('option', { value: key }, tr(name))));
+  const signs = el('select', { class: 'bird', 'aria-label': tr('Signe du printemps') }, ...SIGNS.map(([key, name]) => el('option', { value: key }, tr(name))));
   const time = el('p', { class: 'radar-time' });
   const status = el('div');
   const button = el('button', { type: 'button', class: 'play' }); // dans la carte, comme le zoom
@@ -359,7 +384,7 @@ function build() {
     input.addEventListener('change', () => act(input, label));
     return label;
   };
-  const tabs = el('div', { class: 'layers', role: 'radiogroup', 'aria-label': tr('Couche de la carte') }, ...TABS.filter(([name]) => name !== 'ski' || isSkiSeason(seconds())).map(([name, text, kinds]) =>
+  const tabs = el('div', { class: 'layers', role: 'radiogroup', 'aria-label': tr('Couche de la carte') }, ...TABS.filter(inSeason).map(([name, text, kinds]) =>
     choice('radio', { name: 'layer', value: name, ...(name === mode ? { checked: '' } : {}) }, text, () => changeMode(kinds ? lastKind[name] : name))));
   // Sous les onglets : les sortes d'une même couche, ou ce qui s'ajoute aux routes.
   const row = (tab, label, ...choices) => el('div', { class: 'extras', 'data-tab': tab, role: tab === 'roads' ? 'group' : 'radiogroup', 'aria-label': tr(label), hidden: '' }, ...choices);
@@ -370,16 +395,18 @@ function build() {
   ];
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
     tabs, ...rows,
-    birds,
+    birds, signs,
     time, status,
     el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, full, closer, wider)),
     controls, legend, keys, all);
   birds.value = bird;
   birds.addEventListener('change', () => { bird = birds.value; birdPicked = true; update(); });
+  signs.value = sign;
+  signs.addEventListener('change', () => { sign = signs.value; signPicked = true; update(); });
   drawFull(full);
   document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !document.querySelector('dialog[open]')) enlarge(false); });
   loadMap(canvas);
-  return { tabs, rows, birds, canvas, spinner, closer, wider, full, time, status, button, slider, controls, legend, keys, list, all };
+  return { tabs, rows, birds, signs, canvas, spinner, closer, wider, full, time, status, button, slider, controls, legend, keys, list, all };
 }
 
 let large = false; // la carte remplit la fenêtre
@@ -438,7 +465,7 @@ async function loadMap(container) {
 
 /** Choisit une couche à la place de la personne. */
 function pick(name) {
-  if (mode === name || !ui.tabs.querySelector(`input[value="${tabOf(name)}"]`)) return; // le ski disparaît hors saison
+  if (mode === name || !ui.tabs.querySelector(`input[value="${tabOf(name)}"]`)) return; // le ski et le printemps disparaissent hors saison
   changeMode(name);
 }
 
@@ -584,6 +611,7 @@ function update() {
   const onRoads = mode === 'roads';
   const onSpots = mode === 'ski' || mode === 'outages' || mode === 'quakes'; // des repères à toucher, sans heure à choisir
   ui.birds.hidden = mode !== 'birds';
+  ui.signs.hidden = mode !== 'spring';
   ui.controls.hidden = onRoads || onSpots || mode === 'snow' || FORECASTS[mode]?.single; // une seule heure : ni curseur ni animation
   ui.time.hidden = Boolean(FORECASTS[mode]?.levels); // glaces et neige changent lentement : l'état passe avant l'heure
   ui.button.hidden = ui.controls.hidden;
@@ -927,10 +955,18 @@ function sortBirds(birds) {
     .map(([label, keys]) => el('optgroup', { label }, ...keys.map((key) => el('option', { value: key }, tr(BIRDS.find(([one]) => one === key)[1]))))));
   ui.birds.value = bird;
 }
-const birdLegend = () => el('div', { class: 'wind-legend' },
+/** D'abord un signe du moment, sinon un qui s'en vient. Les signes absents d'ici restent offerts : la carte montre où ils sont. */
+function sortSigns(signs) {
+  const { now, soon, rest, none } = signsAt(signs, periodOf(new Date()), ...HOME);
+  if (!ui) return;
+  if (!signPicked) [sign] = [...now, ...soon, ...rest, ...none];
+  ui.signs.value = sign;
+}
+const birdLegend = () => shareLegend(`${tr('Moyenne de 2021 à 2025, et non les oiseaux d’aujourd’hui. La couleur montre la part de cette espèce parmi toutes les observations d’oiseaux. Sans couleur : presque aucune, ou trop peu de gens pour le dire. Touche la carte pour lire un autre endroit.')} ${tr('Source : eBird, publié par GBIF, données simplifiées, licence CC-BY 4.0.')}`);
+const shareLegend = (text) => el('div', { class: 'wind-legend' },
   el('div', { class: 'bar', style: `background: linear-gradient(to right, ${BIRD_SCALE.map(([value, [r, g, b, a]]) => `rgb(${r} ${g} ${b} / ${a / 255}) ${value * 100}%`).join(', ')})` }),
   el('div', { class: 'ends' }, el('span', {}, tr('peu')), el('span', {}, tr('beaucoup'))),
-  el('p', { class: 'when' }, `${tr('Moyenne de 2021 à 2025, et non les oiseaux d’aujourd’hui. La couleur montre la part de cette espèce parmi toutes les observations d’oiseaux. Sans couleur : presque aucune, ou trop peu de gens pour le dire. Touche la carte pour lire un autre endroit.')} ${tr('Source : eBird, publié par GBIF, données simplifiées, licence CC-BY 4.0.')}`));
+  el('p', { class: 'when' }, text));
 
 const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'levels' }, ...levels.filter(([, , color]) => color).map(([, words, color]) => el('li', {},
   el('i', { style: `background: rgb(${color})` }), tr(words)))), el('p', { class: 'when' }, hint()));

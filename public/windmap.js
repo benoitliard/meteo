@@ -6,6 +6,7 @@ import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js'
 import { FLOW_BYTES } from './flow.js';
 import { packSea } from './sea.js';
 import { FINE, WIDE, addSnow, packTotal, parseRun, planSnow, snowParts, snowTimes } from './snowfall.js';
+import { WEEKS, parseSpring } from './spring.js';
 import { readSatellite, readSatelliteTimes } from './satellite.js';
 import { createSource, get } from './source.js';
 import { GRID_BYTES, WIND_TIMES_URL, packWind, parseTiff, parseWindTimes, windUrl } from './wind.js';
@@ -130,6 +131,15 @@ export const createBirds = (changed, ready) => createTimeline(changed, {
   life: Infinity, past: true, start: () => periodOf(new Date()),
   readTimes: async (signal) => { ready((await readBirds(signal)).birds); return { run: 1, times: PERIODS }; },
   readGrid: async (run, period, signal) => ({ period, birds: (await readBirds(signal)).birds }),
+});
+
+let spring = null; // un seul fichier pour la saison
+const readSpring = (signal) => (spring ??= get('printemps.json', (text) => parseSpring(JSON.parse(text)))(signal).catch((error) => { spring = null; throw error; }));
+/** Signes du printemps : comme les oiseaux, mais de mars à juin. */
+export const createSpring = (changed, ready) => createTimeline(changed, {
+  life: Infinity, past: true, start: () => periodOf(new Date()),
+  readTimes: async (signal) => { ready(await readSpring(signal)); return { run: 1, times: WEEKS }; },
+  readGrid: async (run, period, signal) => ({ period, signs: await readSpring(signal) }),
 });
 
 function createTimeline(changed, { readGrid, readTimes, life, past = false, start = null }) {
