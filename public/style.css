@@ -4,7 +4,7 @@
 /* Bleu : eau. Jaune : avis officiel. Rouge : seuil dépassé. Paliers des rivières : couleurs de la Ville. Le reste est neutre. */
 :root {
   color-scheme: light dark;
-  --ground: #edf1f4; --page: #fff; --ink: #14202b; --soft: #526070; --line: #dde3e8; --round: 18px; --side: 20px; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */
+  --ground: #edf1f4; --page: #fff; --ink: #14202b; --soft: #526070; --line: #dde3e8; --round: 18px; --side: 20px; --water: #1b6aa8; --wash: #dcebf6; --edge: #566370; /* contour de la neige, blanche */ --lift: #e6edf3; --rim: #b9c5cf; /* boutons posés sur la carte */
   --alert: #ffd23c; --on-alert: #14202b; --danger: #b3261e; --on-danger: #fff;
   --ban-open: #3b62d6; --ban-access: #8a34c4;
   --sea: #dcebf6; --shore: #566370;
@@ -13,7 +13,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #0b1116; --page: #161f27; --ink: #e9eef2; --soft: #9caab5; --line: #2b3741; --water: #6db4ea; --wash: #17334a; --edge: #fff;
+    --ground: #0b1116; --page: #161f27; --ink: #e9eef2; --soft: #9caab5; --line: #2b3741; --water: #6db4ea; --wash: #17334a; --edge: #fff; --lift: #2d3c49; --rim: #51626f;
     --alert: #f2c230; --danger: #ff8a80; --on-danger: #14202b;
     --ban-open: #8aa6ff; --ban-access: #cf94f5;
     --sea: #17334a; --shore: #98a5b0;
@@ -169,6 +169,7 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; paddin
 .days summary { display: grid; grid-template-columns: 84px 24px minmax(0, 1fr) 36px 36px; gap: 8px; align-items: center; min-height: 50px; padding: 4px 0; line-height: 1.2; list-style: none; }
 .days summary::-webkit-details-marker { display: none; }
 @media (max-width: 350px) { #sky .icon { width: 60px; height: 60px; } .days summary { grid-template-columns: 78px 22px minmax(0, 1fr) 30px 32px; gap: 5px; } }
+.days .name small { display: block; font-size: 14px; color: var(--soft); white-space: nowrap; }
 .days .icon { width: 24px; height: 24px; }
 .days .short { overflow-wrap: anywhere; font-size: 16px; color: var(--soft); }
 .days .high, .days .low { text-align: end; }
@@ -287,17 +288,22 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 #marine h3 { margin-top: 24px; }
 
 /* Radar */
-/* Plusieurs rangées au besoin, pour voir toutes les couches. */
-#radar-card .layers { flex-wrap: wrap; margin-inline: -4px; }
+/* Une seule ligne, qui défile sur un téléphone. */
+.layers { margin-inline: -4px; overflow-x: auto; scrollbar-width: none; }
+.layers input:focus-visible + span { outline-offset: -2px; }
+.extras { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 8px; }
+.extras[hidden] { display: none; }
+.extras label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.extras input { width: 20px; height: 20px; margin: 0; accent-color: currentColor; }
 select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; font: inherit; font-weight: 700; color: inherit; background: var(--page); border: 1px solid var(--soft); border-radius: 14px; }
 .radar-time { padding-top: 14px; font-size: 26px; font-weight: 700; line-height: 1.2; }
 .map-box { position: relative; margin: 12px calc(-1 * var(--side)); }
 .zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 8px; }
 .play { position: absolute; top: 10px; left: 10px; width: 56px; height: 56px; }
 .play .icon { width: 28px; height: 28px; fill: currentColor; }
-:is(.zoom button, .play) { display: grid; place-items: center; padding: 0; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+:is(.zoom button, .play) { display: grid; place-items: center; padding: 0; color: var(--ink); background: var(--lift); border: 1px solid var(--rim); border-radius: 12px; box-shadow: 0 2px 8px rgb(0 0 0 / .28); cursor: pointer; }
 .zoom button { width: 44px; height: 44px; }
-:is(.zoom button, .play):disabled { opacity: 1; color: var(--soft); border-color: var(--line); cursor: default; }
+:is(.zoom button, .play):disabled { opacity: 1; color: var(--soft); cursor: default; }
 .spinner { position: absolute; inset: calc(50% - 26px) auto auto calc(50% - 26px); width: 52px; height: 52px; overflow: hidden; color: transparent; font-size: 0; border: 5px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin 1s linear infinite; }
 .spinner[hidden] { display: none; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -330,9 +336,7 @@ select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; 
 .large { position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column; margin: 0; overflow-y: auto; border-radius: 0; background: var(--page);
   padding: max(10px, env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left)); }
 .large > * { flex: none; }
-#radar-card.large .layers { flex-wrap: nowrap; overflow-x: auto; }
-#radar-card.large .layers label { flex: none; }
-.large > .map-box { flex: 1 1 0; min-height: 220px; margin-block: 6px; }
+.large > .map-box { flex: 1 1 0; min-height: 56vh; margin-block: 6px; }
 .large .map { height: 100%; aspect-ratio: auto; }
 .large > .map-legend { max-height: 20vh; overflow-y: auto; }
 .levels i { display: inline-block; width: 22px; height: 14px; margin-inline-end: 8px; border-radius: 3px; vertical-align: -2px; }

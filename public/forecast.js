@@ -1,5 +1,5 @@
 // Prévisions et avis officiels d'Environnement Canada, dans l'onglet Météo. Deux sources, deux blocs.
-import { KINDS, amountsAt, createAmounts, createOutlook, keysFor, planDays, planHour } from './amounts.js';
+import { KINDS, amountsAt, createAmounts, createOutlook, dayWindow, keysFor, planDays, planHour } from './amounts.js';
 import { createView, paint, retryButton, trouble, waiting, warmer } from './block.js';
 import { el, icon, skyGlyph } from './chart.js';
 import { city } from './city.js';
@@ -136,7 +136,7 @@ function forecastCard(forecast, now) {
   el('section', { class: 'card' },
     head(tr('Prochains jours')),
     ...dayChart(forecast),
-    el('div', { class: 'days' }, ...forecast.days.map(dayRow)))];
+    el('div', { class: 'days' }, ...forecast.days.map((day, i) => dayRow(day, dayWindow(forecast.issued, i).from))))];
 }
 
 const FULL = { rain: tr(' de pluie'), snow: tr(' de neige'), freezing: tr(' de pluie verglaçante') };
@@ -210,11 +210,11 @@ function dayChart(forecast) {
   ];
 }
 
-function dayRow({ day, night }) {
+function dayRow({ day, night }, from) {
   const main = day ?? night;
   return el('details', { 'data-keep': `jour-${main.name}` },
     el('summary', {},
-      el('span', { class: 'name' }, main.name),
+      el('span', { class: 'name' }, main.name, ' ', el('small', {}, monthDay(from))),
       skyGlyph(main.sky),
       el('span', { class: 'short' }, main.short ?? ''),
       // En soirée, le bulletin commence par une nuit seule ; il finit par un jour sans sa nuit.
