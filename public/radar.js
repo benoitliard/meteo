@@ -1,5 +1,6 @@
 // Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), la neige à venir, la fumée et les feux, le courant, les vagues, l'eau et les glaces du fleuve, la neige au sol, l'essence, le ski ou l'état des routes.
 import { CLOUDS, CLOUD_LEVELS, SMOKE, TEMPERATURE, airAt, airColors } from './airmap.js';
+import { DARK_GRID, DARK_LEVELS, darkAt, darkColors, levelOf as darkness } from './dark.js';
 import { AURORA, DARK, auroraAt, auroraColors, sunAltitude } from './aurora.js';
 import { BIRDS, BIRD_BOX, BIRD_SCALE, bestMonths, birdColors, birdOf, daysOf, oneIn, periodOf, seasonOf, shareAt } from './birds.js';
 import { createView, paint, trouble, warmer } from './block.js';
@@ -30,7 +31,7 @@ import { createHills, hillList, hillNote, openHills, snowLabel } from './ski.js'
 import { FINE, SNOWFALL_SCALE, SOME } from './snowfall.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createAir, createAurora, createBirds, createCover, createFlow, createSatellite, createSea, createSnowfall, createSpring, createWind } from './windmap.js';
+import { createAir, createAurora, createBirds, createCover, createDark, createFlow, createSatellite, createSea, createSnowfall, createSpring, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -53,7 +54,7 @@ let plan = { seen: [], next: null }; // heures observées, puis extrapolation { 
 const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou « roads », « ski », ou une clé de FORECASTS
 /** Onglets, dans l'ordre de Météo simple. Le troisième élément : les couches réunies sous un seul onglet. */
-const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['temperature', 'Température'], ['clouds', 'Nuages'], ['aurora', 'Aurores'], ['wind', 'Vent'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
+const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['wind', 'Vent'], ['clouds', 'Nuages'], ['temperature', 'Température'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['aurora', 'Aurores'], ['dark', 'Ciel noir'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
   ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces']]], ['smoke', 'Feux et fumée'], ['spring', 'Printemps'], ['birds', 'Oiseaux']];
 /** Le ski et le printemps ont leur saison. */
 const inSeason = ([name]) => (name !== 'ski' || isSkiSeason(seconds())) && (name !== 'spring' || isSpring(new Date()));
@@ -164,6 +165,18 @@ const FORECASTS = {
     missing: () => tr('Carte des aurores indisponible pour le moment.'), failing: () => tr('Carte des aurores injoignable.'),
     loading: () => tr('Chargement des aurores…'),
     hint: () => tr('Chances de voir une aurore dans l’heure qui vient, si le ciel est noir et dégagé. Une aurore forte se voit aussi de plus loin, bas vers le nord. Touche la carte pour lire un autre endroit.'),
+  },
+  // Une estimation par an, d'après les lumières vues par satellite.
+  dark: {
+    line: createDark(redraw('dark')), point: HOME, box: DARK_GRID.box, size: [828, 830], plain: true, single: true,
+    colors: darkColors, at: darkAt, text: (value) => capital(tr(darkness(value)[1])),
+    when: (year) => tr('Lumières de {year}', { year: String(year) }),
+    label: (when) => (when ? tr('Carte du ciel noir. {when}', { when }) : tr('Carte sans données sur le ciel noir')),
+    say: (value, found, home) => tr(home ? 'La nuit, à Baie-Saint-Paul : {text}.' : 'La nuit, au point choisi : {text}.', { text: tr(darkness(found)[1]) }),
+    about: () => tr('Estimation, et non une mesure'),
+    missing: () => tr('Carte du ciel noir indisponible pour le moment.'), failing: () => tr('Carte du ciel noir injoignable.'),
+    loading: () => tr('Chargement du ciel noir…'),
+    legend: () => darkLegend(),
   },
   // Un total, et non une heure : ce qui tombera d'ici là.
   snowfall: {
@@ -350,13 +363,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) halt(
 function build() {
   const canvas = el('div', { class: 'map' });
   const spinner = el('div', { class: 'spinner', role: 'status' });
-  const zoomButton = (step, d, label) => {
-    const node = el('button', { type: 'button', 'aria-label': tr(label) }, el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('path', { d })));
-    node.addEventListener('click', () => { if (step < 0) map?.map.zoomIn(); else map?.map.zoomOut(); });
+  const mapButton = (d, label, act) => {
+    const node = el('button', { type: 'button', 'aria-label': tr(label), title: tr(label) }, el('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, el('path', { d })));
+    node.addEventListener('click', act);
     return node;
   };
-  const closer = zoomButton(-1, 'M5 12h14M12 5v14', 'Agrandir la carte');
-  const wider = zoomButton(1, 'M5 12h14', 'Voir une région plus large');
+  const closer = mapButton('M5 12h14M12 5v14', 'Agrandir la carte', () => map?.map.zoomIn());
+  const wider = mapButton('M5 12h14', 'Voir une région plus large', () => map?.map.zoomOut());
+  const locate = mapButton('M2 12h3M19 12h3M12 2v3M12 19v3M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0', 'Voir ma position', () => findMe());
+  locate.hidden = !navigator.geolocation;
+  const spot = el('p', { class: 'when', role: 'status', hidden: '' }); // position : recherche ou échec
   const birds = el('select', { class: 'bird', 'aria-label': tr('Oiseau') }, ...BIRDS.map(([key, name]) => el('option', { value: key }, tr(name))));
   const signs = el('select', { class: 'bird', 'aria-label': tr('Signe du printemps') }, ...SIGNS.map(([key, name]) => el('option', { value: key }, tr(name))));
   const time = el('p', { class: 'radar-time' });
@@ -396,8 +412,8 @@ function build() {
   $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
     tabs, ...rows,
     birds, signs,
-    time, status,
-    el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, full, closer, wider)),
+    el('div', { class: 'map-head' }, el('div', {}, time, status, spot), full),
+    el('div', { class: 'map-box' }, canvas, spinner, button, el('div', { class: 'zoom' }, closer, wider, locate)),
     controls, legend, keys, all);
   birds.value = bird;
   birds.addEventListener('change', () => { bird = birds.value; birdPicked = true; update(); });
@@ -406,7 +422,36 @@ function build() {
   drawFull(full);
   document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !document.querySelector('dialog[open]')) enlarge(false); });
   loadMap(canvas);
-  return { tabs, rows, birds, signs, canvas, spinner, closer, wider, full, time, status, button, slider, controls, legend, keys, list, all };
+  return { tabs, rows, birds, signs, canvas, spinner, closer, wider, locate, spot, full, time, status, button, slider, controls, legend, keys, list, all };
+}
+
+let me = null; // point bleu : position de l'appareil, jamais envoyée
+async function findMe() {
+  if (!map) return;
+  const say = (text) => { ui.spot.textContent = text; ui.spot.hidden = !text; };
+  ui.locate.disabled = true;
+  say(tr('Recherche de ta position…'));
+  try {
+    const { coords: { longitude, latitude } } = await new Promise((resolve, reject) => { navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 15_000, maximumAge: 60_000 }); });
+    const [west, south, east, north] = boxOf(VIEWS.at(-1));
+    if (longitude < west || latitude < south || longitude > east || latitude > north) say(tr('Ta position est hors de la carte.'));
+    else {
+      say('');
+      const center = [longitude, latitude];
+      me ??= new map.Marker({ element: el('div', { class: 'me' }) });
+      me.setLngLat(center).addTo(map.map);
+      // Une fois sur place, la couche lit aussi ce point.
+      map.map.once('moveend', () => {
+        if (!line() || FORECASTS[mode].photo) return;
+        const layer = FORECASTS[mode];
+        layer.point = center;
+        layer.outside = Boolean(layer.on) && map.groundAt(map.map.project(center)) !== layer.on;
+        update();
+      });
+      map.map.easeTo({ center, zoom: Math.max(9, map.map.getZoom()), duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600 });
+    }
+  } catch ({ code }) { say(tr(code === 1 ? 'Position refusée. Autorise-la dans les réglages de ton navigateur.' : 'Position introuvable pour le moment.')); }
+  ui.locate.disabled = false;
 }
 
 let large = false; // la carte remplit la fenêtre
@@ -970,6 +1015,10 @@ const shareLegend = (text) => el('div', { class: 'wind-legend' },
 
 const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'levels' }, ...levels.filter(([, , color]) => color).map(([, words, color]) => el('li', {},
   el('i', { style: `background: rgb(${color})` }), tr(words)))), el('p', { class: 'when' }, hint()));
+
+const capital = (text) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+const darkLegend = () => el('div', {}, el('ul', { class: 'levels' }, ...DARK_LEVELS.map(([, words, color]) => el('li', {}, el('i', { style: `background: rgb(${color})` }), capital(tr(words))))),
+  el('p', { class: 'when' }, `${tr('Lumière des villes dans le ciel, au-dessus de la tête, estimée d’après les lumières vues par satellite. Plus le ciel est noir, plus tu vois d’étoiles et d’aurores.')} ${tr('L’estimation ne compte ni les montagnes, ni la Lune, ni les nuages. Touche la carte pour lire un autre endroit.')}`));
 
 const smokeLegend = () => el('div', {},
   el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'fire' }), tr('foyer vu par satellite')), el('li', {}, el('i', { class: 'ban open' }), tr('feux à ciel ouvert interdits')), el('li', {}, el('i', { class: 'ban access' }), tr('accès à la forêt interdit'))),

@@ -5,7 +5,7 @@ import { BIRD_BOX } from './birds.js';
 import { iconPath } from './chart.js';
 import { ICE, SNOW } from './cover.js';
 import { FLOW_BOX } from './flow.js';
-import { PLACES, VIEWS, boxOf, cornersOf } from './map.js';
+import { ISLANDS, PLACES, VIEWS, boxOf, cornersOf } from './map.js';
 import { tr } from './lang.js';
 import { WIND_BOX } from './wind.js';
 
@@ -20,6 +20,7 @@ const COLORS = [
   ['river', 'line-color', '--shore'], ['border', 'line-color', '--shore'], ['shore', 'line-color', '--shore'],
   ['places', 'circle-color', '--ink'], ['places', 'circle-stroke-color', '--page'],
   ['road-case', 'line-color', '--page'], ['road-dim', 'line-color', '--ink'],
+  ['islands', 'text-color', '--soft'], ['islands', 'text-halo-color', '--page'],
   ['names', 'text-color', '--ink'], ['names', 'text-halo-color', '--page'],
 ];
 
@@ -78,7 +79,7 @@ function style(land) {
     { id: 'snow-sea', type: 'fill', source: 'land', filter: only('sea'), layout: { visibility: 'none' } },
     { id: 'lake', type: 'fill', source: 'land', filter: only('lake') },
     { id: 'wind', type: 'raster', source: 'wind', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
-    ...['temperature', 'clouds', 'aurora', 'snowfall', 'smoke', 'spring', 'birds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
+    ...['temperature', 'clouds', 'aurora', 'dark', 'snowfall', 'smoke', 'spring', 'birds'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } })),
     { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' }, paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 } },
     { id: 'current', type: 'raster', source: 'current', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.8, 'raster-fade-duration': 0 } },
     { id: 'radar', type: 'raster', source: 'radar', layout: { visibility: 'none' }, paint: { 'raster-opacity': RADAR_OPACITY, 'raster-fade-duration': 0 } },
@@ -104,6 +105,10 @@ function style(land) {
     { id: 'outages', type: 'circle', source: 'outages', layout: { 'circle-sort-key': ['-', ['get', 'clients']] }, paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['interpolate', ['linear'], ['log10', ['max', 1, ['get', 'clients']]], 0, 2.5, 2, 4, 3, 7, 4.5, 14], 8, ['interpolate', ['linear'], ['log10', ['max', 1, ['get', 'clients']]], 0, 5, 2, 8, 3, 13, 4.5, 22], 11, ['interpolate', ['linear'], ['log10', ['max', 1, ['get', 'clients']]], 0, 8, 2, 12, 3, 17, 4.5, 28]],
       'circle-color': '#e8590c', 'circle-opacity': 0.85, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 9, 2], 'circle-stroke-color': '#ffffff' } },
+    // Sous les villes : un nom d'île cède toujours sa place.
+    { id: 'islands', type: 'symbol', source: 'islands', filter: ['>=', ['zoom'], ['get', 'from']], layout: {
+      'text-field': ['get', 'name'], 'text-font': ['Barlow'], 'text-size': 12.5, 'text-max-width': 7, 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.5, 'text-justify': 'auto',
+    }, paint: { 'text-halo-width': 1.5 } },
     { id: 'names', type: 'symbol', source: 'places', layout: {
       'text-field': ['get', 'name'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 15, 'symbol-sort-key': ['get', 'rank'],
       'text-variable-anchor': ['left', 'right', 'top', 'bottom', 'top-left', 'bottom-left', 'top-right', 'bottom-right'], 'text-radial-offset': 0.6, 'text-justify': 'auto',
@@ -124,10 +129,12 @@ function style(land) {
       land: { type: 'geojson', data: land, tolerance: 0.3 },
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: PLACES.map(([name, ...coordinates], rank) => (
         { type: 'Feature', properties: { name, rank }, geometry: { type: 'Point', coordinates } })) } },
+      islands: { type: 'geojson', data: { type: 'FeatureCollection', features: ISLANDS.map(([name, lon, lat, from]) => ({ type: 'Feature', properties: { name, from }, geometry: { type: 'Point', coordinates: [lon, lat] } })) } },
       wind: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       temperature: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       clouds: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       aurora: { type: 'image', coordinates: cornersOf(WIND_BOX) },
+      dark: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       snowfall: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       smoke: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       waves: { type: 'image', coordinates: cornersOf(ICE.box) },

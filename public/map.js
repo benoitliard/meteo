@@ -41,3 +41,12 @@ export const PLACES = [
   ['Saint-Georges', -70.67, 46.114], ['Montmagny', -70.555, 46.98], ['Tadoussac', -69.717, 48.143], ['Saint-Siméon', -69.879, 47.841],
   ['L’Isle-aux-Coudres', -70.383, 47.397], ['Les Éboulements', -70.317, 47.483], ['Petite-Rivière-Saint-François', -70.567, 47.307],
 ];
+/** Îles du Saint-Laurent : [nom, longitude, latitude, zoom où le nom apparaît]. Position officielle, selon Ressources naturelles Canada. L’Isle-aux-Coudres est déjà dans PLACES. */
+export const ISLANDS = [
+  ['Île d’Orléans', -70.947, 46.936, 7], ['Île Perrot', -73.943, 45.372, 9], ['Île des Sœurs', -73.547, 45.461, 10], ['Île Sainte-Hélène', -73.534, 45.514, 10],
+  ['Îles de Boucherville', -73.472, 45.615, 9], ['Île Sainte-Thérèse', -73.470, 45.682, 10], ['Île Dupas', -73.103, 46.119, 9], ['Île Saint-Ignace', -73.110, 46.083, 9],
+  ['Île Madame', -70.790, 46.970, 9], ['Île aux Ruaux', -70.738, 47.013, 9], ['Grosse Île', -70.672, 47.028, 9], ['Île aux Grues', -70.499, 47.124, 8],
+  ['Îles de Kamouraska', -69.883, 47.599, 9], ['Île aux Lièvres', -69.732, 47.854, 8], ['Îles du Pot à l’Eau-de-Vie', -69.684, 47.876, 9], ['Île Rouge', -69.555, 48.070, 9],
+  ['Île Verte', -69.442, 48.023, 8], ['Île aux Pommes', -69.324, 48.105, 9], ['Île aux Basques', -69.249, 48.142, 9], ['Île du Bic', -68.860, 48.401, 8],
+  ['Île Saint-Barnabé', -68.571, 48.470, 8], ['Île du Corossol', -66.386, 50.091, 9], ['Île Grande Basque', -66.364, 50.162, 9], ['Île Bonaventure', -64.161, 48.495, 8],
+];

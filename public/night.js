@@ -1,7 +1,8 @@
-// Ciel ce soir, dans l'onglet Météo : nuages de la nuit, planètes visibles à l'œil nu et aurores boréales.
+// Ciel ce soir, dans l'onglet Météo : nuages de la nuit, planètes visibles à l'œil nu, aurores boréales et noirceur du ciel.
 import { CLOUD_LEVELS } from './airmap.js';
 import { createView, paint, trouble, waiting, warmer } from './block.js';
 import { el } from './chart.js';
+import { NEAREST, YEAR } from './dark.js';
 import { clock, dayName, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { createSource, get } from './source.js';
@@ -23,7 +24,7 @@ function content() {
   const { data, failing } = source.state;
   const now = Date.now() / 1000;
   if (!data) return [failing ? trouble(source, 'ciel', tr('Le ciel de cette nuit est indisponible pour le moment.')) : waiting(tr('Lecture…'), 300)];
-  return [...(failing ? [trouble(source, 'ciel', tr('Serveur injoignable. Dernières données connues.'))] : []), ...clouds(data.tonight, now), ...planets(data.tonight), ...aurora(data, now)];
+  return [...(failing ? [trouble(source, 'ciel', tr('Serveur injoignable. Dernières données connues.'))] : []), ...clouds(data.tonight, now), ...planets(data.tonight), ...aurora(data, now), ...darkness()];
 }
 
 const around = (t, now) => whenText(Math.round(t / 3600) * 3600, now);
@@ -56,4 +57,12 @@ function aurora({ nights, needed }, now) {
   const rows = nights.map(({ t, kp, chance, clouds: cover }) => [tr('Nuit de {day}', { day: dayName(t - 43200) }), CHANCES[chance](),
     list([tr('Kp {v}', { v: number(kp, 1) }), tr('surtout {when}', { when: around(t, now) }), ...(cover === null ? [] : [tr('nuages {v} %', { v: number(cover) })])])]);
   return [title, facts(rows), note(tr('Kp va de 0 à 9. Ici, il faut environ {v}, un ciel dégagé et un endroit noir. Prévision de la NOAA, qui change vite.', { v: number(needed) }))];
+}
+
+/** Une estimation par an : rien à lire. Les autres endroits sont sur la carte. */
+function darkness() {
+  const about = ({ km, towards }) => capital(tr('à environ {km} km {towards}', { km: number(km), towards: TOWARDS[towards]() }));
+  return [el('h3', {}, tr('Noirceur du ciel')),
+    facts([[tr('Au centre'), capital(tr('Voie lactée cachée'))], [tr('Ciel sombre'), about(NEAREST.dark)], [tr('Ciel très sombre'), about(NEAREST.darkest)]]),
+    note(tr('Le plus proche, à vol d’oiseau. Estimation d’après les lumières vues par satellite en {year}. Regarde l’onglet « Ciel noir » de la carte.', { year: String(YEAR) }))];
 }

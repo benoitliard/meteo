@@ -1,6 +1,7 @@
 // Vent, température, nuages, courant et glaces prévus, et neige au sol : heures offertes, grilles lues une à une, et lecture animée. Sans dessin.
 import { packAir } from './airmap.js';
 import { parseAuroraView } from './aurora.js';
+import { YEAR, parseDark } from './dark.js';
 import { PERIODS, parseBirds, periodOf } from './birds.js';
 import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
@@ -123,6 +124,9 @@ export function createAurora(changed) {
   const read = get('api/aurora', parseAuroraView);
   return createTimeline(changed, { life: HOUR, readTimes: async (signal) => { view = await read(signal); return { run: view.t, times: [view.t] }; }, readGrid: async () => view.grid });
 }
+
+/** Ciel noir : une seule image par an. L'année sert d'heure. */
+export const createDark = (changed) => createTimeline(changed, { life: Infinity, past: true, readTimes: async () => ({ run: 1, times: [YEAR] }), readGrid: async (run, t, signal) => get('ciel.json', (text) => parseDark(JSON.parse(text)))(signal) });
 
 let birds = null; // un seul fichier pour toute l'année
 const readBirds = (signal) => (birds ??= get('oiseaux.json', (text) => parseBirds(JSON.parse(text)))(signal).catch((error) => { birds = null; throw error; }));
