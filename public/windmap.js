@@ -2,6 +2,7 @@
 import { packAir } from './airmap.js';
 import { parseAuroraView } from './aurora.js';
 import { YEAR, parseDark } from './dark.js';
+import { DEPTH_YEAR, parseDepth } from './depth.js';
 import { PERIODS, parseBirds, periodOf } from './birds.js';
 import { coverTimesUrl, coverUrl, packCover, parseCoverTimes } from './cover.js';
 import { FLOW_BYTES } from './flow.js';
@@ -127,6 +128,8 @@ export function createAurora(changed) {
 
 /** Ciel noir : une seule image par an. L'année sert d'heure. */
 export const createDark = (changed) => createTimeline(changed, { life: Infinity, past: true, readTimes: async () => ({ run: 1, times: [YEAR] }), readGrid: async (run, t, signal) => get('ciel.json', (text) => parseDark(JSON.parse(text)))(signal) });
+/** Profondeur : une seule grille, la même toute l'année. */
+export const createDepth = (changed) => createTimeline(changed, { life: Infinity, past: true, readTimes: async () => ({ run: 1, times: [DEPTH_YEAR] }), readGrid: async (run, t, signal) => get('profondeur.json', (text) => parseDepth(JSON.parse(text)))(signal) });
 
 let birds = null; // un seul fichier pour toute l'année
 const readBirds = (signal) => (birds ??= get('oiseaux.json', (text) => parseBirds(JSON.parse(text)))(signal).catch((error) => { birds = null; throw error; }));

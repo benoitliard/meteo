@@ -15,7 +15,7 @@ Pour les autres villes du Québec, il y a **[meteosimple.org](https://meteosimpl
 ## Ce que l'app montre
 
 - **Météo :** mesures de la station locale, vent en montagne et au quai, prévisions et avis officiels d'Environnement Canada, relevé jusqu'à 30 jours.
-- **Carte :** radar, neige à venir, vent, routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores et ciel noir (pollution lumineuse).
+- **Carte :** radar, neige à venir, vent, routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores, profondeur du fleuve et ciel noir (pollution lumineuse).
 - **Rivières :** niveaux, seuils d'alerte et caméras de la Ville, stations de Saint-Urbain et de Clermont, et notifications si tu les actives.
 - **Fleuve :** marées, courant, température de l'eau, glaces et météo maritime.
 - **Autour de toi :** ski, planètes visibles, oiseaux et signes du printemps.
@@ -76,6 +76,7 @@ Le code est sous [licence MIT](LICENSE). Tu peux le reprendre et le modifier si 
 | Marées | Service hydrographique du Canada | [Accord de licence](https://www.marees.gc.ca/fr/accord-de-licence), aucun usage commercial |
 | Pannes d'électricité | [Hydro-Québec](https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr) |
 | Ciel noir | Lumières : [Earth Observation Group](https://eogdata.mines.edu/products/vnl/), préparées par [T. Hengl](https://doi.org/10.5281/zenodo.17294744) ; modèle : [T. Hotham](https://doi.org/10.5281/zenodo.23757708) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr) |
+| Profondeur du fleuve | [Grille GEBCO 2026](https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa) | Domaine public |
 | Signes du printemps | [iNaturalist, par GBIF](https://doi.org/10.15468/ab3s5x) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr) |
 
 La liste complète est dans l'app : ouvre le menu, puis « Sources et licences ».

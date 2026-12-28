@@ -1,6 +1,7 @@
 // Carte : le radar d'Environnement Canada (la dernière heure et la prochaine, extrapolée), le vent, la température et les nuages prévus (48 h), la neige à venir, la fumée et les feux, le courant, les vagues, l'eau et les glaces du fleuve, la neige au sol, l'essence, le ski ou l'état des routes.
 import { CLOUDS, CLOUD_LEVELS, SMOKE, TEMPERATURE, airAt, airColors } from './airmap.js';
 import { DARK_GRID, DARK_LEVELS, darkAt, darkColors, levelOf as darkness } from './dark.js';
+import { DEPTH_GRID, DEPTH_LEVELS, DEPTH_YEAR, depthAt, depthColors, roundDepth } from './depth.js';
 import { AURORA, DARK, auroraAt, auroraColors, sunAltitude } from './aurora.js';
 import { BIRDS, BIRD_BOX, BIRD_SCALE, bestMonths, birdColors, birdOf, daysOf, oneIn, periodOf, seasonOf, shareAt } from './birds.js';
 import { createView, paint, trouble, warmer } from './block.js';
@@ -31,7 +32,7 @@ import { createHills, hillList, hillNote, openHills, snowLabel } from './ski.js'
 import { FINE, SNOWFALL_SCALE, SOME } from './snowfall.js';
 import { createSource, get } from './source.js';
 import { SCALE, WIND_BOX, fromOf, windAt, windColors } from './wind.js';
-import { createAir, createAurora, createBirds, createCover, createDark, createFlow, createSatellite, createSea, createSnowfall, createSpring, createWind } from './windmap.js';
+import { createAir, createAurora, createBirds, createCover, createDark, createDepth, createFlow, createSatellite, createSea, createSnowfall, createSpring, createWind } from './windmap.js';
 
 const STEP = 500; // ms par image
 const FADE = 250; // ms entre deux images
@@ -55,7 +56,7 @@ const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou « roads », « ski », ou une clé de FORECASTS
 /** Onglets, dans l'ordre de Météo simple. Le troisième élément : les couches réunies sous un seul onglet. */
 const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['wind', 'Vent'], ['clouds', 'Nuages'], ['temperature', 'Température'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['aurora', 'Aurores'], ['dark', 'Ciel noir'], ['ski', 'Ski'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
-  ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces']]], ['smoke', 'Feux et fumée'], ['spring', 'Printemps'], ['birds', 'Oiseaux']];
+  ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces'], ['depth', 'Profondeur']]], ['smoke', 'Feux et fumée'], ['spring', 'Printemps'], ['birds', 'Oiseaux']];
 /** Le ski et le printemps ont leur saison. */
 const inSeason = ([name]) => (name !== 'ski' || isSkiSeason(seconds())) && (name !== 'spring' || isSpring(new Date()));
 const tabOf = (name) => TABS.find(([tab, , kinds]) => tab === name || kinds?.some(([kind]) => kind === name))[0];
@@ -276,6 +277,19 @@ const FORECASTS = {
     missing: () => tr('Prévision des glaces indisponible pour le moment.'), failing: () => tr('Prévision des glaces injoignable.'),
     loading: () => tr('Chargement des glaces…'), hint: () => tr('Touche le fleuve pour lire les glaces à un autre endroit.'),
   },
+  // Une seule grille : elle ne change ni avec l'heure, ni avec la marée.
+  depth: {
+    line: createDepth(redraw('depth')), point: [...POINT].reverse(), box: DEPTH_GRID.box, size: [2300, 1618], plain: true, single: true, on: 'sea',
+    colors: depthColors, at: depthAt, text: (value) => tr('{v} m', { v: number(roundDepth(value)) }),
+    when: () => tr('Profondeur de l’eau'),
+    label: (when) => (when ? tr('Carte des profondeurs du Saint-Laurent') : tr('Carte sans données sur la profondeur')),
+    say: (value, found, home) => (found === null ? tr('Aucune profondeur connue à cet endroit.')
+      : tr(home ? 'Devant Baie-Saint-Paul : environ {v}.' : 'Au point choisi : environ {v}.', { v: value })),
+    about: () => tr('Ne sert pas à la navigation.'),
+    missing: () => tr('Carte des profondeurs indisponible pour le moment.'), failing: () => tr('Carte des profondeurs injoignable.'),
+    loading: () => tr('Chargement des profondeurs…'),
+    legend: () => depthLegend(),
+  },
   snow: {
     ...cover(SNOW), line: createCover(SNOW, true)(redraw('snow')), point: HOME,
     text: (value) => (value < 1 ? tr('Presque pas de neige') : depth(value)),
@@ -350,7 +364,7 @@ const warmTimes = warmer(times);
 /** La dernière image, puis la même aux autres zooms. Pas l'heure entière : la source interdit les rafales. */
 export const warm = async () => { await warmTimes(); await fetchOthers(); };
 /** Un lien de l'app ouvre directement une couche. */
-const LINKS = { '#radar/glaces': 'ice', '#radar/ski': 'ski', '#radar/pannes': 'outages', '#radar/seismes': 'quakes', '#radar/printemps': 'spring' };
+const LINKS = { '#radar/glaces': 'ice', '#radar/profondeur': 'depth', '#radar/ski': 'ski', '#radar/pannes': 'outages', '#radar/seismes': 'quakes', '#radar/printemps': 'spring' };
 let visible = false;
 export function show(value) {
   visible = value;
@@ -1019,6 +1033,11 @@ const levelLegend = ({ levels, hint }) => el('div', {}, el('ul', { class: 'level
 const capital = (text) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 const darkLegend = () => el('div', {}, el('ul', { class: 'levels' }, ...DARK_LEVELS.map(([, words, color]) => el('li', {}, el('i', { style: `background: rgb(${color})` }), capital(tr(words))))),
   el('p', { class: 'when' }, `${tr('Lumière des villes dans le ciel, au-dessus de la tête, estimée d’après les lumières vues par satellite. Plus le ciel est noir, plus tu vois d’étoiles et d’aurores.')} ${tr('L’estimation ne compte ni les montagnes, ni la Lune, ni les nuages. Touche la carte pour lire un autre endroit.')}`));
+
+const depthLegend = () => el('div', {}, el('ul', { class: 'levels' }, ...DEPTH_LEVELS.map(([from, color], i) => {
+  const to = DEPTH_LEVELS[i + 1]?.[0];
+  return el('li', {}, el('i', { style: `background: rgb(${color})` }), !from ? tr('moins de {v} m', { v: to }) : to ? tr('{from} à {to} m', { from, to }) : tr('plus de {v} m', { v: from }));
+})), el('p', { class: 'when' }, `${tr('Profondeur approximative, par rapport au niveau moyen de l’eau. Elle ne suit pas la marée. Touche le fleuve pour lire un autre endroit.')} ${tr('Source : GEBCO {year}.', { year: String(DEPTH_YEAR) })}`));
 
 const smokeLegend = () => el('div', {},
   el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'fire' }), tr('foyer vu par satellite')), el('li', {}, el('i', { class: 'ban open' }), tr('feux à ciel ouvert interdits')), el('li', {}, el('i', { class: 'ban access' }), tr('accès à la forêt interdit'))),

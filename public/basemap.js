@@ -4,6 +4,7 @@
 import { BIRD_BOX } from './birds.js';
 import { iconPath } from './chart.js';
 import { ICE, SNOW } from './cover.js';
+import { DEPTH_GRID } from './depth.js';
 import { FLOW_BOX } from './flow.js';
 import { ISLANDS, PLACES, VIEWS, boxOf, cornersOf } from './map.js';
 import { tr } from './lang.js';
@@ -73,7 +74,7 @@ function style(land) {
   const layers = [
     { id: 'sea', type: 'background' },
     { id: 'ice', type: 'raster', source: 'ice', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous la terre : les cases débordent sur la rive
-    ...['waves', 'water'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0 } })),
+    ...['waves', 'water', 'depth'].map((id) => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0 } })),
     { id: 'land', type: 'fill', source: 'land', filter: only('land') },
     { id: 'snow', type: 'raster', source: 'snow', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85, 'raster-fade-duration': 0 } }, // sous l'eau : le vrai rivage la découpe
     { id: 'snow-sea', type: 'fill', source: 'land', filter: only('sea'), layout: { visibility: 'none' } },
@@ -139,6 +140,7 @@ function style(land) {
       smoke: { type: 'image', coordinates: cornersOf(WIND_BOX) },
       waves: { type: 'image', coordinates: cornersOf(ICE.box) },
       water: { type: 'image', coordinates: cornersOf(ICE.box) },
+      depth: { type: 'image', coordinates: cornersOf(DEPTH_GRID.box) },
       fires: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       quakes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       outages: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
