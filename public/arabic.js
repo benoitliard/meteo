@@ -431,7 +431,7 @@ export const ARABIC = {
   'Prochains jours': 'الأيام القادمة',
   'émises {when}': 'صدرت {when}',
   'Source injoignable.': 'تعذّر الاتصال بالمصدر.',
-  'Prochaines heures : température et précipitations': 'الساعات القادمة: الحرارة والهطول',
+  'Prochaines heures : température, précipitations et vent': 'الساعات القادمة: الحرارة والهطول والرياح',
   ' de pluie': ' من المطر',
   ' de neige': ' من الثلج',
   ' de pluie verglaçante': ' من المطر المتجمد',

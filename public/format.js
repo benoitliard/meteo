@@ -43,4 +43,6 @@ export function whenText(t, now, bare = false) {
 const DIRECTIONS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
 const LETTERS = { en: { O: 'W' }, ar: { N: ' شمال', S: ' جنوب', E: ' شرق', O: ' غرب' } }[lang] ?? {};
 /** Degrés -> « SO », « SW » */
-export const directionName = (from) => DIRECTIONS[Math.round(from / 22.5) % 16].replace(/./g, (letter) => LETTERS[letter] ?? letter).trim();
+export const directionName = (from) => directionText(DIRECTIONS[Math.round(from / 22.5) % 16]);
+/** « SO » du bulletin français -> « SW » en anglais */
+export const directionText = (name) => name.replace(/./g, (letter) => LETTERS[letter] ?? letter).trim();

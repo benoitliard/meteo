@@ -47,7 +47,10 @@ test('regroupe jour et nuit, et garde les textes officiels', () => {
   assert.equal(city.days[6].night, undefined);
   assert.equal(city.hours.length, 24);
   assert.deepEqual(city.sun, { rise: at('2026-12-24T12:28:00Z'), set: at('2026-12-24T20:55:00Z') });
-  assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', condition: 'Pluie parfois forte', french: 'Pluie parfois forte', chance: 100 });
+  assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', condition: 'Pluie parfois forte', french: 'Pluie parfois forte', chance: 100, wind: 15, gust: null, from: 'S' });
+  const raw = JSON.parse(fixture('ec-city.json'));
+  const blow = (speed, direction) => { raw.properties.hourlyForecastGroup.hourlyForecasts[0].wind = { speed: { value: { fr: speed } }, direction: { value: { fr: direction } } }; const { wind, gust, from } = parseCity(JSON.stringify(raw)).hours[0]; return [wind, gust, from]; };
+  assert.deepEqual([blow('Calme', undefined), blow(10, 'VR'), blow(undefined, 'NE')], [[0, null, null], [10, null, null], [null, null, 'NE']]);
 });
 
 test('sans lever ou coucher du soleil, le reste du bulletin est gardé', () => {

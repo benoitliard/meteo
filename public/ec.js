@@ -69,6 +69,9 @@ export function parseCity(text) {
       condition: labelOf(hour.condition),
       french: fr(hour.condition),
       chance: finite(fr(hour.lop?.value)),
+      wind: fr(hour.wind?.speed?.value) === 'Calme' ? 0 : finite(fr(hour.wind?.speed?.value)),
+      gust: finite(fr(hour.wind?.gust?.value)),
+      from: /^[NSEO]{1,3}$/.exec(fr(hour.wind?.direction?.value) ?? '')?.[0] ?? null, // « VR » : vent variable, sans direction
     })).filter(({ t, temp }) => t !== null && temp !== null),
   };
 }

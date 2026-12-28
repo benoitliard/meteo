@@ -463,7 +463,7 @@ export const TEXTS = {
   'Prochains jours': ['Next days', 'Próximos días'],
   'émises {when}': ['issued {when}', 'emitido {when}'],
   'Source injoignable.': ['Source unreachable.', 'Fuente inaccesible.'],
-  'Prochaines heures : température et précipitations': ['Next hours: temperature and precipitation', 'Próximas horas: temperatura y precipitaciones'],
+  'Prochaines heures : température, précipitations et vent': ['Next hours: temperature, precipitation and wind', 'Próximas horas: temperatura, precipitaciones y viento'],
   ' de pluie': [' of rain', ' de lluvia'],
   ' de neige': [' of snow', ' de nieve'],
   ' de pluie verglaçante': [' of freezing rain', ' de lluvia helada'],

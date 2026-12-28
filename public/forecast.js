@@ -4,7 +4,7 @@ import { createView, paint, retryButton, trouble, waiting, warmer } from './bloc
 import { el, icon, skyGlyph } from './chart.js';
 import { city } from './city.js';
 import { ALERTS_URL, activeAlerts, parseAlerts, upcoming, verified } from './ec.js';
-import { clock, dayName, hourText, monthDay, number, weekday, whenText } from './format.js';
+import { clock, dayName, directionText, hourText, monthDay, number, weekday, whenText } from './format.js';
 import { lang, officialText, tr } from './lang.js';
 import { rainSince, readings } from './readings.js';
 import { airNow, airRisk, moonAt, moonEvents, moonPath, parseAirView } from './sky.js';
@@ -120,19 +120,20 @@ function forecastCard(forecast, now) {
   // Une échelle par unité, avec un minimum : une petite quantité garde une petite barre.
   const top = { mm: 4, cm: 2 };
   for (const { kind, value } of parts.flat().filter(Boolean)) if (value) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value);
-  const hours = forecast.hours.map(({ t, temp, sky, condition, chance }, i) => el('li', {},
+  const hours = forecast.hours.map(({ t, temp, sky, condition, chance, ...air }, i) => el('li', {},
     el('span', { class: 'hour' }, hourText(new Date(t * 1000).getHours())),
     skyGlyph(sky),
     el('span', { class: 'sr' }, condition ?? ''),
     el('b', {}, degrees(temp)),
     ...amountCell(parts[i], top),
     el('span', { class: 'chance' }, chance === null ? '' : `${number(chance)} %`,
-      el('span', { class: 'sr' }, tr(' de probabilité de précipitations')))));
+      el('span', { class: 'sr' }, tr(' de probabilité de précipitations'))),
+    ...windCell(air)));
   return [el('section', { class: 'card' },
     head(tr('Prochaines heures'), el('p', { class: 'when' }, tr('émises {when}', { when: whenText(forecast.issued, now) }))),
     ...(failing ? [trouble(city, 'previsions', tr('Source injoignable.'))] : []),
     ...totals(forecast, now),
-    ...(hours.length ? [el('ul', { class: 'hours', tabindex: 0, 'data-keep': 'heures', 'aria-label': tr('Prochaines heures : température et précipitations') }, ...hours)] : []),
+    ...(hours.length ? [el('ul', { class: 'hours', tabindex: 0, 'data-keep': 'heures', 'aria-label': tr('Prochaines heures : température, précipitations et vent') }, ...hours)] : []),
     ...amountNote(plans, parts)),
   el('section', { class: 'card' },
     head(tr('Prochains jours')),
@@ -153,6 +154,16 @@ function amountCell(part, top) {
     ...(shown.length ? shown : [null]).map((amount) => (!amount ? el('span', { class: 'amount' })
       : el('span', { class: 'amount' }, amount.value === null ? '–' : `${amount.model ? '~' : ''}${small(amount.value)} `,
         ...(amount.value === null ? [] : [el('small', {}, KINDS[amount.kind][2])]), el('span', { class: 'sr' }, FULL[amount.kind])))),
+  ];
+}
+
+/** Vent du bulletin : vitesse, direction, rafales. Trois lignes réservées, pour garder les heures alignées. */
+function windCell({ wind = null, gust = null, from = null }) {
+  const side = wind && from ? directionText(from) : '';
+  return [
+    el('span', { class: 'blow', 'aria-hidden': 'true' }, ...(wind === null ? [] : [
+      el('span', {}, el('b', {}, number(wind)), ' ', el('small', {}, 'km/h')), el('span', {}, side), el('span', {}, gust === null ? '' : tr('raf. {v}', { v: number(gust) }))])),
+    ...(wind === null ? [] : [el('span', { class: 'sr' }, [`${tr('vent {v} km/h', { v: number(wind) })} ${side}`.trim(), gust !== null && tr('rafales {v}', { v: number(gust) })].filter(Boolean).join(lang === 'ar' ? '، ' : ', '))]),
   ];
 }
 
