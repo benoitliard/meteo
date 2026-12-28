@@ -113,10 +113,10 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; paddin
 #now-card { --sky: #465b6e; color: #fff; background: var(--sky); }
 #now-card:is([data-sky=sunny], [data-sky=windy]) { --sky: #1c65a6; }
 #now-card[data-sky=partly] { --sky: #34699a; }
-#now-card:is([data-sky=rain], [data-sky=mix]) { --sky: #365a78; }
-#now-card[data-sky=snow] { --sky: #4b6a85; }
+#now-card:is([data-sky=rain], [data-sky=mix], [data-sky=freezing], [data-sky=drizzle]) { --sky: #365a78; }
+#now-card:is([data-sky=snow], [data-sky=pellets], [data-sky=snowPellets], [data-sky=blowing]) { --sky: #4b6a85; }
 #now-card[data-sky=fog] { --sky: #586672; }
-#now-card[data-sky=storm] { --sky: #373f5c; }
+#now-card:is([data-sky=storm], [data-sky=tornado]) { --sky: #373f5c; }
 #now-card[data-sky=night] { --sky: #162a48; }
 #now-card[data-sky=partlyNight] { --sky: #243a55; }
 #now-card:is([data-sky=sunrise], [data-sky=sunset]) { --sky: #46588f; }
@@ -145,6 +145,7 @@ a.doubt { display: flex; align-items: center; gap: 8px; min-height: 44px; paddin
 .hours li { position: relative; flex: 0 0 58px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .hours .icon { width: 24px; height: 24px; }
 .hours .hour, .hours .chance { font-size: 15px; color: var(--soft); }
+.hours .hazard { height: 15px; font-size: 12px; font-weight: 700; line-height: 15px; white-space: nowrap; }
 .hours b { font-size: 20px; }
 .hours .bar { display: flex; align-items: flex-end; width: 100%; height: 45px; margin-top: 4px; border-bottom: 1px solid var(--line); }
 .hours .bar i { width: calc(100% - 3px); background: var(--water); }

@@ -120,9 +120,12 @@ function forecastCard(forecast, now) {
   // Une échelle par unité, avec un minimum : une petite quantité garde une petite barre.
   const top = { mm: 4, cm: 2 };
   for (const { kind, value } of parts.flat().filter(Boolean)) if (value) top[KINDS[kind][2]] = Math.max(top[KINDS[kind][2]], value);
-  const hours = forecast.hours.map(({ t, temp, sky, condition, chance, ...air }, i) => el('li', {},
+  const notes = [[/^Verglas/, 'Verglas : pluie ou bruine verglaçante.'], [/^Poudrerie/, 'Poudrerie : neige soulevée par le vent ; elle réduit la visibilité.'], [/\?$/, '« ? » : c’est possible, sans être la prévision principale.']].flatMap(([kind, note]) => (forecast.hours.some(({ hazard }) => kind.test(hazard ?? '')) ? [note] : []));
+  const marked = forecast.hours.some(({ hazard }) => hazard); // une ligne de plus, seulement s'il y a un mot à écrire
+  const hours = forecast.hours.map(({ t, temp, sky, hazard, condition, chance, ...air }, i) => el('li', {},
     el('span', { class: 'hour' }, hourText(new Date(t * 1000).getHours())),
     skyGlyph(sky),
+    ...(marked ? [el('span', { class: 'hazard', 'aria-hidden': 'true' }, hazard ? tr(hazard) : '')] : []),
     el('span', { class: 'sr' }, condition ?? ''),
     el('b', {}, degrees(temp)),
     ...amountCell(parts[i], top),
@@ -134,7 +137,8 @@ function forecastCard(forecast, now) {
     ...(failing ? [trouble(city, 'previsions', tr('Source injoignable.'))] : []),
     ...totals(forecast, now),
     ...(hours.length ? [el('ul', { class: 'hours', tabindex: 0, 'data-keep': 'heures', 'aria-label': tr('Prochaines heures : température, précipitations et vent') }, ...hours)] : []),
-    ...amountNote(plans, parts)),
+    ...amountNote(plans, parts),
+    ...(notes.length ? [el('p', { class: 'when note' }, notes.map((note) => tr(note)).join(' '))] : [])),
   el('section', { class: 'card' },
     head(tr('Prochains jours')),
     ...dayChart(forecast),

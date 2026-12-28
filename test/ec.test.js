@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { amountUrl, amountsAt, createOutlook, dayWindow, keysFor, needed, outlookUrl, planDays, parseAmount, parsePrecipitation, planHour, runOf } from '../public/amounts.js';
 import {
   ALERT_CHECK, FORECAST_LIFE, MARINE_CHECK, activeAlerts, marineForecast, parseAlerts, parseCity, parseMarine, parseTimes,
-  radarUrl, skyOf, upcoming, verified,
+  hazardOf, radarUrl, skyOf, upcoming, verified,
 } from '../public/ec.js';
 import { tint, typesOf } from '../public/nextradar.js';
 import { createAppServer } from '../src/app.js';
@@ -47,7 +47,7 @@ test('regroupe jour et nuit, et garde les textes officiels', () => {
   assert.equal(city.days[6].night, undefined);
   assert.equal(city.hours.length, 24);
   assert.deepEqual(city.sun, { rise: at('2026-12-24T12:28:00Z'), set: at('2026-12-24T20:55:00Z') });
-  assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', condition: 'Pluie parfois forte', french: 'Pluie parfois forte', chance: 100, wind: 15, gust: null, from: 'S' });
+  assert.deepEqual(city.hours[0], { t: at('2026-12-24T14:00:00Z'), temp: 3, sky: 'rain', hazard: null, condition: 'Pluie parfois forte', french: 'Pluie parfois forte', chance: 100, wind: 15, gust: null, from: 'S' });
   const raw = JSON.parse(fixture('ec-city.json'));
   const blow = (speed, direction) => { raw.properties.hourlyForecastGroup.hourlyForecasts[0].wind = { speed: { value: { fr: speed } }, direction: { value: { fr: direction } } }; const { wind, gust, from } = parseCity(JSON.stringify(raw)).hours[0]; return [wind, gust, from]; };
   assert.deepEqual([blow('Calme', undefined), blow(10, 'VR'), blow(undefined, 'NE')], [[0, null, null], [10, null, null], [null, null, 'NE']]);
@@ -91,9 +91,30 @@ test('montre les avis en vigueur, tels quels, puis les retire à leur expiration
 });
 
 test('un code d’icône inconnu ne donne aucune icône', () => {
-  assert.equal(skyOf(14), 'snow');
+  assert.equal(skyOf(16), 'snow');
   assert.equal(skyOf(29), null);
   assert.equal(skyOf(undefined), null);
+});
+
+test('grésil et verglas : l’icône et le mot viennent du texte, et un risque reste un risque', () => {
+  for (const [condition, icon, word] of [
+    ['Neige mêlée de grésil', 'snowPellets', '+ grésil'], ['Grésil', 'pellets', 'Grésil'], ['Grésil mêlé de neige', 'pellets', 'Grésil'],
+    ['Grésil mêlé de pluie verglaçante', 'freezing', 'Verglas'], ['Pluie verglaçante', 'freezing', 'Verglas'],
+    ['Neige mêlée de grésil. Risque de pluie verglaçante ', 'snowPellets', 'Verglas ?'],
+    ['Possibilité d\'averses de neige. Risque de bruine verglaçante', null, 'Verglas ?'],
+    ['Possibilité de pluie verglaçante', 'freezing', 'Verglas ?'], ['Neige. Risque de grésil', null, 'Grésil ?'],
+    ['Neige parfois forte et poudrerie', 'blowing', 'Poudrerie'], ['Poudrerie basse', 'blowing', 'Poudrerie'], ['Neige mêlée de grésil et poudrerie', 'snowPellets', 'Poudrerie'],
+    ['Neige et poudrerie. Risque de bruine verglaçante', 'blowing', 'Verglas ?'],
+    ['Neige ou grésil', 'snowPellets', 'Grésil ?'], ['Pluie verglaçante intermittente ou pluie', 'freezing', 'Verglas'], ['Pluie parfois forte. Risque d\'orages', null, 'Orage ?'],
+    ['Orage avec grêle', 'storm', 'Grêle'], ['Orage avec pluie', 'storm', 'Orage'], ['Tornade', 'tornado', 'Tornade'], ['Nuage en entonnoir', 'tornado', 'Trombe'],
+    ['Blizzard', 'blowing', 'Blizzard'], ['Quasi blizzard', 'blowing', 'Poudrerie'], ['Bancs de brouillard', null, 'Brouillard'], ['Brume', null, 'Brume'], ['Brume sèche', null, null],
+    ['Fumée', null, 'Fumée'], ['Tempête de poussière', null, 'Poussière'], ['Cristaux de glace', null, 'Cristaux'], ['Bruine intermittente mêlée de pluie', null, 'Bruine'],
+    ['Possibilité d\'averses ou bruine', null, null], ['Possibilité d\'averses de pluie ou de neige fondante', null, 'Fondante'], ['Pluie', null, null],
+    ['Brouillard verglaçant', null, 'Brouillard'], ['Neige', null, null], [null, null, null],
+  ]) assert.deepEqual(hazardOf(condition), { icon, word }, String(condition));
+  assert.equal(skyOf(17, 'Neige mêlée de grésil'), 'snowPellets');
+  assert.equal(skyOf(17, 'Neige'), 'snow');
+  assert.equal(skyOf(14), 'freezing');
 });
 
 test('lit le bulletin maritime de la zone, sans inventer de vagues', () => {

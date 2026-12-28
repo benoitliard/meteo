@@ -23,11 +23,37 @@ const finite = (value) => (Number.isFinite(value) ? value : null);
 
 // Codes d'icône d'Environnement Canada -> icônes de l'app.
 const SKY = Object.entries({
-  sunny: [0, 1], partly: [2, 3, 4, 5, 22], cloudy: [10], rain: [6, 11, 12, 13, 28, 36], mix: [7, 15, 37],
-  snow: [8, 14, 16, 17, 18, 25, 26, 27, 38, 40], storm: [9, 19, 39, 41, 42, 46, 47, 48], fog: [23, 24, 44, 45],
+  sunny: [0, 1], partly: [2, 3, 4, 5, 22], cloudy: [10], rain: [6, 11, 12, 13, 36], mix: [7, 15, 37],
+  snow: [8, 16, 17, 18, 25, 26, 38, 40], freezing: [14], pellets: [27], storm: [9, 19, 39, 46, 47], tornado: [41, 42, 48], drizzle: [28], fog: [23, 24, 44, 45],
   night: [30, 31], partlyNight: [32, 33, 34, 35], windy: [43],
 });
-export const skyOf = (code) => SKY.find(([, codes]) => codes.includes(code))?.[0] ?? null;
+/** Ce que l'icône ne dit pas seule, du plus au moins dangereux : le premier trouvé est écrit. `true` : un simple risque est écrit aussi, avec « ? ». */
+const HAZARDS = [
+  ['Tornade', /tornade/i], ['Trombe', /trombe|entonnoir/i], ['Blizzard', /^(?!quasi).*blizzard/i], ['Verglas', /(?:pluie|bruine) verglaç/i, true],
+  ['Grêle', /grêle/i, true], ['Orage', /orage/i, true], ['Poudrerie', /poudrerie|quasi.blizzard/i], ['Grésil', /grésil/i, true],
+  ['Brouillard', /brouillard/i], ['Fumée', /fumée/i], ['Poussière', /poussière|sable/i], ['Brume', /brume(?! sèche)/i],
+  ['Cristaux', /cristaux/i], ['Fondante', /fondante/i], ['Bruine', /^(?:possibilité de |faible |forte )*bruine/i],
+];
+const MILD = ['Fondante', 'Bruine']; // un genre de neige ou de pluie, pas un danger : la probabilité suffit
+/** Icônes que le code officiel confond avec une autre. Le reste suit le code. */
+const DRAWN = [
+  ['tornado', /tornade|trombe|entonnoir/i], ['storm', /orage/i], ['freezing', /(?:pluie|bruine) verglaç/i], ['snowPellets', /neige.*grésil/i], ['pellets', /grésil|grêle/i],
+  ['blowing', /poudrerie|blizzard/i], ['snow', /neige en grains/i],
+];
+/** Icône et mot d'une heure, lus dans le texte français du bulletin. « ? » : possible, sans être la prévision principale. */
+export function hazardOf(condition) {
+  const [main = '', ...others] = (condition ?? '').split('. ');
+  const maybe = /^(?:possibilité|risque)/i.test(main);
+  const [first = '', ...choices] = main.split(' ou '); // « neige ou grésil » : le second n'est pas sûr
+  const wordOf = ([word, kind, risky]) => {
+    if (kind.test(first) && (!maybe || MILD.includes(word))) return word === 'Grésil' && /mêlée?s? de grésil/i.test(first) ? '+ grésil' : word;
+    if (word === 'Fondante' && kind.test(main)) return word;
+    return risky && [first, ...choices, ...others].some((text) => kind.test(text)) ? `${word} ?` : null;
+  };
+  return { icon: DRAWN.find(([, kind]) => kind.test(main))?.[0] ?? null, word: HAZARDS.map(wordOf).find(Boolean) ?? null };
+}
+/** L'icône du bulletin ; le texte précise ce que le code confond. */
+export const skyOf = (code, condition) => hazardOf(condition).icon ?? SKY.find(([, codes]) => codes.includes(code))?.[0] ?? null;
 
 /** Lever et coucher du soleil publiés avec le bulletin, ou null s'il en manque un. */
 function parseSun(riseSet) {
@@ -45,7 +71,7 @@ export function parseCity(text) {
     const part = {
       name: labelOf(forecast.period?.textForecastName),
       temp: finite(fr(forecast.temperatures?.temperature?.[0]?.value)),
-      sky: skyOf(forecast.abbreviatedForecast?.icon?.value),
+      sky: skyOf(forecast.abbreviatedForecast?.icon?.value, fr(forecast.abbreviatedForecast?.textSummary)),
       short: labelOf(forecast.abbreviatedForecast?.textSummary),
       text: officialOf(forecast.textSummary),
       ...officialPart(forecast, issued),
@@ -65,7 +91,8 @@ export function parseCity(text) {
     hours: (hourlyForecastGroup?.hourlyForecasts ?? []).filter(Boolean).map((hour) => ({
       t: seconds(hour.timestamp),
       temp: finite(fr(hour.temperature?.value)),
-      sky: skyOf(hour.iconCode?.value),
+      sky: skyOf(hour.iconCode?.value, fr(hour.condition)),
+      hazard: hazardOf(fr(hour.condition)).word,
       condition: labelOf(hour.condition),
       french: fr(hour.condition),
       chance: finite(fr(hour.lop?.value)),
