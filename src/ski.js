@@ -1,4 +1,5 @@
 // Montagnes de ski proches : météo d'Open-Meteo (CC-BY 4.0), et pistes ouvertes lues sur le site des stations qui le permettent.
+// Neige à venir et neige au sol : lues sur meteosimple.org, le projet frère, pour que les deux sites donnent les mêmes chiffres. En panne, Open-Meteo prend le relais.
 // Une lecture pour tous les visiteurs, gardée en mémoire. Rien n'est lu hors saison.
 // Vérifié le 26 décembre 2026 pour chaque site lu : robots.txt n'interdit pas la page, et aucun texte trouvé ne réserve son contenu.
 // Mont-Sainte-Anne, Stoneham, le Massif du Sud, Saint-Raymond et le Mont Orignal : seulement un lien.
@@ -9,6 +10,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 const EVERY = 60 * 60_000;
 const LIFE = 12 * HOUR;
+const AMOUNTS_LIFE = 3 * HOUR; // plus vieux, « à partir de maintenant » devient faux
 
 /** `at` : repère dans la page ; le texte est lu après lui, sur `reach` caractères. `count` nomme les pistes autant que possible. */
 const AFTER = /(\d{1,3}) ?\/ ?(\d{1,3})/;
@@ -61,8 +63,26 @@ export function parseSki(text) {
   return places.map(({ hourly, hourly_units: units }) => {
     if (units?.temperature_2m !== '°C' || units.wind_speed_10m !== 'km/h' || units.snowfall !== 'cm') throw new Error('unité inattendue');
     if (!hourly.time?.length) throw new Error('aucune heure');
-    return { time: hourly.time, temps: between(hourly.temperature_2m, -70, 55), winds: between(hourly.wind_speed_10m, 0, 300), snow: between(hourly.snowfall, 0, 60) };
+    return { time: hourly.time, temps: between(hourly.temperature_2m, -70, 55), winds: between(hourly.wind_speed_10m, 0, 300), snow: between(hourly.snowfall, 0, 60).map((v) => (v === null ? null : v / 0.7)) }; // Open-Meteo compte 0,7 cm par mm d'eau ; nos cartes de neige, 1 cm
   });
+}
+export const AMOUNTS_URL = 'https://meteosimple.org/api/ski';
+/** « 35 cm » ou « moins de 1 cm » -> nombre ; tout autre texte -> null. */
+const cmOf = (text) => { const found = /^(moins de )?(\d{1,3}(?:,\d)?)\scm$/.exec(text ?? ''); return !found ? null : found[1] ? 0.5 : Number(found[2].replace(',', '.')); };
+/** Neige par montagne : { soon (3 jours), later (7 jours), ground: { cm, km } ou null }. Une montagne absente manque. */
+export function parseAmounts(text) {
+  const features = JSON.parse(text)?.marks?.features;
+  if (!Array.isArray(features)) throw new Error('réponse inattendue');
+  const found = new Map(MOUNTAINS.flatMap(({ name }) => {
+    const p = features.find(({ properties }) => properties?.head === name)?.properties;
+    const value = (label) => cmOf(p?.rows?.find?.(([one]) => one === label)?.[1]);
+    const [soon, later] = [value('D’ici 3 jours'), value('D’ici 7 jours')];
+    const ground = /^Neige au sol : (.+), mesurée à (\d{1,2}) km$/.exec(p?.more ?? '');
+    const depth = cmOf(ground?.[1]);
+    return soon === null && later === null ? [] : [[name, { soon, later, ground: depth === null ? null : { cm: depth, km: Number(ground[2]) } }]];
+  }));
+  if (!found.size) throw new Error('aucune quantité lisible');
+  return found;
 }
 /** L'heure à montrer : 13 h (18 h, temps universel), aujourd'hui, puis demain dès 16 h. */
 export const skiHour = (now) => Math.ceil((now - 21 * HOUR) / DAY) * DAY + 18 * HOUR;
@@ -75,6 +95,7 @@ export function snowWithin({ time, snow }, now, days) {
 
 export function createSki({ fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
   let weather = null; // { at, places }
+  let amounts = null; // { at, found }
   const runs = new Map(); // montagne -> { open, total, t, snow, cover }
   async function refresh() {
     const now = clock();
@@ -85,6 +106,10 @@ export function createSki({ fetcher = fetch, log = console, clock = () => Math.f
       const body = await download(fetcher, SKI_URL, { timeout: 30_000, limit: 2_000_000, type: 'application/json' });
       weather = { at: clock(), places: parseSki(body.toString('utf8')) };
     } catch (error) { fail('météo', error); }
+    try {
+      const body = await download(fetcher, AMOUNTS_URL, { timeout: 30_000, limit: 2_000_000, type: 'application/json' });
+      amounts = { at: clock(), found: parseAmounts(body.toString('utf8')) };
+    } catch (error) { fail('neige à venir', error); }
     // Une page illisible garde l'ancien compte, qui finit par expirer.
     for (const site of isReading(now) ? SITES : []) {
       try {
@@ -113,13 +138,16 @@ export function createSki({ fetcher = fetch, log = console, clock = () => Math.f
       const places = weather && now - weather.at < LIFE ? weather.places : null;
       const fresh = (last) => last && now - last.t < RUNS_FRESH;
       if (!places && ![...runs.values()].some(fresh)) return null;
+      const shared = amounts && now - amounts.at < AMOUNTS_LIFE ? amounts.found : new Map();
       const hour = skiHour(now);
       return { now, hour, weather: Boolean(places), hills: MOUNTAINS.map(({ name }, i) => {
         const place = places?.[i];
         const at = place ? place.time.indexOf(hour) : -1;
         const last = runs.get(name);
+        const snow = shared.get(name);
         return {
-          name, temp: place?.temps[at] ?? null, wind: place?.winds[at] ?? null, soon: place ? snowWithin(place, now, 2) : null, later: place ? snowWithin(place, now, 7) : null,
+          name, temp: place?.temps[at] ?? null, wind: place?.winds[at] ?? null, 
+          soon: snow?.soon ?? (place ? snowWithin(place, now, 3) : null), later: snow?.later ?? (place ? snowWithin(place, now, 7) : null), ground: snow?.ground ?? null,
           runs: fresh(last) ? last : null,
         };
       }) };

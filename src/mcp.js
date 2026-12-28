@@ -226,10 +226,10 @@ export function createMcp({ config, store, forecast = null, roads = null, models
     return {
       montagnes: !view ? unknown('la météo des montagnes ne se charge pas') : !list ? 'hors saison (de la mi-novembre à la fin d’avril)' : list.map((one) => ({
         nom: one.name, distance_km: round(one.away, 0), meteo: !weather ? unknown('la météo des montagnes ne se charge pas')
-          : { prevu_a: when(hour), temperature_c: round(one.temp), vent_kmh: round(one.wind, 0), neige_a_venir_2_jours_cm: one.soon ?? unknown('prévision incomplète'), neige_a_venir_7_jours_cm: one.later ?? unknown('prévision incomplète') },
+          : { prevu_a: when(hour), temperature_c: round(one.temp), vent_kmh: round(one.wind, 0), neige_a_venir_3_jours_cm: one.soon ?? unknown('prévision incomplète'), neige_a_venir_7_jours_cm: one.later ?? unknown('prévision incomplète'), ...(one.ground ? { neige_au_sol: { cm: one.ground.cm, mesuree_a_km: one.ground.km } } : {}) },
         pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, lu_a: when(one.runs.t), neige_24_h_cm: one.runs.snow, couverture: one.runs.cover } : unknown('voir le site de la montagne'), site: one.url,
       })),
-      sources: 'Open-Meteo, modèles d’Environnement Canada (CC-BY 4.0) ; sites des stations de ski',
+      sources: 'Environnement Canada, lu par meteosimple.org et Open-Meteo (CC-BY 4.0) ; sites des stations de ski',
     };
   }
 

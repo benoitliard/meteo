@@ -49,4 +49,9 @@ export const ISLANDS = [
   ['Îles de Kamouraska', -69.883, 47.599, 9], ['Île aux Lièvres', -69.732, 47.854, 8], ['Îles du Pot à l’Eau-de-Vie', -69.684, 47.876, 9], ['Île Rouge', -69.555, 48.070, 9],
   ['Île Verte', -69.442, 48.023, 8], ['Île aux Pommes', -69.324, 48.105, 9], ['Île aux Basques', -69.249, 48.142, 9], ['Île du Bic', -68.860, 48.401, 8],
   ['Île Saint-Barnabé', -68.571, 48.470, 8], ['Île du Corossol', -66.386, 50.091, 9], ['Île Grande Basque', -66.364, 50.162, 9], ['Île Bonaventure', -64.161, 48.495, 8],
+  // Plus petites : elles cèdent leur place aux premières.
+  ['Les Pèlerins', -69.733, 47.730, 9], ['Île aux Fraises', -69.804, 47.759, 9], ['Île de la Baie des Rochers', -69.804, 47.955, 9], ['Île Sainte-Marguerite', -70.623, 47.035, 9],
+  ['Île à Deux Têtes', -70.627, 47.056, 9], ['Île au Canot', -70.560, 47.086, 9], ['Îles aux Loups Marins', -70.431, 47.233, 9], ['Île Bicquette', -68.891, 48.415, 9],
+  ['Îlet Canuel', -68.583, 48.446, 9], ['Île de la Baie des Plongeurs', -68.986, 48.770, 9], ['Île Manowin', -66.397, 50.103, 9], ['La Petite Basque', -66.358, 50.134, 9],
+  ['La Petite Boule', -66.300, 50.166, 9], ['La Grosse Boule', -66.291, 50.143, 9],
 ];

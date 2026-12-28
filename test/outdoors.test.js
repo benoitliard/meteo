@@ -15,7 +15,7 @@ import { rainfalls } from '../src/curious.js';
 import { nightAt, planetsOf } from '../src/night.js';
 import { currentQuakes, nearHome, parseQuakes } from '../public/quakes.js';
 import { VERSION_URL, createOutages, parseOutages, parseVersion } from '../src/outages.js';
-import { SITES, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
+import { AMOUNTS_URL, parseAmounts, SITES, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
 
 const at = (text) => Date.parse(text) / 1000;
 const NOW = at('2026-12-26T15:00:00Z');
@@ -75,11 +75,11 @@ test('ski : un compte douteux ou une page changée ne donne rien', () => {
   assert.deepEqual(runsIn('Ski Alpin <i>Remontées (1/4)</i> Pistes (6/27)', fonds), { open: 6, total: 27 });
 });
 
-const forecast = (snow = 0.5, unit = 'cm') => ({ hourly_units: { temperature_2m: '°C', wind_speed_10m: 'km/h', snowfall: unit },
+const forecast = (snow = 0.35, unit = 'cm') => ({ hourly_units: { temperature_2m: '°C', wind_speed_10m: 'km/h', snowfall: unit },
   hourly: { time: Array.from({ length: 216 }, (_, i) => at('2026-12-26T00:00:00Z') + i * HOUR), temperature_2m: Array(216).fill(-8), wind_speed_10m: Array(216).fill(12), snowfall: Array(216).fill(snow) } });
-test('ski : deux jours et sept jours de neige, et la météo reste quand un site se tait', async () => {
+test('ski : trois jours et sept jours de neige, et la météo reste quand un site se tait', async () => {
   const [place] = parseSki(JSON.stringify(MOUNTAINS.map(() => forecast())));
-  assert.deepEqual([snowWithin(place, NOW, 2), snowWithin(place, NOW, 7), snowWithin(place, NOW, 30)], [24, 84, null]);
+  assert.deepEqual([snowWithin(place, NOW, 3), snowWithin(place, NOW, 7), snowWithin(place, NOW, 30)], [36, 84, null]);
   assert.throws(() => parseSki(JSON.stringify(MOUNTAINS.map(() => forecast(1, 'inch')))));
   assert.throws(() => parseSki(JSON.stringify([forecast()])));
   let now = NOW;
@@ -92,7 +92,8 @@ test('ski : deux jours et sept jours de neige, et la météo reste quand un site
   await ski.refresh();
   const { hills } = parseHills(JSON.stringify(ski.view()));
   assert.deepEqual([hills[0].runs.open, hills[0].temp, hills[0].later, hills[1].runs], [12, -8, 84, null]);
-  assert.equal(hillFeatures(hills, String).features[0].properties.price, '84');
+  assert.deepEqual(hillFeatures(hills, String, ['a', 'b', 'c']).features[0].properties.rows, [['a', '4.5'], ['b', '36'], ['c', '84']]);
+  assert.equal(hills[0].ground, null);
   now += 13 * HOUR; // la météo est trop vieille ; les pistes aussi
   assert.equal(ski.view(), null);
   const runsOnly = createSki({ log: quiet, clock: () => NOW, fetcher: async (url) => { if (url === massif.url) return new Response(PAGE, { headers: { 'content-type': 'text/html' } }); throw new Error('panne'); } });
@@ -100,6 +101,25 @@ test('ski : deux jours et sept jours de neige, et la météo reste quand un site
   assert.deepEqual([runsOnly.view().weather, runsOnly.view().hills[0].runs.open], [false, 12]);
   now = at('2027-06-01T15:00:00Z');
   assert.equal(parseHills(JSON.stringify(ski.view())).hills, null);
+});
+
+test('ski : les quantités de meteosimple.org passent devant, et un texte inconnu ne donne rien', async () => {
+  const one = (head, soon, later, more) => ({ properties: { head, rows: [['Dern. 24 h', '–'], ['D’ici 3 jours', soon], ['D’ici 7 jours', later]], more } });
+  const body = JSON.stringify({ marks: { features: [one('Le Massif de Charlevoix', '35 cm', '37 cm', 'Neige au sol : 12 cm, mesurée à 25 km'), one('Mont Grand-Fonds', 'moins de 1 cm', '–')] } });
+  const found = parseAmounts(body);
+  assert.deepEqual([...found.values()], [{ soon: 35, later: 37, ground: { cm: 12, km: 25 } }, { soon: 0.5, later: null, ground: null }]);
+  for (const text of ['{}', '{"marks":{"features":[]}}']) assert.throws(() => parseAmounts(text));
+  let now = NOW;
+  const ski = createSki({ log: quiet, clock: () => now, fetcher: async (url) => {
+    if (url === AMOUNTS_URL) return new Response(body, { headers: { 'content-type': 'application/json' } });
+    if (url.includes('open-meteo')) return new Response(JSON.stringify(MOUNTAINS.map(() => forecast())), { headers: { 'content-type': 'application/json' } });
+    throw new Error('panne');
+  } });
+  await ski.refresh();
+  const amounts = () => ski.view().hills.slice(0, 3).map(({ soon, later }) => [soon, later]);
+  assert.deepEqual(amounts(), [[35, 37], [0.5, 84], [36, 84]]);
+  now += 4 * HOUR; // trop vieilles : la prévision d'Open-Meteo prend le relais
+  assert.deepEqual(amounts()[0], [36, 84]);
 });
 
 const area = [[[-71, 47], [-70, 47], [-70, 48], [-71, 48], [-71, 47]]];

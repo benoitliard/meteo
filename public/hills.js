@@ -32,10 +32,10 @@ export function parseHills(text) {
   if (!Number.isFinite(now) || (hills !== null && hills?.length !== MOUNTAINS.length)) throw new Error('réponse inattendue');
   return { now, hour, weather, hills: hills && MOUNTAINS.map((one, i) => ({ ...hills[i], ...one })) };
 }
-/** Repères de la carte : la neige d'ici 7 jours, sinon d'ici 2 jours. La plus enneigée passe devant. */
-export function hillFeatures(hills, label) {
-  return { type: 'FeatureCollection', features: hills.map(({ at, soon, later }, i) => {
-    const snow = later ?? soon;
-    return { type: 'Feature', properties: { kind: 'hill', key: `hill ${i}`, order: -(snow ?? -1), price: label(snow) }, geometry: { type: 'Point', coordinates: at } };
+/** Boîtes de la carte : neige tombée en 24 h selon la station, puis à venir d'ici 3 et 7 jours. La plus enneigée passe devant. */
+export function hillFeatures(hills, label, words) {
+  return { type: 'FeatureCollection', features: hills.map(({ name, at, soon, later, runs }, i) => {
+    const rows = [runs?.snow ?? null, soon, later].map((v, k) => [words[k], label(v)]);
+    return { type: 'Feature', properties: { kind: 'hill', key: `hill ${i}`, order: -(later ?? soon ?? -1), head: name, rows, icon: `hill ${name} ${rows.join()}` }, geometry: { type: 'Point', coordinates: at } };
   }) };
 }

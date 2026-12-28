@@ -20,13 +20,14 @@ const cm = (v) => (v < 0.5 ? '0 cm' : v < 1 ? tr('moins de 1 cm') : `${number(v)
 export const snowLabel = (v) => (v === null ? '–' : `${number(v)} cm`);
 
 /** Une montagne en texte : la même dans la carte de la page, dans la liste et dans la fenêtre. */
-function row({ name, away, url, temp, wind, soon, later, runs }, now) {
+function row({ name, away, url, temp, wind, soon, later, ground, runs }, now) {
   const weather = list([temp !== null && `${number(Math.round(temp) || 0)} °C`, wind !== null && (wind < 5 ? tr('vent faible') : tr('vent {v} km/h', { v: number(wind) }))]);
-  const snow = list([soon !== null && tr('{v} d’ici 2 jours', { v: cm(soon) }), later !== null && tr('{v} d’ici 7 jours', { v: cm(later) })]);
+  const snow = list([soon !== null && tr('{v} d’ici 3 jours', { v: cm(soon) }), later !== null && tr('{v} d’ici 7 jours', { v: cm(later) })]);
   const state = runs && list([runs.snow !== null && tr('{v} de neige en 24 h', { v: cm(runs.snow) }), runs.cover in COVERS && tr(COVERS[runs.cover])]);
   return el('li', { class: 'spot' },
     el('ul', { class: 'facts' }, el('li', {}, el('span', {}, el('a', { class: 'out', href: url, rel: 'noopener' }, el('strong', { lang: 'fr' }, name), icon('out')), ' ', el('small', { class: 'when' }, tr('à {km} km', { km: number(away) }))), ' ', el('b', {}, weather || '–'))),
     el('p', {}, snow ? tr('Neige à venir : {snow}', { snow }) : tr('Neige à venir inconnue')),
+    ...(ground ? [el('p', {}, tr('Neige au sol : {v}, mesurée à {km} km', { v: cm(ground.cm), km: number(ground.km) }))] : []),
     ...(runs ? [el('p', {}, tr('Pistes ouvertes : {open} sur {total}, lu {when}', { open: number(runs.open), total: number(runs.total), when: whenText(runs.t, now) }))] : []),
     ...(state ? [el('p', {}, tr('Selon la station : {state}', { state }))] : []),
     ...(CAMERA_PAGES[name] ? [el('p', {}, el('a', { href: CAMERA_PAGES[name], rel: 'noopener' }, tr('Voir les caméras en direct')))] : []));

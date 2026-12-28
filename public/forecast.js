@@ -177,6 +177,7 @@ function amountNote(plans, parts) {
     notes.push(tr(all.some(({ even }) => even) ? 'Total : bulletin officiel. Répartition par heure : selon le modèle, ou égale quand il ne la précise pas.'
       : 'Total : bulletin officiel. Répartition par heure : estimation selon le modèle.'));
   }
+  if (plans.some(Boolean)) notes.push(tr('L’heure du début est approximative.'));
   if (all.some(({ model, value }) => model && value >= 0.1)) notes.push(tr('« ~ » : modèle seul, sans total officiel.'));
   return notes.length ? [el('p', { class: 'when note' }, notes.join(' '))] : [];
 }

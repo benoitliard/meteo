@@ -771,10 +771,9 @@ function updateSki() {
   const { data, failing, loading, at } = hills.state;
   const list = data?.hills ?? null;
   clearLayers();
-  setEnergy(list && `ski ${at}`, list && hillFeatures(list, snowLabel));
+  setEnergy(list && `ski ${at}`, list && hillFeatures(list, snowLabel, [tr('Dern. 24 h'), tr('D’ici 3 jours'), tr('D’ici 7 jours')]));
   const missing = failing || (data && !list);
-  const week = list?.some(({ later }) => later !== null); // sinon, seulement les deux prochains jours
-  ui.time.textContent = !data?.weather ? (missing || list ? '–' : '\u00a0') : tr(week ? 'Neige à venir d’ici 7 jours' : 'Neige à venir d’ici 2 jours');
+  ui.time.textContent = !data?.weather ? (missing || list ? '–' : '\u00a0') : tr('Neige tombée et neige à venir');
   setLabel(tr('Carte des montagnes de ski'));
   paint(ui.status, () => {
     if (!list) return [missing ? trouble(hills, 'ski', tr('La météo des montagnes est indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
@@ -994,7 +993,7 @@ const radarLegend = () => el('dl', { class: 'legend' }, ...LEGEND.map(([name, co
 const photoLegend = ({ hint }) => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { style: 'background: #ffd23c' }), tr('éclairs des 10 dernières minutes'))), el('p', { class: 'when' }, hint()));
 const ENERGY_LEGENDS = {
   gas: () => el('p', { class: 'when' }, tr('Ordinaire, en cents le litre, à 7 h ce jour-là : le prix a pu changer. Touche un prix pour les détails.')),
-  ski: () => el('p', { class: 'when' }, tr('Chaque étiquette donne la neige prévue, en centimètres. Touche une montagne pour les détails. Les pistes ouvertes viennent du site des stations qui permettent la lecture automatique.')),
+  ski: () => el('p', { class: 'when' }, tr('Ligne blanche : la neige tombée en 24 h, selon la station. Un tiret : la station ne le dit pas. Lignes bleues : le total prévu par Environnement Canada, à partir de maintenant. Un point bleu est une montagne : approche la carte pour voir sa boîte.')),
   quakes: () => el('div', {}, el('ul', { class: 'levels' }, el('li', {}, el('i', { class: 'quake' }), tr('séisme : plus le point est gros, plus il est fort')), el('li', {}, el('i', { class: 'blast' }), tr('dynamitage ou mine'))),
     el('p', { class: 'when' }, tr('Touche un point pour les détails. Au Québec et autour, secousses détectées depuis 30 jours. Les petits dynamitages peuvent manquer.')),
     el('p', {}, quakeLink())),
