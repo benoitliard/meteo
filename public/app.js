@@ -139,6 +139,14 @@ function sharing(button, label, text, path) {
 sharing($('share'), $('share-label'), 'Partager l’app', '/');
 sharing($('send-install'), $('send-install').querySelector('span'), 'Envoyer ces instructions', '/installer');
 
+// Adresse du serveur MCP, à coller dans un assistant. Sans copie permise, elle reste à l'écran.
+$('copy-mcp').addEventListener('click', async () => {
+  const label = $('copy-mcp').querySelector('span');
+  const address = $('helpers').querySelector('code').textContent;
+  try { await navigator.clipboard.writeText(address); label.textContent = tr('Adresse copiée'); } catch { label.textContent = address; }
+  setTimeout(() => { label.textContent = tr('Copier l’adresse'); }, 5000);
+});
+
 // Adresse envoyée par quelqu'un : le menu s'ouvre sur les étapes de ce téléphone. Fermé, l'adresse redevient celle de l'app.
 if (location.pathname === '/installer') {
   const [apple, android] = $('how-install').querySelectorAll('details');

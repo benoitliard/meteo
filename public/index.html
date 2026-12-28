@@ -208,6 +208,29 @@
   <p>Météo simple couvre toutes les villes du Québec, sans pub envahissante. <a href="https://meteosimple.org/" rel="noopener">Ouvrir meteosimple.org</a></p>
   <button id="share" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span id="share-label" role="status">Partager l’app</span></button>
   <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
+  <details id="helpers">
+    <summary>Assistants (MCP)</summary>
+    <p>Claude, ChatGPT et Gemini peuvent lire les données de cette app. Pose ta question en mots ordinaires : l’assistant répond avec la météo d’ici.</p>
+    <p>Ce branchement s’appelle « MCP ». Il est gratuit, sans compte, et il ne fait que lire.</p>
+    <p><code dir="ltr">https://meteobsp.org/mcp</code></p>
+    <button id="copy-mcp" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM4 16V4h12"/></svg><span role="status">Copier l’adresse</span></button>
+    <details>
+      <summary>Claude</summary>
+      <p>Marche avec tous les forfaits, même le gratuit, qui permet un seul branchement de ce genre.</p>
+      <ol><li>Sur claude.ai, ouvre les réglages, puis « Connecteurs ».</li><li>Touche « Ajouter », puis « Ajouter un connecteur personnalisé ».</li><li>Colle l’adresse, choisis « Sans connexion » si on te le demande, puis ajoute.</li><li>Dans une conversation, touche « + », puis « Connecteurs », et active Météo BSP.</li></ol>
+    </details>
+    <details>
+      <summary>ChatGPT</summary>
+      <p>Confirmé par OpenAI pour les forfaits Business, Enterprise et Edu, sur le web. Un administrateur doit parfois l’autoriser. Pour un forfait personnel, l’option peut manquer.</p>
+      <ol><li>Ouvre chatgpt.com/plugins, touche « + », puis « Add custom MCP server ».</li><li>Donne un nom, par exemple Météo BSP, et colle l’adresse.</li><li>Coche la case d’avertissement, puis touche « Create as a plugin ».</li><li>Dans une nouvelle conversation, écris @ et choisis Météo BSP.</li></ol>
+    </details>
+    <details>
+      <summary>Gemini</summary>
+      <p>Google commence à offrir cette option, d’abord aux États-Unis selon les premiers essais. Elle n’est peut-être pas encore dans ton compte au Québec.</p>
+      <ol><li>Sur gemini.google.com, ouvre les réglages, puis les applications connectées.</li><li>Cherche « + Custom ». S’il n’y est pas, ton compte n’y a pas encore droit.</li><li>Colle l’adresse, puis accepte et connecte.</li></ol>
+    </details>
+    <p>Étapes vérifiées en décembre 2026. Ces menus changent souvent. L’assistant peut se tromper : pour ta sécurité, lis les avis officiels.</p>
+  </details>
   <details id="sources">
     <summary>Sources et licences</summary>
     <details>
