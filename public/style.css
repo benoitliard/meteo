@@ -40,6 +40,9 @@ main { scroll-margin-top: 9999px; } /* l'adresse #radar vise sa page : le naviga
 .card, :is(#stations, #tide-stations) > .station, #cameras figure { min-width: 0; padding: 18px var(--side); background: var(--page); border-radius: var(--round); overflow: clip; scroll-margin-top: 12px; }
 
 #tabs { display: flex; align-items: center; gap: 2px; padding-block: calc(6px + env(safe-area-inset-top)) 8px; }
+/* Les onglets restent en haut. Leur fond couvre toute la largeur, et un bloc visé s'arrête dessous. */
+#tabs { position: sticky; z-index: 3; top: 0; border-image: linear-gradient(var(--ground), var(--ground)) fill 0 / 0 / 0 100vmax; }
+html { scroll-padding-top: calc(58px + env(safe-area-inset-top)); }
 #tabs a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 clamp(6px, 3vw, 16px); color: var(--soft); text-decoration: none; border-radius: 13px; }
 #tabs a:first-child { margin-inline-start: -4px; }
 #tabs a[aria-current] { color: var(--ink); font-weight: 700; background: var(--page); }
