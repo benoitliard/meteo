@@ -30,22 +30,38 @@ export function parsePrecipitation(forecast, issued) {
     .map((span) => ({ from: midnight + fr(span?.start) * HOUR, to: midnight + fr(span?.end) * HOUR, kinds: TYPES[fr(span?.value)] ?? [] }))
     .filter(({ from, to }) => to > from && to > issued);
   if (!spans.length) return null;
-  const kind = { mm: 'rain', cm: 'snow' }[fr(accumulation?.amount?.units)];
-  const value = fr(accumulation?.amount?.value);
-  const exact = spans.filter(({ kinds }) => kinds.length === 1 && kinds[0] === kind);
-  const shared = exact.length ? exact : spans.filter(({ kinds }) => kinds.includes(kind));
-  const total = kind && value > 0 && shared.length ? { kind, value, spans: shared, text: totalText(officialOf(textSummary), kind, value) } : null;
-  return { name: labelOf(forecast.period?.textForecastName), spans, total };
+  const field = { kind: { mm: 'rain', cm: 'snow' }[fr(accumulation?.amount?.units)], value: fr(accumulation?.amount?.value) };
+  const given = field.kind && field.value > 0 ? field : null;
+  // Le champ peut donner la pluie quand la phrase donne la neige : la phrase est alors le total, et le champ s'ajoute.
+  const said = saidOf(fr(textSummary));
+  const spansOf = (kind) => {
+    const exact = spans.filter(({ kinds }) => kinds.length === 1 && kinds[0] === kind);
+    return exact.length ? exact : spans.filter(({ kinds }) => kinds.includes(kind));
+  };
+  const known = [said?.kind !== given?.kind && said, given].filter(Boolean);
+  const main = known.find(({ kind }) => spansOf(kind).length);
+  const summary = main && said && main.kind !== said.kind ? undefined : officialOf(textSummary); // la phrase parle de l'autre type
+  const total = main ? { ...main, spans: spansOf(main.kind), text: totalText(summary, main.kind, main.value) } : null;
+  const other = main && known.find((one) => one !== main);
+  return { name: labelOf(forecast.period?.textForecastName), spans, total, ...(other && { other }) };
 }
 
-const RANGE = lang === 'fr' ? /^\S+(?: de (?:pluie|neige))?(?: prévue)? de (\d+(?:,\d+)?(?: à \d+(?:,\d+)?)? (?:mm|cm))\.?$/
-  : /^(?:(?:rain|snow)(?:fall)? )?amount (\d+(?:\.\d+)?(?: to \d+(?:\.\d+)?)? (?:mm|cm))\.?$/i;
+const decimal = (text) => Number(text.replace(',', '.'));
+/** Type et milieu de la fourchette, si la phrase nomme le type. Le grésil compte avec la neige, comme dans le bulletin. */
+function saidOf(summary) {
+  const [, name, low, high = low, unit] = summary?.match(/^(?:Hauteur|Accumulation) de (pluie|neige(?: et de grésil)?)(?: prévue)? de (\d+(?:,\d+)?)(?: à (\d+(?:,\d+)?))? (mm|cm)(?: par endroits)?\.?$/) ?? [];
+  if (!name || (name === 'pluie') !== (unit === 'mm')) return null;
+  return { kind: name === 'pluie' ? 'rain' : 'snow', value: (decimal(low) + decimal(high)) / 2 };
+}
+
+const RANGE = lang === 'fr' ? /^\S+(?: de (?:pluie|neige(?: et de grésil)?))?(?: prévue)? de (\d+(?:,\d+)?(?: à \d+(?:,\d+)?)? (?:mm|cm))\.?$/
+  : /^(?:(?:rain|snow(?: and ice pellet)?)(?:fall)? )?amount (\d+(?:\.\d+)?(?: to \d+(?:\.\d+)?)? (?:mm|cm))\.?$/i;
 /** La fourchette officielle. Une phrase plus nuancée est gardée telle quelle. */
 function totalText(summary, kind, value) {
   const range = summary?.match(RANGE)?.[1];
   if (summary && !range) return summary;
   const amount = range ?? `${value.toLocaleString(locale)} ${KINDS[kind][2]}`;
-  return tr(kind === 'rain' ? '{amount} de pluie' : '{amount} de neige', { amount: lang === 'es' ? amount.replace(' to ', ' a ').replaceAll('.', ',') : lang === 'ar' ? amount.replace(' to ', ' إلى ') : amount });
+  return tr(kind === 'rain' ? '{amount} de pluie' : /grésil|ice pellet/i.test(summary) ? '{amount} de neige et de grésil' : '{amount} de neige', { amount: lang === 'es' ? amount.replace(' to ', ' a ').replaceAll('.', ',') : lang === 'ar' ? amount.replace(' to ', ' إلى ') : amount });
 }
 
 /** Ce qu'il faut savoir d'une heure : sa part d'un total officiel, ou la valeur du modèle seule. */
@@ -190,11 +206,12 @@ export function officialPart(forecast, issued) {
   const text = fr(forecast.textSummary) ?? '';
   const chance = Math.max(0, ...[...text.matchAll(/(\d+) pour cent de probabilité/g)].map(([, percent]) => Number(percent)));
   const sky = (fr(forecast.abbreviatedForecast?.textSummary) ?? '').replace(/pluie verglaçante/gi, '');
-  const { kind, value } = parsePrecipitation(forecast, issued)?.total ?? {};
+  const { total, other } = parsePrecipitation(forecast, issued) ?? {};
   return {
     chance: chance || null,
     kinds: [/pluie|bruine|orage|averses(?! de neige)/i.test(sky) && 'rain', /neige/i.test(sky) && 'snow'].filter(Boolean),
-    total: kind ? { kind, value } : null,
+    total: total ? { kind: total.kind, value: total.value } : null,
+    ...(other && { other }),
   };
 }
 
@@ -214,7 +231,7 @@ export function planDays({ issued, days, hours }, values = {}) {
     const chance = written || whole ? { value: written } : { value: values[`chance ${to}`], model: true };
 
     const kinds = [...new Set(parts.flatMap((part) => part.kinds ?? []))];
-    const totals = parts.map(({ total }) => total).filter(Boolean);
+    const totals = parts.flatMap(({ total, other }) => [total, other]).filter(Boolean);
     if (totals.length) {
       const amounts = ['rain', 'snow'].filter((kind) => kinds.includes(kind) || totals.some((total) => total.kind === kind)).map((kind) => {
         const mine = totals.filter((total) => total.kind === kind);

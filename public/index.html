@@ -204,99 +204,101 @@
     <button id="send-install" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span role="status">Envoyer ces instructions</span></button>
     <button id="install" class="github" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Installer l’app</button>
   </div>
-  <h2>Sources et licences</h2>
-  <details>
-    <summary>Mesures en ce moment et relevé</summary>
-    <p>Ces mesures viennent d’une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.</p>
-  </details>
-  <details id="about-tides">
-    <summary>Marées</summary>
-    <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
-    <p>Ce produit a été conçu par <a href="https://github.com/benoitliard" rel="noopener">benoitliard</a> à partir de données dont la propriété intellectuelle appartient au Service hydrographique du Canada (ministère des Pêches et des Océans).</p>
-    <p>Les droits d’auteur sur les données sont et demeurent la propriété de Sa Majesté le Roi du chef du Canada et ne doivent pas être vendus, concédés sous licence, loués, cédés ou donnés à un tiers.</p>
-    <p>L’incorporation de ces données dans ce produit ne constitue aucunement une approbation du produit par le Service hydrographique du Canada, le ministère des Pêches et des Océans ou Sa Majesté le Roi du chef du Canada.</p>
-    <p><a href="https://www.marees.gc.ca/fr/accord-de-licence" rel="noopener">Accord de licence</a></p>
-  </details>
-  <details>
-    <summary>Courant et température de l’eau</summary>
-    <p>Courant : modèle STLE200 de Pêches et Océans Canada, publié par l’<a href="https://ogsl.ca/" rel="noopener">Observatoire global du Saint-Laurent</a>. <a href="https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada" rel="noopener">Licence du gouvernement ouvert – Canada</a>.</p>
-    <p>Température mesurée : Service hydrographique du Canada, station 03100.</p>
-    <p>Température prévue : modèle CIOPS-East, Environnement et Changement climatique Canada.</p>
-  </details>
-  <details>
-    <summary>Glaces et neige au sol</summary>
-    <p>Bulletin des glaces : Garde côtière canadienne et Service canadien des glaces. L’app le résume en mots simples ; seul le bulletin officiel fait foi.</p>
-    <p>Glaces prévues : modèle CIOPS-East, Environnement et Changement climatique Canada.</p>
-    <p>Neige au sol : analyse CaLDAS-NSRPS, Environnement et Changement climatique Canada.</p>
-  </details>
-  <details>
-    <summary>Prévisions, avis, radar et maritime</summary>
-    <p><a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>.</p>
-    <p>Quantités par heure : total du bulletin officiel, réparti selon le modèle HRDPS-WEonG.</p>
-    <p>Quantités des prochains jours, sans total officiel : écart entre quatre modèles mondiaux (Canada, Europe, États-Unis, Allemagne). <a href="https://open-meteo.com/en/licence" rel="noopener">Données : Open-Meteo, licence CC-BY 4.0</a>.</p>
-    <p>Fond de carte : Natural Earth ; rivage adapté de Statistique Canada, Limites des provinces, 2021, sans approbation de sa part. Carte affichée avec MapLibre.</p>
-  </details>
-  <details>
-    <summary>Qualité de l’air et lune</summary>
-    <p>Qualité de l’air estimée : cote air santé calculée avec le modèle européen CAMS, et non mesurée. La station officielle la plus proche est à Québec.</p>
-    <p><a href="https://open-meteo.com/en/licence" rel="noopener">Contient des informations modifiées du service Copernicus pour la surveillance de l’atmosphère, lues par Open-Meteo, licence CC-BY 4.0</a>.</p>
-    <p>Phases, lever et coucher de la lune : calculés par l’app.</p>
-  </details>
-  <details>
-    <summary>Essence, bornes, records, aurores et oiseaux</summary>
-    <p>Prix de l’essence : <a href="https://www.donneesquebec.ca/recherche/dataset/reqc-prix" rel="noopener">Régie de l’énergie</a>, données simplifiées et limitées à 150 km. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
-    <p>Bornes de recharge : <a href="https://www.donneesquebec.ca/recherche/dataset/liste-des-bornes-de-recharge" rel="noopener">Circuit électrique</a>, données simplifiées et limitées à 150 km. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
-    <p>Records, neige au sol, satellite et foudre : Environnement et Changement climatique Canada.</p>
-    <p>Planètes : calculées par l’app avec <a href="https://github.com/cosinekitty/astronomy" rel="noopener">Astronomy Engine</a>, licence MIT.</p>
-    <p>Aurores boréales : indice Kp et carte de la NOAA, domaine public. L’app calcule les chances des trois prochaines nuits.</p>
-    <p>Noirceur du ciel : lumières du satellite VIIRS (Earth Observation Group, préparées par T. Hengl) et modèle de T. Hotham, données simplifiées, licence CC-BY 4.0.</p>
-    <p>Observations d’oiseaux : eBird, publié par <a href="https://doi.org/10.15468/aomfnb" rel="noopener">GBIF</a>, moyenne de 2021 à 2025, données simplifiées. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
-    <p>Comparaison des modèles : données d’Open-Meteo, licence CC-BY 4.0.</p>
-  </details>
-  <details>
-    <summary>Ski, feux et fumée</summary>
-    <p>Météo des montagnes : modèles d’Environnement Canada, lus par <a href="https://open-meteo.com/en/licence" rel="noopener">Open-Meteo, licence CC-BY 4.0</a>.</p>
-    <p>Pistes ouvertes, neige tombée et couverture : site de chaque station qui permet la lecture automatique. Le nom de la montagne mène à son site.</p>
-    <p>Fumée, foyers, neige à venir, vagues et température de l’eau : Environnement et Changement climatique Canada.</p>
-    <p>Interdictions liées aux feux de forêt : ministère de la Sécurité publique du Québec, tracés simplifiés. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
-  </details>
-  <details>
-    <summary>Pannes d’électricité</summary>
-    <p>Pannes en cours : <a href="https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/" rel="noopener">Hydro-Québec</a>, données simplifiées. <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" rel="noopener">Licence CC BY-NC 4.0</a>.</p>
-  </details>
-  <details>
-    <summary>Signes du printemps</summary>
-    <p>Fleurs et animaux du printemps : iNaturalist, publié par <a href="https://doi.org/10.15468/ab3s5x" rel="noopener">GBIF</a>, moyenne de 2021 à 2026, données simplifiées. <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" rel="noopener">Licence CC BY-NC 4.0</a>.</p>
-  </details>
-  <details>
-    <summary>Séismes et dynamitages</summary>
-    <p>Secousses détectées : Séismes Canada, Ressources naturelles Canada, données simplifiées. <a href="https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada" rel="noopener">Licence du gouvernement ouvert – Canada</a>.</p>
-  </details>
-  <details>
-    <summary>Routes</summary>
-    <p>État des routes, caméras, travaux et avertissements : ministère des Transports et de la Mobilité durable du Québec, données simplifiées et limitées à Charlevoix. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
-  </details>
-  <details>
-    <summary>Rivières et caméras</summary>
-    <p>Stations de Saint-Urbain et de Clermont : <a href="https://www.donneesquebec.ca/recherche/dataset/station-et-bassin-debit-niveau-grand-public" rel="noopener">Vigilance</a>, Sécurité publique du Québec, données simplifiées. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
-    <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>.</p>
-    <p>Vent et météo au quai et en montagne : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-meteorologiques" rel="noopener">stations météorologiques de la Ville</a>. La Ville ne publie pas l’heure de la mesure.</p>
+  <h2>Pour tes proches ailleurs au Québec</h2>
+  <p>Météo simple couvre toutes les villes du Québec, sans pub envahissante. <a href="https://meteosimple.org/" rel="noopener">Ouvrir meteosimple.org</a></p>
+  <button id="share" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span id="share-label" role="status">Partager l’app</span></button>
+  <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
+  <details id="sources">
+    <summary>Sources et licences</summary>
+    <details>
+      <summary>Mesures en ce moment et relevé</summary>
+      <p>Ces mesures viennent d’une station météo locale, installée à Baie-Saint-Paul. Elle envoie ses mesures toutes les 5 minutes.</p>
+    </details>
+    <details id="about-tides">
+      <summary>Marées</summary>
+      <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
+      <p>Ce produit a été conçu par <a href="https://github.com/benoitliard" rel="noopener">benoitliard</a> à partir de données dont la propriété intellectuelle appartient au Service hydrographique du Canada (ministère des Pêches et des Océans).</p>
+      <p>Les droits d’auteur sur les données sont et demeurent la propriété de Sa Majesté le Roi du chef du Canada et ne doivent pas être vendus, concédés sous licence, loués, cédés ou donnés à un tiers.</p>
+      <p>L’incorporation de ces données dans ce produit ne constitue aucunement une approbation du produit par le Service hydrographique du Canada, le ministère des Pêches et des Océans ou Sa Majesté le Roi du chef du Canada.</p>
+      <p><a href="https://www.marees.gc.ca/fr/accord-de-licence" rel="noopener">Accord de licence</a></p>
+    </details>
+    <details>
+      <summary>Courant et température de l’eau</summary>
+      <p>Courant : modèle STLE200 de Pêches et Océans Canada, publié par l’<a href="https://ogsl.ca/" rel="noopener">Observatoire global du Saint-Laurent</a>. <a href="https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada" rel="noopener">Licence du gouvernement ouvert – Canada</a>.</p>
+      <p>Température mesurée : Service hydrographique du Canada, station 03100.</p>
+      <p>Température prévue : modèle CIOPS-East, Environnement et Changement climatique Canada.</p>
+    </details>
+    <details>
+      <summary>Glaces et neige au sol</summary>
+      <p>Bulletin des glaces : Garde côtière canadienne et Service canadien des glaces. L’app le résume en mots simples ; seul le bulletin officiel fait foi.</p>
+      <p>Glaces prévues : modèle CIOPS-East, Environnement et Changement climatique Canada.</p>
+      <p>Neige au sol : analyse CaLDAS-NSRPS, Environnement et Changement climatique Canada.</p>
+    </details>
+    <details>
+      <summary>Prévisions, avis, radar et maritime</summary>
+      <p><a href="https://eccc-msc.github.io/open-data/fr/licence/" rel="noopener">Source des données : Environnement et Changement climatique Canada</a>.</p>
+      <p>Quantités par heure : total du bulletin officiel, réparti selon le modèle HRDPS-WEonG.</p>
+      <p>Quantités des prochains jours, sans total officiel : écart entre quatre modèles mondiaux (Canada, Europe, États-Unis, Allemagne). <a href="https://open-meteo.com/en/licence" rel="noopener">Données : Open-Meteo, licence CC-BY 4.0</a>.</p>
+      <p>Fond de carte : Natural Earth ; rivage adapté de Statistique Canada, Limites des provinces, 2021, sans approbation de sa part. Carte affichée avec MapLibre.</p>
+    </details>
+    <details>
+      <summary>Qualité de l’air et lune</summary>
+      <p>Qualité de l’air estimée : cote air santé calculée avec le modèle européen CAMS, et non mesurée. La station officielle la plus proche est à Québec.</p>
+      <p><a href="https://open-meteo.com/en/licence" rel="noopener">Contient des informations modifiées du service Copernicus pour la surveillance de l’atmosphère, lues par Open-Meteo, licence CC-BY 4.0</a>.</p>
+      <p>Phases, lever et coucher de la lune : calculés par l’app.</p>
+    </details>
+    <details>
+      <summary>Essence, bornes, records, aurores et oiseaux</summary>
+      <p>Prix de l’essence : <a href="https://www.donneesquebec.ca/recherche/dataset/reqc-prix" rel="noopener">Régie de l’énergie</a>, données simplifiées et limitées à 150 km. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+      <p>Bornes de recharge : <a href="https://www.donneesquebec.ca/recherche/dataset/liste-des-bornes-de-recharge" rel="noopener">Circuit électrique</a>, données simplifiées et limitées à 150 km. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+      <p>Records, neige au sol, satellite et foudre : Environnement et Changement climatique Canada.</p>
+      <p>Planètes : calculées par l’app avec <a href="https://github.com/cosinekitty/astronomy" rel="noopener">Astronomy Engine</a>, licence MIT.</p>
+      <p>Aurores boréales : indice Kp et carte de la NOAA, domaine public. L’app calcule les chances des trois prochaines nuits.</p>
+      <p>Noirceur du ciel : lumières du satellite VIIRS (Earth Observation Group, préparées par T. Hengl) et modèle de T. Hotham, données simplifiées, licence CC-BY 4.0.</p>
+      <p>Observations d’oiseaux : eBird, publié par <a href="https://doi.org/10.15468/aomfnb" rel="noopener">GBIF</a>, moyenne de 2021 à 2025, données simplifiées. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+      <p>Comparaison des modèles : données d’Open-Meteo, licence CC-BY 4.0.</p>
+    </details>
+    <details>
+      <summary>Ski, feux et fumée</summary>
+      <p>Météo des montagnes : modèles d’Environnement Canada, lus par <a href="https://open-meteo.com/en/licence" rel="noopener">Open-Meteo, licence CC-BY 4.0</a>.</p>
+      <p>Pistes ouvertes, neige tombée et couverture : site de chaque station qui permet la lecture automatique. Le nom de la montagne mène à son site.</p>
+      <p>Fumée, foyers, neige à venir, vagues et température de l’eau : Environnement et Changement climatique Canada.</p>
+      <p>Interdictions liées aux feux de forêt : ministère de la Sécurité publique du Québec, tracés simplifiés. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+    </details>
+    <details>
+      <summary>Pannes d’électricité</summary>
+      <p>Pannes en cours : <a href="https://donnees.hydroquebec.com/explore/dataset/pannes-interruptions/" rel="noopener">Hydro-Québec</a>, données simplifiées. <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" rel="noopener">Licence CC BY-NC 4.0</a>.</p>
+    </details>
+    <details>
+      <summary>Signes du printemps</summary>
+      <p>Fleurs et animaux du printemps : iNaturalist, publié par <a href="https://doi.org/10.15468/ab3s5x" rel="noopener">GBIF</a>, moyenne de 2021 à 2026, données simplifiées. <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fr" rel="noopener">Licence CC BY-NC 4.0</a>.</p>
+    </details>
+    <details>
+      <summary>Séismes et dynamitages</summary>
+      <p>Secousses détectées : Séismes Canada, Ressources naturelles Canada, données simplifiées. <a href="https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada" rel="noopener">Licence du gouvernement ouvert – Canada</a>.</p>
+    </details>
+    <details>
+      <summary>Routes</summary>
+      <p>État des routes, caméras, travaux et avertissements : ministère des Transports et de la Mobilité durable du Québec, données simplifiées et limitées à Charlevoix. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+    </details>
+    <details>
+      <summary>Rivières et caméras</summary>
+      <p>Stations de Saint-Urbain et de Clermont : <a href="https://www.donneesquebec.ca/recherche/dataset/station-et-bassin-debit-niveau-grand-public" rel="noopener">Vigilance</a>, Sécurité publique du Québec, données simplifiées. <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" rel="noopener">Licence CC-BY 4.0</a>.</p>
+      <p>Niveaux, seuils et images : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras" rel="noopener">Ville de Baie-Saint-Paul</a>.</p>
+      <p>Vent et météo au quai et en montagne : <a href="https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-meteorologiques" rel="noopener">stations météorologiques de la Ville</a>. La Ville ne publie pas l’heure de la mesure.</p>
+    </details>
+    <details>
+      <summary>Carte, police et icônes</summary>
+      <p>Noms des îles : Ressources naturelles Canada, licence du gouvernement ouvert.</p>
+      <p>Profondeur du fleuve : grille GEBCO 2026, domaine public, données simplifiées.</p>
+      <p>Rivières et lacs : Natural Earth, domaine public. Police : Barlow, <a href="barlow-OFL.txt">licence OFL</a>. Icônes : Lucide, licence ISC.</p>
+    </details>
   </details>
   <details>
     <summary>Vie privée</summary>
     <p>Ton navigateur lit les données d’Environnement Canada et de Séismes Canada directement à la source, qui voit donc ton adresse IP.</p>
     <p>Le serveur de l’app note les visites pour des statistiques : heure, appareil, site d’origine, adresse IP et lieu approximatif. Il efface les adresses complètes après environ deux semaines. Ces données ne sont partagées avec personne.</p>
   </details>
-  <details>
-    <summary>Carte, police et icônes</summary>
-    <p>Noms des îles : Ressources naturelles Canada, licence du gouvernement ouvert.</p>
-    <p>Profondeur du fleuve : grille GEBCO 2026, domaine public, données simplifiées.</p>
-    <p>Rivières et lacs : Natural Earth, domaine public. Police : Barlow, <a href="barlow-OFL.txt">licence OFL</a>. Icônes : Lucide, licence ISC.</p>
-  </details>
-  <h2>Pour tes proches ailleurs au Québec</h2>
-  <p>Météo simple couvre toutes les villes du Québec, sans pub envahissante. <a href="https://meteosimple.org/" rel="noopener">Ouvrir meteosimple.org</a></p>
-  <button id="share" class="github" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span id="share-label" role="status">Partager l’app</span></button>
-  <a class="github" href="https://github.com/benoitliard" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
   <p class="made">Développé à Baie-Saint-Paul, pour les gens de Baie-Saint-Paul <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2 12.2 2 8.5A5.5 5.5 0 0 1 12 5.3 5.5 5.5 0 0 1 22 8.5C22 12.2 19 15.5 12 21z"/></svg></p>
 </div>
 <section id="invite" aria-labelledby="invite-title" hidden>

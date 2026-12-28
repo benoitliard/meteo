@@ -172,6 +172,18 @@ test('garde telle quelle une phrase officielle plus nuancée', () => {
   assert.equal(total(undefined), '5 cm de neige');
 });
 
+test('neige et grésil : la phrase donne la neige, le champ donne la pluie', () => {
+  const period = (fr, ...values) => ({ precipitation: { textSummary: { fr }, precipPeriods: values.map((value, i) => ({ start: { fr: 18 + i }, end: { fr: 19 + i }, value: { fr: value } })), accumulation: { amount: { units: { fr: 'mm' }, value: { fr: 2 } } } } });
+  const text = 'Accumulation de neige et de grésil de 5 à 10 cm.';
+  const { total, other } = parsePrecipitation(period(text, 'pluie et neige', 'neige'), NOW);
+  assert.deepEqual([total.kind, total.value, total.text, total.spans.length], ['snow', 7.5, '5 à 10 cm de neige et de grésil', 1]);
+  assert.deepEqual(other, { kind: 'rain', value: 2 });
+  const rain = parsePrecipitation(period(text, 'pluie'), NOW).total; // aucune heure de neige : la phrase ne décrit pas ce total
+  assert.deepEqual([rain.kind, rain.text], ['rain', '2 mm de pluie']);
+  const day = { kinds: ['rain', 'snow'], temp: 0, chance: null, total: { kind: 'snow', value: 7.5 }, other };
+  assert.deepEqual(planDays({ issued: NOW, hours: [], days: [{ day }] })[0].amounts, [{ kind: 'rain', value: 2 }, { kind: 'snow', value: 7.5 }]);
+});
+
 test('répartit exactement le total officiel, et les heures passées gardent leur part', () => {
   const plan = planAt('2026-12-24T18:00:00Z');
   const keys = keysFor({}, plan);

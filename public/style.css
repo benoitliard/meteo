@@ -415,6 +415,7 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 #about summary::after { content: "+"; font-weight: 400; font-size: 22px; color: var(--soft); }
 #about details[open] > summary::after { content: "–"; }
 #about details p { font-size: 16px; }
+#sources details { margin-inline-start: 14px; }
 #how-install { margin-bottom: 18px; }
 #how-install h2 { margin-bottom: 4px; }
 #how-install h2 + details { border-top: 0; }

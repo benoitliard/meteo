@@ -416,6 +416,7 @@ export const ARABIC = {
   ' de neige': ' من الثلج',
   ' de pluie verglaçante': ' من المطر المتجمد',
   '{amount} de pluie': '{amount} من المطر',
+  '{amount} de neige et de grésil': '{amount} من الثلج والكريات الجليدية',
   '{amount} de neige': '{amount} من الثلج',
   'Déjà tombé à la station depuis {hour} : {v} mm': 'ما هطل في المحطة منذ الساعة {hour}: {v} mm',
   'Total : bulletin officiel. Répartition par heure : selon le modèle, ou égale quand il ne la précise pas.': 'المجموع: النشرة الرسمية. التوزيع على الساعات: حسب النموذج، أو بالتساوي عندما لا يحدده.',

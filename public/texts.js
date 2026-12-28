@@ -448,6 +448,7 @@ export const TEXTS = {
   ' de neige': [' of snow', ' de nieve'],
   ' de pluie verglaçante': [' of freezing rain', ' de lluvia helada'],
   '{amount} de pluie': ['{amount} of rain', '{amount} de lluvia'],
+  '{amount} de neige et de grésil': ['{amount} of snow and ice pellets', '{amount} de nieve y hielo granulado'],
   '{amount} de neige': ['{amount} of snow', '{amount} de nieve'],
   'Déjà tombé à la station depuis {hour} : {v} mm': ['Already fallen at the station since {hour}: {v} mm', 'Ya caído en la estación desde las {hour}: {v} mm'],
   'Total : bulletin officiel. Répartition par heure : selon le modèle, ou égale quand il ne la précise pas.': [

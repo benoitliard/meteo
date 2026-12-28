@@ -73,7 +73,9 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest?.('[popovertarget]:not([popovertargetaction])');
   if (!button) return;
   opener = button;
-  if (button.className === 'link') $('about-tides').open = true;
+  if (button.className !== 'link') return;
+  $('sources').open = $('about-tides').open = true;
+  requestAnimationFrame(() => $('about-tides').scrollIntoView({ block: 'center' })); // une fois le menu ouvert
 }, true);
 for (const panel of document.querySelectorAll('[popover]')) {
   panel.addEventListener('toggle', (event) => {
