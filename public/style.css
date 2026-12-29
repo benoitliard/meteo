@@ -421,6 +421,8 @@ select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; 
 button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-align: start; overflow-wrap: anywhere; background: none; border-width: 1px 0 0; cursor: pointer; }
 .panel .made { margin: 0; padding-top: 14px; font-size: 15px; color: var(--soft); text-align: center; text-wrap: balance; border-top: 1px solid var(--line); }
 .heart { width: 15px; height: 15px; vertical-align: -2px; fill: #f47230; }
+#share { border-bottom: 1px solid var(--line); }
+#share + #how-install { margin-top: 20px; }
 #about details { border-top: 1px solid var(--line); }
 #about summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-weight: 700; list-style: none; }
 #about summary::-webkit-details-marker { display: none; }
