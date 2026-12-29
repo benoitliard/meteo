@@ -164,6 +164,8 @@ const CHECK = 60 * 1000; // ms entre deux vérifications
 const SOON = 5000; // ms : écart minimal quand la personne revient
 const LATE = 3000; // ms : plus tard, la personne utilise déjà l'app
 const IDLE = 60 * 1000; // ms sans toucher : une pause
+const LONG = 10 * 60 * 1000; // ms hors de l'écran : une vraie absence
+let left = Infinity; // heure de sortie de l'écran
 const version = document.querySelector('meta[name="version"]')?.content;
 let checked = -Infinity;
 let touched = -Infinity; // dernier toucher depuis le retour
@@ -191,7 +193,8 @@ async function checkVersion(gap) {
   } catch { /* hors connexion : prochaine vérification */ }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return update(true);
+  if (document.hidden) { left = Date.now(); return update(true); }
+  if (Date.now() - left > LONG && !busy()) scrollTo(0, 0); // après une vraie absence, l'onglet repart du haut
   touched = -Infinity;
   if (Date.now() - checked < SOON) return;
   checked = -Infinity; // sans réseau au réveil, l'essai recommence toutes les 15 s
