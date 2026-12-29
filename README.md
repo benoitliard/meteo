@@ -15,10 +15,10 @@ Pour les autres villes du Québec, il y a **[meteosimple.org](https://meteosimpl
 ## Ce que l'app montre
 
 - **Météo :** mesures de la station locale, vent en montagne et au quai, prévisions et avis officiels d'Environnement Canada, relevé jusqu'à 30 jours.
-- **Carte :** radar, neige à venir, vent, routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores, profondeur du fleuve et ciel noir (pollution lumineuse).
+- **Carte :** radar, neige à venir, vent, sentiers de motoneige (tracés seulement, en hiver), routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores, profondeur du fleuve et ciel noir (pollution lumineuse).
 - **Rivières :** niveaux, seuils d'alerte et caméras de la Ville, stations de Saint-Urbain et de Clermont, et notifications si tu les actives.
 - **Fleuve :** marées, courant, température de l'eau, glaces et météo maritime.
-- **Autour de toi :** ski, planètes visibles, oiseaux et signes du printemps.
+- **Autour de toi :** ski, planètes visibles, oiseaux, coulée des érables (estimation, du 15 février au 30 avril) et signes du printemps.
 - **Quatre langues :** français, anglais, espagnol et arabe.
 
 **Ce n'est pas un service d'alerte.** Pour ta sécurité, suis la Ville et Environnement Canada. En cas d'urgence, appelle le 911. Les marées et le courant ne servent pas à la navigation.

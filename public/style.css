@@ -9,6 +9,7 @@
   --ban-open: #3b62d6; --ban-access: #8a34c4;
   --sea: #dcebf6; --shore: #566370;
   --road-clear: #18a295; --road-partly: #f3ca49; --road-covered: #f07f2e; --road-closed: #d3222a; --road-unknown: #8a97a2;
+  --trail-tq: #7a3fd0; --trail-regional: #1f78c8; --trail-local: #6f7f8a;
   --tier-none: #bdccd4; --tier-green: #18a295; --tier-yellow: #12766f; --tier-orange: #f3ca49; --tier-red: #fc5854; /* couleurs du cadran de la Ville ; ses classes « yellow » et « orange » s’affichent en vert foncé et en jaune */
 }
 @media (prefers-color-scheme: dark) {
@@ -343,6 +344,9 @@ select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; 
 .controls { display: flex; align-items: center; min-height: 44px; }
 .controls input { flex: 1; min-width: 0; height: 44px; accent-color: var(--water); }
 .levels { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 10px; padding: 0; font-size: 16px; list-style: none; }
+.levels i[class^=trail-] { width: 24px; height: 6px; border-radius: 3px; background: var(--trail-local); vertical-align: 2px; }
+.levels .trail-tq.trail-tq { background: var(--trail-tq); }
+.levels .trail-regional.trail-regional { background: var(--trail-regional); }
 .levels :is(.quake, .blast) { width: 14px; height: 14px; background: #b02a7c; border-radius: 50%; }
 .levels .blast { background: #d99a00; }
 .levels .outage { width: 14px; height: 14px; background: #e8590c; border-radius: 50%; }

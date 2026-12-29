@@ -20,13 +20,16 @@ const COLORS = [
   ['sea', 'background-color', '--sea'], ['land', 'fill-color', '--page'], ['snow-sea', 'fill-color', '--sea'], ['lake', 'fill-color', '--sea'],
   ['river', 'line-color', '--shore'], ['border', 'line-color', '--shore'], ['shore', 'line-color', '--shore'],
   ['places', 'circle-color', '--ink'], ['places', 'circle-stroke-color', '--page'],
-  ['road-case', 'line-color', '--page'], ['road-dim', 'line-color', '--ink'],
+  ['road-case', 'line-color', '--page'], ['trail-case', 'line-color', '--page'], ['road-dim', 'line-color', '--ink'],
   ['islands', 'text-color', '--soft'], ['islands', 'text-halo-color', '--page'],
   ['names', 'text-color', '--ink'], ['names', 'text-halo-color', '--page'],
 ];
 
 /** Couleurs des routes, les mêmes que dans la liste (style.css). */
 const roadColor = () => ['match', ['get', 'state'], ...['clear', 'partly', 'covered'].flatMap((name) => [name, css(`--road-${name}`)]), css('--road-unknown')];
+
+/** Sentiers de motoneige. Aucune de ces couleurs ne veut dire ouvert ou fermé. */
+const trailColor = () => ['match', ['get', 'class'], 'tq', css('--trail-tq'), 'regional', css('--trail-regional'), css('--trail-local')];
 
 const banColor = () => ['match', ['get', 'ban'], 'access', css('--ban-access'), css('--ban-open')];
 
@@ -94,6 +97,9 @@ function style(land) {
     { id: 'road', type: 'line', source: 'roads', filter: only('road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 5.5, 'line-color': roadColor() } },
     { id: 'road-dim', type: 'line', source: 'roads', filter: ['all', only('road'), ['get', 'dim']], paint: { 'line-width': 2, 'line-dasharray': [2, 3] } },
     { id: 'road-closed', type: 'line', source: 'roads', filter: only('closed'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': 5.5, 'line-color': css('--road-closed') } },
+    { id: 'trail-case', type: 'line', source: 'trails', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0, 8, 4, 11, 8] } },
+    { id: 'trail', type: 'line', source: 'trails', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['match', ['get', 'class'], 'tq', 2, 'regional', 1, 0] },
+      paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['match', ['get', 'class'], 'tq', 1.6, 0.7], 8, ['match', ['get', 'class'], 'tq', 3, 1.8], 11, ['match', ['get', 'class'], 'tq', 5, 3.5]], 'line-color': trailColor() } },
     { id: 'places', type: 'circle', source: 'places', filter: ['any', ['<', ['get', 'rank'], 9], ['>=', ['zoom'], 6]],
       paint: { 'circle-radius': ['case', ['==', ['get', 'rank'], 0], 5, 3], 'circle-stroke-width': 1.5 } },
     // Sous les noms, donc placées après eux : une borne ne cache jamais une ville.
@@ -122,6 +128,9 @@ function style(land) {
     { id: 'gas', type: 'symbol', source: 'energy', filter: only('gas'), layout: {
       'icon-image': 'price', 'icon-size': 0.9, 'icon-padding': 1, 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 14 }, paint: { 'text-color': '#ffffff' } },
     { id: 'hills', type: 'symbol', source: 'energy', filter: only('hill'), layout: { 'text-field': ['format', ['image', ['get', 'icon']], {}], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 14, 'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right', 'top-left', 'top-right'], 'text-radial-offset': 0.6, 'text-padding': 2, 'symbol-sort-key': ['get', 'order'] } },
+    { id: 'trail-numbers', type: 'symbol', source: 'trails', filter: ['!=', ['get', 'number'], ''], minzoom: 6.5, layout: {
+      'symbol-placement': 'line', 'symbol-spacing': 220, 'text-max-angle': 180, 'text-field': ['get', 'number'], 'text-font': ['Barlow Bold', 'Barlow'], 'text-size': 13, 'text-rotation-alignment': 'viewport', 'text-padding': 6, 'symbol-sort-key': ['match', ['get', 'class'], 'tq', 0, 1],
+    }, paint: { 'text-color': '#ffffff', 'text-halo-color': trailColor(), 'text-halo-width': 4 } },
     { id: 'fires', type: 'symbol', source: 'fires', filter: only('fire'), layout: { 'icon-image': 'fire', 'icon-size': 0.72, 'icon-allow-overlap': true } },
   ];
   for (const [id, property, name] of COLORS) (layers.find((layer) => layer.id === id).paint ??= {})[property] = css(name);
@@ -144,6 +153,7 @@ function style(land) {
       depth: { type: 'image', coordinates: cornersOf(DEPTH_GRID.box) },
       fires: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       quakes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      trails: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       outages: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       birds: { type: 'image', coordinates: cornersOf(BIRD_BOX) },
       spring: { type: 'image', coordinates: cornersOf(BIRD_BOX) },
@@ -212,7 +222,7 @@ export async function createMap(container) {
   const repaint = () => { for (const [id, property, name] of COLORS) map.setPaintProperty(id, property, photo && ['shore', 'border'].includes(id) ? '#ffffff' : css(name)); };
 
   // La souris montre ce qui se touche.
-  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers', 'hills', 'hill-dots', 'fires', 'outages', 'quakes']) {
+  for (const id of ['road', 'road-closed', 'road-pins', 'gas', 'chargers', 'hills', 'hill-dots', 'fires', 'outages', 'quakes', 'trail']) {
     map.on('mousemove', id, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -263,6 +273,9 @@ export async function createMap(container) {
     /** Séismes et dynamitages (quakes.js). */
     setQuakes(data) { map.getSource('quakes').setData(data ?? { type: 'FeatureCollection', features: [] }); },
     quakesAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['quakes'] }).map(({ properties }) => properties.key))],
+    /** Sentiers de motoneige (trails.js). */
+    setTrails(data) { map.getSource('trails').setData(data ?? { type: 'FeatureCollection', features: [] }); },
+    trailsAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['trail'] }).map(({ properties }) => properties.key))],
     /** Pannes d'électricité (outages.js). */
     setOutages(data) { map.getSource('outages').setData(data ?? { type: 'FeatureCollection', features: [] }); },
     outagesAt: ({ x, y }) => [...new Set(map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['outages'] }).map(({ properties }) => properties.key))],
