@@ -494,6 +494,9 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 .out .icon { width: 13px; height: 13px; margin-inline-start: 5px; vertical-align: -1px; }
 [dir=rtl] .out .icon { transform: scaleX(-1); }
 
+#power :is(p + p, .roads) { margin-top: 8px; }
+#power .spot p + p { margin-top: 0; }
+
 /* Téléphone : une seule colonne, du plus utile au moins utile, comme sur Météo simple. */
 @media (max-width: 999px) {
   #weather > .side { display: contents; }

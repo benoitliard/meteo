@@ -1126,6 +1126,8 @@ export const TEXTS = {
   'végétation': ['vegetation', 'vegetación'],
   'animal': ['animal', 'animal'],
   'Hydro-Québec ne signale aucune panne à moins de {km} km.': ['Hydro-Québec reports no outage within {km} km.', 'Hydro-Québec no señala ningún corte a menos de {km} km.'],
+  'Dans tout le Québec : {n} pannes, {clients}.': ['Across Québec: {n} outages, {clients}.', 'En todo Quebec: {n} cortes, {clients}.'],
+  'Dans tout le Québec : {n} panne, {clients}.': ['Across Québec: {n} outage, {clients}.', 'En todo Quebec: {n} corte, {clients}.'],
   '{n} pannes à moins de {km} km : {clients}.': ['{n} outages within {km} km: {clients}.', '{n} cortes a menos de {km} km: {clients}.'],
   '{n} panne à moins de {km} km : {clients}.': ['{n} outage within {km} km: {clients}.', '{n} corte a menos de {km} km: {clients}.'],
   'Impossible de vérifier les pannes pour le moment.': ['Unable to check outages right now.', 'No se pueden verificar los cortes por ahora.'],

@@ -44,6 +44,7 @@ function content() {
   if (!list) return [failing || data ? trouble(source, 'pannes', tr('Impossible de vérifier les pannes pour le moment.')) : waiting(tr('Lecture…'), 100), el('p', {}, siteLink())];
   const near = outagesNear(list, HOME);
   return [el('p', {}, el('strong', {}, nearText(list))),
+    ...(list.length ? [el('p', {}, tr(list.length > 1 ? 'Dans tout le Québec : {n} pannes, {clients}.' : 'Dans tout le Québec : {n} panne, {clients}.', { n: number(list.length), clients: customersText(customers(list)) }))] : []),
     ...(near.length ? [outageList(near.slice(0, MOST), now)] : []),
     el('p', { class: 'when' }, tr('Liste faite {when}. Chaque panne est placée à un seul point : une grande panne peut te toucher même si son point est plus loin.', { when: whenText(data.t, now) })),
     el('p', {}, siteLink()), el('p', {}, el('a', { href: '#radar/pannes' }, tr('Voir toutes les pannes sur la carte')))];

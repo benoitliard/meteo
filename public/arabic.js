@@ -1069,6 +1069,8 @@ export const ARABIC = {
   'végétation': 'نباتات',
   'animal': 'حيوان',
   'Hydro-Québec ne signale aucune panne à moins de {km} km.': 'لا تُبلغ Hydro-Québec عن أي انقطاع على بعد أقل من {km} كم.',
+  'Dans tout le Québec : {n} pannes, {clients}.': 'في كل كيبك: {n} انقطاعات، {clients}.',
+  'Dans tout le Québec : {n} panne, {clients}.': 'في كل كيبك: {n} انقطاع، {clients}.',
   '{n} pannes à moins de {km} km : {clients}.': '{n} انقطاعات على بعد أقل من {km} كم: {clients}.',
   '{n} panne à moins de {km} km : {clients}.': '{n} انقطاع على بعد أقل من {km} كم: {clients}.',
   'Impossible de vérifier les pannes pour le moment.': 'تعذّر التحقق من الانقطاعات حاليًا.',
