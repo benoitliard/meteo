@@ -1,7 +1,7 @@
 // Coulée des érables : les seuils et la bonne nuit pour chaque jour. Aucun appel réseau.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SAP_WORDS, lastNight, sapOf, sapWeek } from '../public/sap.js';
+import { SAP_WORDS, lastNight, sapOf, sapWeek, tooCold } from '../public/sap.js';
 import { TEXTS } from '../public/texts.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -27,4 +27,13 @@ test('nuit passée : de 18 h à 10 h, sans l’après-midi', () => {
   assert.equal(lastNight(points, midnight), -6.4);
   assert.equal(lastNight([], midnight), null);
   assert.equal(lastNight(undefined, midnight), null);
+});
+test('grand froid : la section se cache seulement si aucun jour du bulletin n’atteint 1 °C', () => {
+  const days = (...highs) => highs.map((temp) => ({ day: temp === null ? undefined : { temp }, night: { temp: -12 } }));
+  assert.ok(tooCold(days(-2, -3, -6, -6, -8, -7, 0)));
+  assert.ok(tooCold(days(null, -3, -6, -6, -8, -7))); // bulletin du soir
+  assert.ok(!tooCold(days(-2, -3, -6, -6, -8, -7, 1)));
+  assert.ok(!tooCold(days(14, 15, 18, 20, 17, 16, 15))); // l'été n'est pas le froid
+  assert.ok(!tooCold(days(-2, -3, -6))); // trop court
+  assert.ok(!tooCold([]));
 });

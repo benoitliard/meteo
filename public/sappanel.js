@@ -7,10 +7,13 @@ import { number } from './format.js';
 import { locale, shown, tr } from './lang.js';
 import { note } from './night.js';
 import { readings } from './readings.js';
-import { SAP_WORDS, lastNight, sapWeek } from './sap.js';
+import { SAP_WORDS, lastNight, sapWeek, tooCold } from './sap.js';
 
 const box = document.getElementById('sap');
-const view = createView([city], () => paint(box, () => [el('div', { class: 'head' }, el('h2', {}, tr('Coulée des érables'))), ...content()]), [readings]);
+const view = createView([city], () => {
+  paint(box, () => [el('div', { class: 'head' }, el('h2', {}, tr('Coulée des érables'))), ...content()]);
+  box.hidden = tooCold(upcoming(city.state.data, Date.now() / 1000)?.days ?? []);
+}, [readings]);
 export const show = view;
 
 const degrees = (v) => `${number(Math.round(v) || 0)}°`;

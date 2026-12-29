@@ -1,5 +1,5 @@
 // Garde une copie de l'app pour l'ouvrir hors connexion. Le réseau reste prioritaire.
-const CACHE = 'app-v56';
+const CACHE = 'app-v57';
 // La bibliothèque de carte et le rivage (gros) sont gardés à la première ouverture de la carte.
 const FILES = ['./', 'style.css', 'app.js', 'source.js', 'block.js', 'api.js', 'station.js', 'record.js', 'chart.js', 'format.js', 'lang.js', 'texts.js', 'arabic.js', 'alert.js', 'rivers.js', 'gauges.js', 'gaugelist.js', 'photo.js', 'push.js', 'wharf.js', 'mountain.js', 'climate.js', 'curious.js', 'night.js', 'ski.js', 'hills.js', 'fires.js', 'outages.js', 'power.js', 'quakes.js', 'quakepanel.js', 'sea.js', 'snowfall.js', 'energy.js', 'birds.js', 'spring.js', 'springpanel.js', 'sap.js', 'sappanel.js', 'trails.js', 'energypanel.js', 'satellite.js', 'tides.js', 'tide.js', 'water.js', 'current.js', 'cover.js', 'ice.js', 'flow.js', 'ec.js', 'city.js', 'amounts.js', 'readings.js', 'forecast.js', 'marine.js', 'radar.js', 'nextradar.js', 'roads.js', 'sky.js', 'roadpanel.js', 'map.js', 'wind.js', 'windmap.js', 'airmap.js', 'aurora.js', 'dark.js', 'depth.js', 'basemap.js', 'particles.js', 'barlow-400.woff2', 'barlow-700.woff2', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
 

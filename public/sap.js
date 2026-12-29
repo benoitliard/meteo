@@ -9,6 +9,11 @@ export function sapOf(low, high) {
   if (high < 1) return 'cold';
   return low <= 1 ? 'maybe' : 'warm';
 }
+/** Trop froid tous les jours du bulletin, environ une semaine : la section se cache. Un seul jour à 1 °C ou plus la ramène. Un bulletin trop court ne dit rien. */
+export function tooCold(days) {
+  const highs = days.map(({ day }) => day?.temp).filter(Number.isFinite);
+  return highs.length >= 5 && highs.every((high) => high < 1);
+}
 export const SAP_WORDS = { likely: 'coulée probable', maybe: 'faible coulée possible', cold: 'trop froid le jour', warm: 'pas de gel la nuit' };
 
 const DAY = 86400;
