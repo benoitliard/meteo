@@ -26,7 +26,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null, ski = null, bans = null, outages = null, aurora = null, provincial = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null, ski = null, bans = null, outages = null, aurora = null, provincial = null, fallen = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -79,6 +79,10 @@ export function createAppServer(config, store, log = console, push = null, forec
     if (route === 'GET /api/ski') {
       const view = ski?.view();
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune météo des montagnes pour le moment.' });
+    }
+    if (route === 'GET /api/fallen') {
+      const view = fallen?.view();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune mesure de neige pour le moment.' });
     }
     if (route === 'GET /api/bans') {
       const view = bans?.view();

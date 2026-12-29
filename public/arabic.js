@@ -1,5 +1,21 @@
 // Texte français -> arabe. Un test vérifie que chaque texte de texts.js est ici.
 export const ARABIC = {
+  // Ce qui est tombé
+  'Ce qui est tombé': 'ما تساقط',
+  'surtout de la neige': 'معظمها ثلج',
+  'surtout de la pluie': 'معظمها مطر',
+  'neige et pluie': 'ثلج ومطر',
+  '24 h : {v}': '24 س: {v}',
+  '{far}, altitude {m} m': '{far}، الارتفاع {m} م',
+  'reste {v} cm': 'بقي {v} سم',
+  'neige au plus haut {when}': 'أعلى ثلج {when}',
+  'Les mesures de neige sont indisponibles pour le moment.': 'قياسات الثلج غير متاحة حاليًا.',
+  'en 48 h': 'خلال 48 س',
+  'Eau tombée': 'المياه المتساقطة',
+  'Aucune de ces stations n’est à Baie-Saint-Paul. Il tombe souvent plus de neige en altitude que dans la vallée.': 'لا توجد أي من هذه المحطات في Baie-Saint-Paul. غالبًا ما يتساقط الثلج في المرتفعات أكثر من الوادي.',
+  'Mesuré {when} par Environnement Canada. L’eau comprend la neige fondue. « + » : la plus forte hausse de la neige au sol. Mesures approximatives : le vent déplace la neige, et les appareils en captent moins.': 'قياسات {when} من Environment Canada. تشمل المياه الثلج الذائب. «+»: أكبر ارتفاع للثلج على الأرض. قياسات تقريبية: تنقل الرياح الثلج، فتلتقط الأجهزة كمية أقل منه.',
+  'la neige n’est pas mesurée ici': 'لا يُقاس الثلج هنا',
+  '(sans la neige)': '(دون الثلج)',
   // Curieux, satellite, essence et bornes
   'Itinéraire': 'الاتجاهات',
   // Signes du printemps

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SMOKE, airAt, packAir } from '../public/airmap.js';
+import { FALLEN_LIFE, currentFallen, parseFallen, riseOf } from '../public/fallen.js';
 import { ICE } from '../public/cover.js';
 import { bansAt, nearestFire, parseFires } from '../public/fires.js';
 import { MOUNTAINS, hillFeatures, isSkiSeason, parseHills } from '../public/hills.js';
@@ -11,6 +12,7 @@ import { WATER, WAVES, packSea, seaAt } from '../public/sea.js';
 import { FINE, WIDE, addSnow, planSnow, snowParts, snowTimes } from '../public/snowfall.js';
 import { COLS, ROWS } from '../public/wind.js';
 import { createBans, parseBans } from '../src/bans.js';
+import { FALLEN_URL, createFallen } from '../src/fallen.js';
 import { rainfalls } from '../src/curious.js';
 import { nightAt, planetsOf } from '../src/night.js';
 import { currentQuakes, nearHome, parseQuakes } from '../public/quakes.js';
@@ -242,4 +244,26 @@ test('séismes : une réponse vide, illisible ou vieille ne devient jamais « au
 });
 test('pannes : un signal pour tout le Québec, seulement quand il y en a beaucoup', () => {
   assert.deepEqual([0, 9999, 10000, 49999, 50000, 199999, 200000, 1100000].map(provinceTone), [null, null, 'yellow', 'yellow', 'orange', 'orange', 'red', 'red']);
+});
+
+test('ce qui est tombé : noms, altitude, valeurs folles écartées, et rien de trop vieux', async () => {
+  const good = { name: 'Foret Montmorency Rcs', away: 50.2, end: NOW - 600, snow: { values: [12, 14], left: 22, top: { t: NOW - HOUR, v: 24 } }, water: { values: [22.7, 30], mostly: 'snow' } };
+  const body = JSON.stringify({ stations: [good, { name: 'Folle', away: 10, end: NOW, snow: null, water: { values: [9000, 1], mostly: 'snow' } }, { name: 'Vide', away: 5, end: NOW }, null] });
+  const list = parseFallen(body);
+  assert.deepEqual(list.map(({ name, height }) => [name, height]), [['Forêt Montmorency', 670]]);
+  assert.deepEqual(parseFallen(JSON.stringify({ stations: list })), list); // la page relit ce que le serveur a lu
+  assert.deepEqual([{ values: [2, 2], left: 2, top: { t: NOW, v: 24 } }, { values: [-5, -5], left: 40, top: { t: NOW, v: 45 } }, { values: [1, null], left: 3, top: null }].map(riseOf), [24, 0, null]);
+  assert.throws(() => parseFallen('{}'));
+  assert.equal(currentFallen(list, NOW - 600 + FALLEN_LIFE).length, 0);
+
+  let now = NOW;
+  let broken = false;
+  const fallen = createFallen({ log: quiet, clock: () => now, fetcher: async (url) => { assert.equal(url, FALLEN_URL); return broken ? new Response('', { status: 500 }) : new Response(body, { headers: { 'content-type': 'application/json' } }); } });
+  assert.equal(fallen.view(), null);
+  await fallen.refresh();
+  broken = true;
+  await fallen.refresh();
+  assert.equal(fallen.view().stations.length, 1); // une panne garde la dernière lecture
+  now += FALLEN_LIFE;
+  assert.equal(fallen.view(), null);
 });

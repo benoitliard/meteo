@@ -6,6 +6,7 @@ import { planDays } from '../public/amounts.js';
 import { airState } from '../public/api.js';
 import { HOME } from '../public/map.js';
 import { cheapest, nearest, parseEnergy } from '../public/energy.js';
+import { COLD, riseOf } from '../public/fallen.js';
 import { bansAt } from '../public/fires.js';
 import { STATIONS } from '../public/gaugelist.js';
 import { ICE_LIFE, iceWords } from '../public/cover.js';
@@ -22,6 +23,7 @@ import { waterView } from './water.js';
 
 const BODY_LIMIT = 64_000; // octets : les demandes n'ont presque pas d'arguments
 const SILENT = 30 * 60; // s : la station envoie une mesure toutes les 5 minutes
+const NO_SNOW = 'le pluviomètre du centre ne mesure pas la neige : par temps froid, 0 mm ne veut pas dire que rien n’est tombé. Voir « tombe_autour » de l’outil historique';
 const LATE_LEVEL = 3 * 3600; // s
 
 const INSTRUCTIONS = `Météo, rivières, fleuve, routes, essence, bornes, ski, planètes et aurores de Baie-Saint-Paul (Charlevoix, Québec), lus sur meteobsp.org.
@@ -56,7 +58,7 @@ function townStation({ air, since, read }, now) {
   };
 }
 
-export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, curious = null, energy = null, ski = null, bans = null, provincial = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
+export function createMcp({ config, store, forecast = null, roads = null, models = null, air = null, alerts = null, curious = null, energy = null, ski = null, bans = null, provincial = null, fallen = null, log = console, clock = () => Math.floor(Date.now() / 1000) }) {
   function weather() {
     const now = clock();
     const station = store.current();
@@ -75,6 +77,7 @@ export function createMcp({ config, store, forecast = null, roads = null, models
       dernieres_24_h: day && {
         min_c: round(day.tempMin), max_c: round(day.tempMax), rafale_max_kmh: round(day.gustMax, 0), pluie_mm: round(day.rainTotal), eclairs: day.strikeTotal,
         tendance_pression_3_h_hpa: round(day.pressureTrend),
+        ...(day.tempMin !== null && day.tempMin <= COLD ? { attention: NO_SNOW } : {}),
       },
       quai: townStation(wharfAirView(store, now), now),
       montagne: Object.fromEntries(mountainView(store, now).stations.map((view) => [PLACES[view.id] ?? view.id, townStation(view, now)])),
@@ -259,11 +262,26 @@ export function createMcp({ config, store, forecast = null, roads = null, models
     };
   }
 
+  /** Neige et eau mesurées par Environnement Canada autour : les mêmes chiffres que la page. */
+  function around() {
+    const view = fallen?.view();
+    if (!view) return unknown('les mesures de neige ne se chargent pas');
+    return {
+      stations: view.stations.map(({ name, height, away, end, snow, water }) => ({
+        nom: name, distance_km: round(away, 0), altitude_m: height, jusqu_a: when(end),
+        neige_au_sol: snow ? { hausse_maximale_48_h_cm: round(riseOf(snow), 0), changement_24_h_cm: round(snow.values[0], 0), changement_48_h_cm: round(snow.values[1], 0), hauteur_presente_cm: round(snow.left, 0), plus_haut_en_48_h: snow.top && { cm: round(snow.top.v, 0), a: when(snow.top.t) } } : null,
+        eau_tombee: water ? { sur_24_h_mm: round(water.values[0]), sur_48_h_mm: round(water.values[1]), surtout: { snow: 'neige', rain: 'pluie', mix: 'neige et pluie' }[water.mostly] ?? null } : null,
+      })),
+      note: 'Aucune de ces stations n’est à Baie-Saint-Paul : donne la distance et l’altitude. Pour la neige tombée, cite la hausse maximale : le changement est petit quand le vent emporte la neige. L’eau comprend la neige fondue. Mesures approximatives : le vent déplace la neige, et les appareils en captent moins.',
+      sources: 'Environnement Canada, lu par meteosimple.org',
+    };
+  }
+
   function record({ heures }) {
     const { points, stats, step } = store.history(heures, clock());
     const rows = points.map((p) => [when(p.t), round(p.tempMin), round(p.tempMax), round(p.humidity, 0), round(p.wind, 0), round(p.gust, 0), round(p.pressure)]);
     return {
-      periode_h: heures, pas_min: step / 60, pluie_totale_mm: round(stats.rainTotal ?? null),
+      periode_h: heures, pas_min: step / 60, pluie_totale_mm: round(stats.rainTotal ?? null), pluviometre: NO_SNOW, tombe_autour: around(),
       colonnes: ['heure', 'temp_min_c', 'temp_max_c', 'humidite_pct', 'vent_moyen_kmh', 'rafale_max_kmh', 'pression_hpa'], mesures: rows,
       sources: 'Station météo locale',
     };
@@ -281,7 +299,7 @@ export function createMcp({ config, store, forecast = null, roads = null, models
     ['curiosites', 'Ciel, aurores et modèles', 'Ciel de cette nuit : nuages et planètes visibles à l’œil nu. Chances d’aurores boréales des trois prochaines nuits. Température et précipitations selon quatre modèles.', extras],
     ['ski', 'Ski', 'Montagnes de ski à moins de 120 km de Baie-Saint-Paul : température, vent, neige à venir et pistes ouvertes.', hills],
     ['feux', 'Interdictions de feu', 'Interdictions provinciales liées aux feux de forêt à Baie-Saint-Paul : feux à ciel ouvert et accès à la forêt.', fireBans],
-    ['historique', 'Relevé', 'Mesures passées de la station du centre : température, humidité, vent, pression et total de pluie.', record,
+    ['historique', 'Relevé', 'Mesures passées de la station du centre : température, humidité, vent, pression et total de pluie. Aussi, « tombe_autour » : la neige au sol et l’eau vraiment tombées depuis 24 et 48 heures aux stations d’Environnement Canada proches. Pour savoir combien il est tombé.', record,
       z.object({ heures: z.union([24, 48, 168, 720].map((n) => z.literal(n))).default(24).describe('Période : 24 h, 48 h, 168 h (7 jours) ou 720 h (30 jours).') })],
   ];
 

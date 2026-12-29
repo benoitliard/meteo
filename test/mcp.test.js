@@ -98,8 +98,20 @@ test('rivières, routes et relevé', async () => {
   assert.deepEqual(roads.travaux, []);
   assert.equal(roads.avertissements.etat, 'inconnu'); // couche non lue : ce n'est pas « aucun »
   assert.equal((await call(client, 'historique')).mesures.length, 3);
+  assert.equal((await call(client, 'historique')).tombe_autour.etat, 'inconnu'); // aucune lecture : ce n'est pas « rien n'est tombé »
   assert.equal((await client.callTool({ name: 'historique', arguments: { heures: 5 } })).isError, true);
   assert.equal((await client.callTool({ name: 'routes', arguments: { route: "138' OR 1" } })).isError, true);
+  await client.close();
+});
+
+test('relevé : la neige vient des stations autour, avec leur distance et leur altitude', async () => {
+  const stations = [{ name: 'Charlevoix', height: 720, away: 20.4, end: NOW - 600, snow: { values: [2, 2], left: 2, top: { t: NOW - 6 * 3600, v: 24 } }, water: { values: [35.8, 40.1], mostly: 'snow' } }];
+  const client = await connect(await serve({ fallen: { view: () => ({ stations }) } }));
+  const { pluviometre, tombe_autour: { stations: [one], note } } = await call(client, 'historique');
+  assert.match(pluviometre, /ne mesure pas la neige/);
+  assert.match(note, /Aucune de ces stations n’est à Baie-Saint-Paul/);
+  assert.deepEqual([one.nom, one.distance_km, one.altitude_m, one.neige_au_sol.changement_24_h_cm, one.neige_au_sol.hausse_maximale_48_h_cm, one.neige_au_sol.plus_haut_en_48_h.cm], ['Charlevoix', 20, 720, 2, 24, 24]);
+  assert.deepEqual(one.eau_tombee, { sur_24_h_mm: 35.8, sur_48_h_mm: 40.1, surtout: 'neige' });
   await client.close();
 });
 

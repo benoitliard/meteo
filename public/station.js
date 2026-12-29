@@ -6,6 +6,7 @@ import { hourNow } from './ec.js';
 import { ageText, clock, dayClock, dayLabel, directionName, hourText, number, weekday } from './format.js';
 import { lang, tr } from './lang.js';
 import { STALE, isSilent, period, readings as source, spanOf } from './readings.js';
+import { COLD } from './fallen.js';
 import { createRecord } from './record.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,7 +56,10 @@ function renderMeasures(data) {
 
   $('tiles').replaceChildren(
     tile('wind', tr('Vent'), `${number(station.wind_kmh)} km/h`, [windName(station), tr('rafales {v}', { v: number(station.gust_kmh) })].filter(Boolean).join(', ')),
-    tile('rain', tr('Pluie, 24 h'), `${number(day.rainTotal, 1)} mm`, tr('aujourd’hui {v}', { v: number(station.rain_day_mm, 1) })),
+    // Le pluviomètre ne mesure pas la neige : par temps froid, son zéro ne dit rien.
+    day.tempMin !== null && day.tempMin <= COLD
+      ? tile('rain', tr('Pluie, 24 h'), day.rainTotal > 0 ? `${number(day.rainTotal, 1)} mm` : '–', tr('la neige n’est pas mesurée ici'))
+      : tile('rain', tr('Pluie, 24 h'), `${number(day.rainTotal, 1)} mm`, tr('aujourd’hui {v}', { v: number(station.rain_day_mm, 1) })),
     tile('humidity', tr('Humidité'), `${number(station.humidity)} %`, tr('rosée {v}°', { v: number(station.dewpoint_c, 1) })),
     tile('pressure', tr('Pression'), `${number(kpa(station.pressure_hpa), 1)} kPa`, ...trendOf(day.pressureTrend)),
     tile('uv', tr('Indice UV'), number(station.uv), uvText(station.uv)),
@@ -168,7 +172,7 @@ function renderRecord(history, label) {
   const format = span === 24 ? clock : dayClock;
   const points = history.points.map((p) => ({ ...p, end: p.t + history.step, pressure: kpa(p.pressure), label: format(p.t) }));
   record = createRecord({ from: history.from, to: history.to, step: history.step, hours: span }, points, rainRows(history, span > 48, span > 24),
-    tr('Pluie, total {period} : {v} mm', { period: label, v: number(history.stats.rainTotal, 1) }), (value) => { hovering = value; });
+    tr('Pluie, total {period} : {v} mm', { period: label, v: number(history.stats.rainTotal, 1) }) + (points.some(({ tempMin }) => tempMin !== null && tempMin <= COLD) ? ` ${tr('(sans la neige)')}` : ''), (value) => { hovering = value; });
   replace($('charts'), [record.card, el('p', { class: 'when' }, tr('Une pression qui baisse annonce souvent du mauvais temps ; une pression qui monte, du beau temps.'))]); // garde les tableaux ouverts et le focus
   record.draw();
 }
