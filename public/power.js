@@ -4,7 +4,7 @@ import { el, icon } from './chart.js';
 import { monthDay, number, whenText } from './format.js';
 import { tr } from './lang.js';
 import { HOME } from './map.js';
-import { NEAR, OUTAGE_SITE, currentOutages, customers, outagesNear, parseOutageView } from './outages.js';
+import { NEAR, OUTAGE_SITE, currentOutages, customers, outagesNear, parseOutageView, toneOf } from './outages.js';
 import { openSheet } from './roadpanel.js';
 import { createSource, get } from './source.js';
 
@@ -43,7 +43,8 @@ function content() {
   const list = currentOutages(data, now);
   if (!list) return [failing || data ? trouble(source, 'pannes', tr('Impossible de vérifier les pannes pour le moment.')) : waiting(tr('Lecture…'), 100), el('p', {}, siteLink())];
   const near = outagesNear(list, HOME);
-  return [el('p', {}, el('strong', {}, nearText(list))),
+  const tone = toneOf(Math.max(near.length, customers(near)));
+  return [el('p', { class: `verdict ${tone}` }, icon(tone === 'green' ? 'check' : 'alert'), el('span', {}, nearText(list))),
     ...(list.length ? [el('p', {}, tr(list.length > 1 ? 'Dans tout le Québec : {n} pannes, {clients}.' : 'Dans tout le Québec : {n} panne, {clients}.', { n: number(list.length), clients: customersText(customers(list)) }))] : []),
     ...(near.length ? [outageList(near.slice(0, MOST), now)] : []),
     el('p', { class: 'when' }, tr('Liste faite {when}. Chaque panne est placée à un seul point : une grande panne peut te toucher même si son point est plus loin.', { when: whenText(data.t, now) })),

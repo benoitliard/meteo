@@ -494,6 +494,13 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 .out .icon { width: 13px; height: 13px; margin-inline-start: 5px; vertical-align: -1px; }
 [dir=rtl] .out .icon { transform: scaleX(-1); }
 
+/* Résumé d'une section : une bande pleine pour un problème, une coche pour rien à signaler. */
+.verdict { display: flex; align-items: flex-start; gap: 10px; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.verdict:is(.yellow, .orange, .red) { padding: 11px 14px; color: #14202b; border-radius: 12px; }
+.verdict.yellow { background: #ffd23c; }
+.verdict.orange { background: #ff9d3b; }
+.verdict.red { background: #b3261e; color: #fff; }
+.verdict.green .icon { color: var(--road-clear); stroke-width: 2.75; }
 #power :is(p + p, .roads) { margin-top: 8px; }
 #power .spot p + p { margin-top: 0; }
 

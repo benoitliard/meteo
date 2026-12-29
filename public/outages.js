@@ -22,4 +22,6 @@ export function parseOutageView(text) {
 export const currentOutages = (view, now) => (view && now - view.t < OLD ? view.list : null);
 export const outagesNear = (list, at, most = NEAR) => list.map((one, key) => ({ ...one, key, away: kmBetween(at, one.at) })).filter(({ away }) => away <= most).sort((a, b) => a.away - b.away);
 export const customers = (list) => list.reduce((sum, { clients }) => sum + clients, 0);
+/** Gravité selon les clients sans courant autour d'ici : mêmes seuils que Météo simple. */
+export const toneOf = (clients) => (clients >= 5000 ? 'red' : clients >= 500 ? 'orange' : clients > 0 ? 'yellow' : 'green');
 export const outageFeatures = (list) => ({ type: 'FeatureCollection', features: list.map(({ at, clients }, key) => ({ type: 'Feature', properties: { key, clients }, geometry: { type: 'Point', coordinates: at } })) });
