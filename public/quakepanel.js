@@ -40,7 +40,7 @@ function content() {
   const { data, failing } = source.state;
   const now = Date.now() / 1000;
   const list = currentQuakes(data, now);
-  if (!list) return [failing || data ? trouble(source, 'séismes', tr('Les séismes ne se chargent pas.')) : waiting(tr('Lecture…'), 200), el('p', {}, quakeLink())];
+  if (!list) return [failing || data ? trouble(source, 'séismes', tr('La liste des séismes est indisponible pour le moment.')) : waiting(tr('Lecture…'), 200), el('p', {}, quakeLink())];
   const near = nearHome(list, now);
   const { strongest, felt, blasts } = near;
   const fact = (name, one) => (one ? [[name, tr('magnitude {v}', { v: size(one) }), tr('le {date}, à {km} km d’ici', { date: monthDay(one.t), km: number(Math.max(1, one.away)) })]] : []);

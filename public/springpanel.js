@@ -23,7 +23,7 @@ export const signName = (key) => tr(SIGNS.find(([one]) => one === key)[1]);
 
 function content() {
   const { data, failing } = source.state;
-  if (!data) return [failing ? trouble(source, 'printemps', tr('Les signes du printemps ne se chargent pas.')) : waiting(tr('Lecture…'), 300)];
+  if (!data) return [failing ? trouble(source, 'printemps', tr('Les signes du printemps sont indisponibles pour le moment.')) : waiting(tr('Lecture…'), 300)];
   const { now, soon } = signsAt(data, periodOf(new Date()), ...HOME);
   const list = (title, keys) => (keys.length ? [el('h3', {}, title), facts(keys.map((key) => [signName(key), tr('surtout {when}', { when: daysText(bestDays(data[key], ...HOME)) })]))] : []);
   return [...list(tr('En ce moment'), now), ...list(tr('Bientôt'), soon), ...(now.length || soon.length ? [] : [el('p', {}, tr('Aucun signe attendu ici dans le prochain mois.'))]),

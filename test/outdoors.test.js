@@ -6,7 +6,7 @@ import { ICE } from '../public/cover.js';
 import { bansAt, nearestFire, parseFires } from '../public/fires.js';
 import { MOUNTAINS, hillFeatures, isSkiSeason, parseHills } from '../public/hills.js';
 import { HOME } from '../public/map.js';
-import { currentOutages, customers, outagesNear } from '../public/outages.js';
+import { currentOutages, customers, outagesNear, provinceTone } from '../public/outages.js';
 import { WATER, WAVES, packSea, seaAt } from '../public/sea.js';
 import { FINE, WIDE, addSnow, planSnow, snowParts, snowTimes } from '../public/snowfall.js';
 import { COLS, ROWS } from '../public/wind.js';
@@ -239,4 +239,7 @@ test('séismes : les dynamitages sont comptés à part', () => {
 test('séismes : une réponse vide, illisible ou vieille ne devient jamais « aucun séisme »', () => {
   for (const body of ['', '#EventID|Time', '<html></html>']) assert.throws(() => parseQuakes(body, NOW));
   assert.equal(currentQuakes({ t: NOW - 13 * 3600, list: [] }, NOW), null);
+});
+test('pannes : un signal pour tout le Québec, seulement quand il y en a beaucoup', () => {
+  assert.deepEqual([0, 9999, 10000, 49999, 50000, 199999, 200000, 1100000].map(provinceTone), [null, null, 'yellow', 'yellow', 'orange', 'orange', 'red', 'red']);
 });

@@ -16,7 +16,7 @@ export const show = createView([source], () => paint(box, () => [el('div', { cla
 
 export const note = (text) => el('p', { class: 'when' }, text);
 export const lost = (text) => el('p', { class: 'when warn' }, text);
-export const facts = (rows) => el('ul', { class: 'facts' }, ...rows.map(([name, value, more]) => el('li', {}, el('span', {}, name), ' ', el('b', {}, value), ...(more ? [' ', el('span', { class: 'when' }, more)] : []))));
+export const facts = (rows) => el('ul', { class: 'facts' }, ...rows.map(([name, value, more, drawing]) => el('li', {}, el('span', {}, name), ' ', el('b', {}, value), ...(more ? [' ', el('span', { class: 'when' }, more)] : []), ...(drawing ? [drawing] : []))));
 const capital = (text) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 const list = (parts) => parts.join(tr(', '));
 
@@ -30,7 +30,7 @@ function content() {
 const around = (t, now) => whenText(Math.round(t / 3600) * 3600, now);
 function clouds({ clouds: found }, now) {
   const known = found?.filter(({ v }) => v !== null) ?? [];
-  if (!known.length) return [lost(tr('La prévision des nuages ne se charge pas.'))];
+  if (!known.length) return [lost(tr('La prévision des nuages est indisponible pour le moment.'))];
   return [facts(known.map(({ t, v }) => [capital(around(t, now)), capital(tr(CLOUD_LEVELS.findLast(([from]) => v >= from)[1])), tr('nuages {v} %', { v: number(v) })]))];
 }
 
@@ -50,13 +50,22 @@ function planets({ seen, gone, hidden }) {
   ...past, ...(hidden.length ? [note(tr('Pas visibles cette nuit : {names}.', { names: names(hidden) }))] : []), naked];
 }
 
+const CLOUDY = 70; // % de nuages : au-delà, une aurore se cache
+/** Échelle Kp de 0 à 9 : neuf cases remplies, et un trait au Kp qu'il faut ici. Verte si une aurore est possible sous moins de 70 % de nuages. Le texte voisin dit la même chose. */
+function kpScale({ kp, chance, clouds: cover }, needed) {
+  const cell = (i, width, more = {}) => el('rect', { x: i * 10 + 0.5, y: 3, width, height: 6, ...more });
+  const cells = [...Array(9).keys()];
+  return el('svg', { class: `kp${chance !== 'none' && (cover ?? 0) < CLOUDY ? ' good' : ''}`, viewBox: '0 0 90 12', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+    ...cells.map((i) => cell(i, 9)), ...cells.filter((i) => kp > i).map((i) => cell(i, (Math.min(1, kp - i) * 9).toFixed(1), { class: 'on' })),
+    el('rect', { class: 'mark', x: Math.max(0, needed * 10 - 0.5), y: 0, width: 1, height: 12 }));
+}
 const CHANCES = { none: () => tr('peu probables'), low: () => tr('possibles, bas vers le nord'), high: () => tr('possibles, haut dans le ciel') };
 function aurora({ nights, needed }, now) {
   const title = el('h3', {}, tr('Aurores boréales'));
-  if (!nights) return [title, lost(tr('La prévision des aurores ne se charge pas.'))];
+  if (!nights) return [title, lost(tr('La prévision des aurores est indisponible pour le moment.'))];
   const rows = nights.map(({ t, kp, chance, clouds: cover }) => [tr('Nuit de {day}', { day: dayName(t - 43200) }), CHANCES[chance](),
-    list([tr('Kp {v}', { v: number(kp, 1) }), tr('surtout {when}', { when: around(t, now) }), ...(cover === null ? [] : [tr('nuages {v} %', { v: number(cover) })])])]);
-  return [title, facts(rows), note(tr('Kp va de 0 à 9. Ici, il faut environ {v}, un ciel dégagé et un endroit noir. Prévision de la NOAA, qui change vite.', { v: number(needed) }))];
+    list([tr('Kp {v}', { v: number(kp, 1) }), tr('surtout {when}', { when: around(t, now) }), ...(cover === null ? [] : [tr('nuages {v} %', { v: number(cover) })])]), kpScale({ kp, chance, clouds: cover }, needed)]);
+  return [title, facts(rows), note(tr('Le trait marque le Kp qu’il faut ici. En vert : une aurore est possible, avec moins de 70 % de nuages.')), note(tr('Kp va de 0 à 9. Ici, il faut environ {v}, un ciel dégagé et un endroit noir. Prévision de la NOAA, qui change vite.', { v: number(needed) }))];
 }
 
 /** Une estimation par an : rien à lire. Les autres endroits sont sur la carte. */

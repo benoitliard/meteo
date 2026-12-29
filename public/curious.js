@@ -22,14 +22,14 @@ function content() {
   return [
     ...recordsPart(records.state, now), ...groundPart(ground.state, now),
     ...(data ? [...(failing ? [trouble(source, 'curieux', tr('Serveur injoignable. Dernières données connues.'))] : []), ...models(data)]
-      : [failing ? trouble(source, 'curieux', tr('La comparaison des modèles ne se charge pas.')) : waiting(tr('Lecture…'), 400)]),
+      : [failing ? trouble(source, 'curieux', tr('La comparaison des modèles est indisponible pour le moment.')) : waiting(tr('Lecture…'), 400)]),
   ];
 }
 
 function recordsPart({ data, failing }, now) {
   const found = data?.day === today(now) ? data : null; // ceux d'hier ne valent plus
   const title = el('h3', {}, tr('Records du {date}', { date: new Date(now * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) }));
-  if (!found) return [title, failing ? lost(tr('Les records ne se chargent pas.')) : note(tr('Lecture…'))];
+  if (!found) return [title, failing ? lost(tr('Les records sont indisponibles pour le moment.')) : note(tr('Lecture…'))];
   if (found.none) return [title, note(tr('Aucune station proche n’a de records.'))];
   const row = (name, one, unit) => (one ? [[name, `${number(one.value, one.value % 1 ? 1 : 0)} ${unit}`, tr('en {year}', { year: String(one.year) })]] : []);
   return [title, facts([...row(tr('Le plus chaud'), found.high, '°C'), ...row(tr('Le plus froid'), found.low, '°C'), ...row(tr('Le plus de neige'), found.snow, 'cm')]),
@@ -48,7 +48,7 @@ function groundPart({ data, failing }, now) {
   const found = data && now - data.t < 6 * 3600 ? data : null;
   const title = el('h3', {}, tr('Neige au sol'));
   const winter = new Date(now * 1000).getMonth() < 5 || new Date(now * 1000).getMonth() > 9;
-  if (!found) return winter ? [title, failing ? lost(tr('La hauteur de neige ne se charge pas.')) : note(tr('Lecture…'))] : [];
+  if (!found) return winter ? [title, failing ? lost(tr('La hauteur de neige est indisponible pour le moment.')) : note(tr('Lecture…'))] : [];
   if (!found.cm && !winter) return [];
   const { cm, change, away } = found;
   const moved = change === null ? null : !change ? tr('comme hier') : tr(change > 0 ? '{v} cm de plus qu’hier' : '{v} cm de moins qu’hier', { v: number(Math.abs(change)) });
@@ -64,7 +64,7 @@ const NAMES = [
 ];
 function models({ models: found }) {
   const title = el('h3', {}, tr('Les modèles sont-ils d’accord ?'));
-  if (!found?.days.length) return [title, lost(tr('La comparaison des modèles ne se charge pas.'))];
+  if (!found?.days.length) return [title, lost(tr('La comparaison des modèles est indisponible pour le moment.'))];
   const { days, models: rows, rains } = found;
   const cell = (v, decimals = 0) => (v === null ? '–' : number(Math.round(v * 10 ** decimals) / 10 ** decimals || 0, decimals));
   const gapOf = (list) => days.map((_, i) => { const all = list.map((row) => row[i]).filter((v) => v !== null); return all.length > 1 ? Math.max(...all) - Math.min(...all) : null; });

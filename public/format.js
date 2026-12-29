@@ -16,7 +16,7 @@ export function ageText(seconds) {
 // L'anglais du Canada compte sur 12 heures ; les autres langues, sur 24.
 const cycle = lang === 'en' ? { hour12: true } : { hourCycle: 'h23' };
 const minutes = { hour: lang === 'fr' ? '2-digit' : 'numeric', minute: '2-digit', ...cycle };
-const formatter = (options) => { const format = new Intl.DateTimeFormat(locale, options); return (t) => format.format(t * 1000); };
+const formatter = (options) => { const format = new Intl.DateTimeFormat(locale, options); return (t) => format.format(t * 1000).replace(/(\d+):(\d\d)/, lang === 'fr' ? '$1 h $2' : '$&'); }; // l'iPhone écrit « 8:36 » en français
 
 export const clock = formatter(minutes);
 export const dayClock = formatter({ weekday: 'short', day: 'numeric', ...minutes });

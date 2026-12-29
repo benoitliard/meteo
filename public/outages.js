@@ -24,4 +24,6 @@ export const outagesNear = (list, at, most = NEAR) => list.map((one, key) => ({ 
 export const customers = (list) => list.reduce((sum, { clients }) => sum + clients, 0);
 /** Gravité selon les clients sans courant autour d'ici : mêmes seuils que Météo simple. */
 export const toneOf = (clients) => (clients >= 5000 ? 'red' : clients >= 500 ? 'orange' : clients > 0 ? 'yellow' : 'green');
+/** Le même signal pour tout le Québec, ou null un jour ordinaire. Nos seuils : 50 000 clients font environ 1 % du Québec ; le verglas d'avril 2023 en a touché 1,1 million, la tempête de Noël 2022, 380 000. */
+export const provinceTone = (clients) => (clients >= 200000 ? 'red' : clients >= 50000 ? 'orange' : clients >= 10000 ? 'yellow' : null);
 export const outageFeatures = (list) => ({ type: 'FeatureCollection', features: list.map(({ at, clients }, key) => ({ type: 'Feature', properties: { key, clients }, geometry: { type: 'Point', coordinates: at } })) });

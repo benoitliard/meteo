@@ -235,7 +235,7 @@ const FORECASTS = {
       return tr(home ? '{bird} près de Baie-Saint-Paul : {text}.' : '{bird} au point choisi : {text}.', { bird: signName(sign), text });
     },
     about: (run, now, t, { best }) => `${best ? `${tr('Meilleur moment ici : {when}.', { when: daysText(best) })} ` : ''}${tr('Moyenne de 2021 à 2026')}`,
-    missing: () => tr('Les signes du printemps ne se chargent pas.'), failing: () => tr('Les signes du printemps ne se chargent pas.'),
+    missing: () => tr('Les signes du printemps sont indisponibles pour le moment.'), failing: () => tr('Les signes du printemps sont indisponibles pour le moment.'),
     loading: () => tr('Chargement des signes du printemps…'),
     legend: () => shareLegend(`${tr('Moyenne de 2021 à 2026, et non les observations d’aujourd’hui. La couleur montre la part de cette espèce parmi toutes les observations de la nature. Sans couleur : presque aucune, ou trop peu de gens pour le dire. Touche la carte pour lire un autre endroit.')} ${tr('Source : iNaturalist, publié par GBIF, données simplifiées, licence CC BY-NC 4.0.')}`),
   },
@@ -808,7 +808,7 @@ function updateQuakes() {
   ui.time.textContent = list ? tr(natural > 1 ? '{n} séismes en 30 jours' : natural ? '{n} séisme en 30 jours' : 'Aucun séisme en 30 jours', { n: number(natural) }) : missing ? '–' : '\u00a0';
   setLabel(tr('Carte des séismes et des dynamitages'));
   paint(ui.status, () => {
-    if (!list) return [missing ? trouble(quakes, 'séismes', tr('Les séismes ne se chargent pas.')) : el('p', { class: 'when' }, '\u00a0')];
+    if (!list) return [missing ? trouble(quakes, 'séismes', tr('La liste des séismes est indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
     return [el('p', { class: 'wind-now' }, quakesNear(nearHome(all, now))),
       el('p', { class: 'when' }, `${tr('Dynamitages et mines : {n}.', { n: number(list.length - natural) })} ${tr('Liste lue {when}.', { when: whenText(data.t, now) })}`)];
   });
@@ -828,7 +828,7 @@ function updateTrails() {
   ui.time.textContent = data ? tr('Tracé des sentiers, ouverts ou non') : failing ? '–' : '\u00a0';
   setLabel(tr('Carte des sentiers de motoneige'));
   paint(ui.status, () => {
-    if (!data) return [failing ? trouble(sleds, 'motoneige', tr('Les sentiers de motoneige ne se chargent pas.')) : el('p', { class: 'when' }, '\u00a0')];
+    if (!data) return [failing ? trouble(sleds, 'motoneige', tr('Les sentiers de motoneige sont indisponibles pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
     const { km } = data.nearest;
     return [el('p', { class: 'wind-now' }, km < 1 ? tr('Un sentier passe à moins de 1 km.') : tr('Le sentier le plus proche est à {km} km.', { km: number(km) }).replace(' km', '\u00a0km')), el('p', { class: 'when' }, tr('Touche un sentier pour voir son club.'))];
   });
