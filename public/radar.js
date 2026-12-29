@@ -56,7 +56,7 @@ let plan = { seen: [], next: null }; // heures observées, puis extrapolation { 
 const pending = new Map(); // même clé -> lecture en cours
 let mode = 'radar'; // ou « roads », « ski », ou une clé de FORECASTS
 /** Onglets, dans l'ordre de Météo simple. Le troisième élément : les couches réunies sous un seul onglet. */
-const TABS = [['radar', 'Radar'], ['satellite', 'Satellite'], ['wind', 'Vent'], ['clouds', 'Nuages'], ['temperature', 'Température'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['aurora', 'Aurores'], ['dark', 'Ciel noir'], ['ski', 'Ski'], ['trails', 'Motoneige'], ['roads', 'Circulation'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
+const TABS = [['radar', 'Radar'], ['temperature', 'Température'], ['satellite', 'Satellite'], ['wind', 'Vent'], ['clouds', 'Nuages'], ['neige', 'Neige', [['snowfall', 'Neige à venir'], ['snow', 'Neige au sol']]], ['roads', 'Circulation'], ['aurora', 'Aurores'], ['dark', 'Ciel noir'], ['ski', 'Ski'], ['trails', 'Motoneige'], ['outages', 'Pannes'], ['quakes', 'Séismes'],
   ['fleuve', 'Fleuve', [['current', 'Courant'], ['waves', 'Vagues'], ['water', 'Eau'], ['ice', 'Glaces'], ['depth', 'Profondeur']]], ['smoke', 'Feux et fumée'], ['spring', 'Printemps'], ['birds', 'Oiseaux']];
 /** Le ski, la motoneige et le printemps ont leur saison. */
 const inSeason = ([name]) => (name !== 'ski' || isSkiSeason(seconds())) && (name !== 'spring' || isSpring(new Date())) && (name !== 'trails' || isSledSeason(new Date()));

@@ -319,7 +319,7 @@ select.bird { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 12px; 
 .map-head > button { flex: none; margin-top: 12px; }
 .me { width: 18px; height: 18px; background: #1a73e8; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 6px rgb(26 115 232 / .25), 0 1px 4px rgb(0 0 0 / .4); pointer-events: none; } /* position de l'appareil */
 :is(.zoom button, .map-head > button, .play) { display: grid; place-items: center; padding: 0; color: var(--ink); background: var(--lift); border: 1px solid var(--rim); border-radius: 12px; box-shadow: 0 2px 8px rgb(0 0 0 / .28); cursor: pointer; }
-:is(.zoom, .map-head) button { width: 44px; height: 44px; }
+:is(.zoom, .map-head) button:not(.retry) { width: 44px; height: 44px; }
 :is(.zoom button, .play):disabled { opacity: 1; color: var(--soft); cursor: default; }
 .spinner { position: absolute; inset: calc(50% - 26px) auto auto calc(50% - 26px); width: 52px; height: 52px; overflow: hidden; color: transparent; font-size: 0; border: 5px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin 1s linear infinite; }
 .spinner[hidden] { display: none; }
