@@ -493,3 +493,18 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 .levels .plug.slow { background: #fff; box-shadow: inset 0 0 0 2px #0f7a4d; }
 .out .icon { width: 13px; height: 13px; margin-inline-start: 5px; vertical-align: -1px; }
 [dir=rtl] .out .icon { transform: scaleX(-1); }
+
+/* Téléphone : une seule colonne, du plus utile au moins utile, comme sur Météo simple. */
+@media (max-width: 999px) {
+  #weather > .side { display: contents; }
+  #weather > .side > #mountain { order: 1; }
+  #weather > .side > #power { order: 2; }
+  #weather > .side > :has(> #measures) { order: 3; }
+  #weather > .side > #night { order: 4; }
+  #weather > .side > #ski { order: 5; }
+  #weather > .side > #sap { order: 6; }
+  #weather > .side > #spring { order: 7; }
+  #weather > .side > #quakes { order: 8; }
+  #weather > .side > #curious { order: 9; }
+  #weather > .side > #curious + .card { order: 10; }
+}
