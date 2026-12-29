@@ -1,7 +1,7 @@
-// Coulée des érables : les seuils, la saison, et la bonne nuit pour chaque jour. Aucun appel réseau.
+// Coulée des érables : les seuils et la bonne nuit pour chaque jour. Aucun appel réseau.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SAP_WORDS, isSapSeason, lastNight, sapOf, sapWeek } from '../public/sap.js';
+import { SAP_WORDS, lastNight, sapOf, sapWeek } from '../public/sap.js';
 import { TEXTS } from '../public/texts.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -10,9 +10,6 @@ test('seuils', () => {
   assert.deepEqual([[-1, 2], [-8, 9], [0, 5], [-5, 1], [-10, 0], [4, 12], [1, 1]].map(([low, high]) => sapOf(low, high)), ['likely', 'likely', 'maybe', 'maybe', 'cold', 'warm', 'maybe']);
   for (const [low, high] of [[null, 5], [-5, null], [undefined, 3]]) assert.equal(sapOf(low, high), null);
   for (const word of Object.values(SAP_WORDS)) assert.ok(TEXTS[word], word);
-});
-test('saison : du 15 février au 30 avril', () => {
-  assert.deepEqual([[1, 14], [1, 15], [3, 30], [4, 1]].map(([month, day]) => isSapSeason(new Date(2027, month, day))), [false, true, true, false]);
 });
 test('chaque jour va avec la nuit qui le précède ; la nuit passée vient de la station', () => {
   const part = (temp) => ({ temp });
