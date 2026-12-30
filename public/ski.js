@@ -13,7 +13,11 @@ export const createHills = () => createSource({ load: get('api/ski', parseHills)
 const source = createHills();
 export const warm = warmer(source);
 const winter = () => isSkiSeason(Date.now() / 1000);
-export const show = createView([source], () => paint(box, () => (winter() ? [el('div', { class: 'head' }, el('h2', {}, tr('Ski'))), ...content()] : [])));
+export const show = createView([source], () => paint(box, () => (winter() ? [el('div', { class: 'head' }, el('h2', {}, tr('Ski'))), ...content(), avalanches()] : [])));
+
+/** Aucun bulletin ne couvre Charlevoix : celui des Chic-Chocs ne vaut pas ici, et le danger n'est jamais calculé par nous. */
+const avalanches = () => el('p', {}, el('strong', {}, tr('Avalanches :')), ' ', tr('aucun bulletin ne couvre Charlevoix. Cela ne veut pas dire aucun danger : des accidents ont déjà eu lieu aux Hautes-Gorges.'), ' ',
+  el('a', { href: 'https://avalanchequebec.ca/', rel: 'noopener' }, tr('Se préparer avec Avalanche Québec')));
 
 const list = (parts) => parts.filter(Boolean).join(tr(', '));
 const cm = (v) => (v < 0.5 ? '0 cm' : v < 1 ? tr('moins de 1 cm') : `${number(v)} cm`);
