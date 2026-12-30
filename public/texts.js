@@ -546,6 +546,7 @@ export const TEXTS = {
     'Total: official forecast. Hourly split: based on the model, or even when the model does not show it.', 'Total: boletín oficial. Reparto por hora: según el modelo, o igual cuando este no lo precisa.'],
   'Total : bulletin officiel. Répartition par heure : estimation selon le modèle.': [
     'Total: official forecast. Hourly split: estimate based on the model.', 'Total: boletín oficial. Reparto por hora: estimación según el modelo.'],
+  '« < 0,1 » : le modèle ne prévoit presque rien pour cette heure, même si le bulletin annonce des précipitations.': ['“< 0.1”: the model expects almost nothing for that hour, even though the official forecast calls for precipitation.', '«< 0,1»: el modelo no prevé casi nada para esa hora, aunque el boletín anuncie precipitaciones.'],
   '« ~ » : modèle seul, sans total officiel.': ['“~”: model only, no official total.', '«~»: solo el modelo, sin total oficial.'],
   ' de probabilité de précipitations': [' chance of precipitation', ' de probabilidad de precipitación'],
   'Prochains jours : pluie, neige et probabilité de précipitations': ['Next days: rain, snow and chance of precipitation', 'Próximos días: lluvia, nieve y probabilidad de precipitación'],

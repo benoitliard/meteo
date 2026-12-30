@@ -155,7 +155,7 @@ function amountCell(part, top) {
   const height = first?.value ? Math.max(2, (first.value / top[KINDS[first.kind][2]]) * 44) : 0;
   return [
     el('span', { class: `bar ${first?.kind ?? ''}` }, ...(height ? [el('i', { style: `height: ${height.toFixed(1)}px` })] : [])),
-    ...(shown.length ? shown : [null]).map((amount) => (!amount ? el('span', { class: 'amount' })
+    ...(shown.length ? shown : [null]).map((amount) => (!amount ? el('span', { class: 'amount' }, ...(part.length ? [`< ${number(0.1, 1)}`] : [])) // annoncé, mais presque rien selon le modèle
       : el('span', { class: 'amount' }, amount.value === null ? '–' : `${amount.model ? '~' : ''}${small(amount.value)} `,
         ...(amount.value === null ? [] : [el('small', {}, KINDS[amount.kind][2])]), el('span', { class: 'sr' }, FULL[amount.kind])))),
   ];
@@ -194,6 +194,7 @@ function amountNote(plans, parts) {
   }
   if (plans.some(Boolean)) notes.push(tr('L’heure du début est approximative.'));
   if (all.some(({ model, value }) => model && value >= 0.1)) notes.push(tr('« ~ » : modèle seul, sans total officiel.'));
+  if (parts.some((part) => part?.length && part.every(({ model, value }) => model && value !== null && value < 0.1))) notes.push(tr('« < 0,1 » : le modèle ne prévoit presque rien pour cette heure, même si le bulletin annonce des précipitations.'));
   return notes.length ? [el('p', { class: 'when note' }, notes.join(' '))] : [];
 }
 

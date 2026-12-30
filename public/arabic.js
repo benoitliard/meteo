@@ -513,6 +513,7 @@ export const ARABIC = {
   'Déjà tombé à la station depuis {hour} : {v} mm': 'ما هطل في المحطة منذ الساعة {hour}: {v} mm',
   'Total : bulletin officiel. Répartition par heure : selon le modèle, ou égale quand il ne la précise pas.': 'المجموع: النشرة الرسمية. التوزيع على الساعات: حسب النموذج، أو بالتساوي عندما لا يحدده.',
   'Total : bulletin officiel. Répartition par heure : estimation selon le modèle.': 'المجموع: النشرة الرسمية. التوزيع على الساعات: تقدير حسب النموذج.',
+  '« < 0,1 » : le modèle ne prévoit presque rien pour cette heure, même si le bulletin annonce des précipitations.': '«\u2066< 0.1\u2069»: لا يتوقع النموذج شيئًا يُذكر في هذه الساعة، رغم أن النشرة تعلن عن هطول.',
   '« ~ » : modèle seul, sans total officiel.': '«~»: النموذج فقط، دون مجموع رسمي.',
   ' de probabilité de précipitations': ' احتمال الهطول',
   'Prochains jours : pluie, neige et probabilité de précipitations': 'الأيام القادمة: المطر والثلج واحتمال الهطول',
