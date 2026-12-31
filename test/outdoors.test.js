@@ -17,7 +17,7 @@ import { rainfalls } from '../src/curious.js';
 import { nightAt, planetsOf } from '../src/night.js';
 import { currentQuakes, nearHome, parseQuakes } from '../public/quakes.js';
 import { VERSION_URL, createOutages, parseOutages, parseVersion } from '../src/outages.js';
-import { AMOUNTS_URL, parseAmounts, SITES, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
+import { AMOUNTS_URL, parseAmounts, SITES, believable, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
 
 const at = (text) => Date.parse(text) / 1000;
 const NOW = at('2026-12-26T15:00:00Z');
@@ -103,6 +103,28 @@ test('ski : trois jours et sept jours de neige, et la météo reste quand un sit
   assert.deepEqual([runsOnly.view().weather, runsOnly.view().hills[0].runs.open], [false, 12]);
   now = at('2027-06-01T15:00:00Z');
   assert.equal(parseHills(JSON.stringify(ski.view())).hills, null);
+});
+
+test('ski : une neige annoncée que la station voisine contredit ne s’affiche pas', async () => {
+  const near = (water, rise = null) => ({ name: 'Charlevoix', snow: { values: [rise, null], left: 13, top: null }, water: water === null ? null : { values: [water, null], mostly: 'snow' } });
+  assert.equal(believable(27, near(1.3, 1)), false); // le soir du 30 décembre 2026, un jour après la tempête
+  assert.equal(believable(3, near(1.3, 1)), true);
+  assert.equal(believable(27, near(29.8, 24)), true); // pendant la tempête
+  assert.equal(believable(27, near(0, 24)), true); // pluviomètre bouché, mais la couche monte
+  for (const station of [undefined, near(null)]) assert.equal(believable(27, station), true);
+  const page = PAGE.replace('4,5 cm', '27 cm');
+  const runsWith = async (station) => {
+    const ski = createSki({ log: quiet, clock: () => NOW, fallen: { view: () => station && { stations: [station] } }, fetcher: async (url) => {
+      if (url === massif.url) return new Response(page, { headers: { 'content-type': 'text/html' } });
+      throw new Error('panne');
+    } });
+    await ski.refresh();
+    const { open, snow, cover } = ski.view().hills[0].runs;
+    return [open, snow, cover];
+  };
+  assert.deepEqual(await runsWith(near(1.3, 1)), [12, null, 'très bonne']);
+  assert.deepEqual(await runsWith(near(29.8, 24)), [12, 27, 'très bonne']);
+  assert.deepEqual(await runsWith(null), [12, 27, 'très bonne']);
 });
 
 test('ski : les quantités de meteosimple.org passent devant, et un texte inconnu ne donne rien', async () => {

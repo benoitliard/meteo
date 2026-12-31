@@ -48,6 +48,16 @@ export function stateIn(body, { snow = FELL }) {
   const cm = fell === null ? null : Number(fell.replace(',', '.'));
   return { snow: cm !== null && cm <= 150 ? cm : null, cover: near(body, /couverture/gi, 0, 1200, COVER)?.toLowerCase() ?? null };
 }
+/** Station d'Environnement Canada à 2 km du Massif. Aucune autre montagne n'a de mesure aussi proche. */
+const GAUGES = { 'Le Massif de Charlevoix': 'Charlevoix' };
+/**
+ * Faux si la neige annoncée dépasse de loin ce qui est mesuré à côté depuis 24 h : la page garde parfois le chiffre d'une tempête finie
+ * (27 cm affichés le soir du 30 décembre 2026, 1,3 mm mesuré). Large exprès : 3 cm par mm d'eau, ou la hausse au sol, plus 5 cm. Sans mesure, vrai.
+ */
+export function believable(cm, station) {
+  const water = station?.water?.values[0] ?? null;
+  return cm === null || water === null || cm <= Math.max(3 * water, station.snow?.values[0] ?? 0) + 5;
+}
 /** De 5 h à 22 h, heure de l'Est : la nuit, les pistes ne changent pas. */
 export const isReading = (now) => { const hour = new Date((now - 5 * HOUR) * 1000).getUTCHours(); return isSkiSeason(now) && hour >= 5 && hour <= 22; };
 
@@ -93,7 +103,8 @@ export function snowWithin({ time, snow }, now, days) {
   return hours.length === days * 24 && hours.every((v) => v !== null) ? Math.round(hours.reduce((a, b) => a + b, 0) * 10) / 10 : null;
 }
 
-export function createSki({ fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
+/** `fallen` : la neige et l'eau mesurées autour (createFallen). */
+export function createSki({ fallen = null, fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
   let weather = null; // { at, places }
   let amounts = null; // { at, found }
   const runs = new Map(); // montagne -> { open, total, t, snow, cover }
@@ -140,6 +151,8 @@ export function createSki({ fetcher = fetch, log = console, clock = () => Math.f
       if (!places && ![...runs.values()].some(fresh)) return null;
       const shared = amounts && now - amounts.at < AMOUNTS_LIFE ? amounts.found : new Map();
       const hour = skiHour(now);
+      const stations = fallen?.view()?.stations ?? [];
+      const checked = (name, last) => (believable(last.snow, stations.find((one) => one.name === GAUGES[name])) ? last : { ...last, snow: null });
       return { now, hour, weather: Boolean(places), hills: MOUNTAINS.map(({ name }, i) => {
         const place = places?.[i];
         const at = place ? place.time.indexOf(hour) : -1;
@@ -148,7 +161,7 @@ export function createSki({ fetcher = fetch, log = console, clock = () => Math.f
         return {
           name, temp: place?.temps[at] ?? null, wind: place?.winds[at] ?? null, 
           soon: snow?.soon ?? (place ? snowWithin(place, now, 3) : null), later: snow?.later ?? (place ? snowWithin(place, now, 7) : null), ground: snow?.ground ?? null,
-          runs: fresh(last) ? last : null,
+          runs: fresh(last) ? checked(name, last) : null,
         };
       }) };
     },
