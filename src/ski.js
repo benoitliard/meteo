@@ -4,6 +4,8 @@
 // Vérifié le 26 décembre 2026 pour chaque site lu : robots.txt n'interdit pas la page, et aucun texte trouvé ne réserve son contenu.
 // Mont-Sainte-Anne, Stoneham, le Massif du Sud, Saint-Raymond et le Mont Orignal : seulement un lien.
 import { COVERS, MOUNTAINS, RUNS_FRESH, isSkiSeason } from '../public/hills.js';
+import { CENTRES, nordicNow } from '../public/nordic.js';
+import { NORDIC_SITES } from './nordic.js';
 import { download } from './rivers.js';
 
 const HOUR = 3600;
@@ -108,6 +110,7 @@ export function createSki({ fallen = null, fetcher = fetch, log = console, clock
   let weather = null; // { at, places }
   let amounts = null; // { at, found }
   const runs = new Map(); // montagne -> { open, total, t, snow, cover }
+  const nordic = new Map(); // centre de ski de fond -> état lu sur son site
   async function refresh() {
     const now = clock();
     if (!isSkiSeason(now)) return true;
@@ -122,13 +125,24 @@ export function createSki({ fallen = null, fetcher = fetch, log = console, clock
       amounts = { at: clock(), found: parseAmounts(body.toString('utf8')) };
     } catch (error) { fail('neige à venir', error); }
     // Une page illisible garde l'ancien compte, qui finit par expirer.
+    const pages = new Map(); // le Mont Grand-Fonds a ses deux skis sur la même page
+    const read = async ({ url, type = 'text/html' }) => {
+      if (!pages.has(url)) pages.set(url, (await download(fetcher, url, { timeout: 30_000, limit: 3_000_000, type })).toString('utf8'));
+      return pages.get(url);
+    };
     for (const site of isReading(now) ? SITES : []) {
       try {
-        const body = (await download(fetcher, site.url, { timeout: 30_000, limit: 3_000_000, type: 'text/html' })).toString('utf8');
+        const body = await read(site);
         const found = runsIn(body, site);
         if (!found) throw new Error('compte introuvable');
         runs.set(site.mountain, { ...found, t: clock(), ...stateIn(body, site) });
       } catch (error) { log.error(`Ski (${site.mountain}) :`, error.message); } // relu à la prochaine heure, sans insister
+    }
+    for (const site of isReading(now) ? NORDIC_SITES : []) {
+      try {
+        const body = await read(site);
+        nordic.set(site.centre, { ...site.parse(body, clock()), read: clock() });
+      } catch (error) { log.error(`Ski de fond (${site.centre}) :`, error.message); }
     }
     return whole;
   }
@@ -142,18 +156,19 @@ export function createSki({ fallen = null, fetcher = fetch, log = console, clock
     refresh,
     start: () => { timer = setTimeout(loop, 6000); },
     stop: () => { stopped = true; clearTimeout(timer); },
-    /** `hills` : null hors saison. `weather` : faux si la météo est inconnue ; les pistes peuvent l'être quand même. */
+    /** `nordic` : centre de ski de fond -> état ; un centre inconnu ou trop vieux manque. `hills` : null hors saison. `weather` : faux si la météo est inconnue ; les pistes peuvent l'être quand même. */
     view() {
       const now = clock();
-      if (!isSkiSeason(now)) return { now, hour: null, weather: false, hills: null };
+      if (!isSkiSeason(now)) return { now, hour: null, weather: false, hills: null, nordic: {} };
       const places = weather && now - weather.at < LIFE ? weather.places : null;
       const fresh = (last) => last && now - last.t < RUNS_FRESH;
-      if (!places && ![...runs.values()].some(fresh)) return null;
+      const centres = Object.fromEntries(CENTRES.flatMap(({ name }) => { const one = nordicNow(nordic.get(name), now); return one ? [[name, one]] : []; }));
+      if (!places && ![...runs.values()].some(fresh) && !Object.keys(centres).length) return null;
       const shared = amounts && now - amounts.at < AMOUNTS_LIFE ? amounts.found : new Map();
       const hour = skiHour(now);
       const stations = fallen?.view()?.stations ?? [];
       const checked = (name, last) => (believable(last.snow, stations.find((one) => one.name === GAUGES[name])) ? last : { ...last, snow: null });
-      return { now, hour, weather: Boolean(places), hills: MOUNTAINS.map(({ name }, i) => {
+      return { now, hour, weather: Boolean(places), nordic: centres, hills: MOUNTAINS.map(({ name }, i) => {
         const place = places?.[i];
         const at = place ? place.time.indexOf(hour) : -1;
         const last = runs.get(name);

@@ -18,7 +18,7 @@ Pour les autres villes du Québec, il y a **[meteosimple.org](https://meteosimpl
 - **Carte :** radar, neige à venir, vent, sentiers de motoneige (tracés seulement, en hiver), routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores, profondeur du fleuve et ciel noir (pollution lumineuse).
 - **Rivières :** niveaux, seuils d'alerte et caméras de la Ville, stations de Saint-Urbain et de Clermont, et notifications si tu les actives.
 - **Fleuve :** marées, courant, température de l'eau, glaces et météo maritime.
-- **Autour de toi :** neige et eau tombées depuis 24 et 48 heures, ski, planètes visibles, oiseaux, coulée des érables (estimation) et signes du printemps.
+- **Autour de toi :** neige et eau tombées depuis 24 et 48 heures, ski alpin et ski de fond, planètes visibles, oiseaux, coulée des érables (estimation) et signes du printemps.
 - **Quatre langues :** français, anglais, espagnol et arabe.
 
 **Ce n'est pas un service d'alerte.** Pour ta sécurité, suis la Ville et Environnement Canada. En cas d'urgence, appelle le 911. Les marées et le courant ne servent pas à la navigation.

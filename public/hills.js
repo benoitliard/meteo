@@ -28,9 +28,9 @@ export const COVERS = {
 
 /** Réponse du serveur -> montagnes complètes. `hills` null : hors saison. */
 export function parseHills(text) {
-  const { now, hour, weather, hills } = JSON.parse(text);
+  const { now, hour, weather, hills, nordic = {} } = JSON.parse(text);
   if (!Number.isFinite(now) || (hills !== null && hills?.length !== MOUNTAINS.length)) throw new Error('réponse inattendue');
-  return { now, hour, weather, hills: hills && MOUNTAINS.map((one, i) => ({ ...hills[i], ...one })) };
+  return { now, hour, weather, nordic, hills: hills && MOUNTAINS.map((one, i) => ({ ...hills[i], ...one })) };
 }
 /** Boîtes de la carte : neige tombée en 24 h selon la station, puis à venir d'ici 3 et 7 jours. La plus enneigée passe devant. */
 export function hillFeatures(hills, label, words) {

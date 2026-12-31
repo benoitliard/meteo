@@ -29,7 +29,7 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: '’', lsquo: '‘', ndash: '–', mdash: '—', laquo: '«', raquo: '»', ccedil: 'ç', Ccedil: 'Ç', oelig: 'œ' };
 const ACCENTS = { acute: '\u0301', grave: '\u0300', circ: '\u0302', uml: '\u0308' };
 
-function text(html = '') {
+export function text(html = '') {
   return html.replace(/<[^>]*>/g, ' ')
     .replace(/&#x([0-9a-f]{1,6});/gi, (_, code) => character(parseInt(code, 16)))
     .replace(/&#(\d{1,7});/g, (_, code) => character(Number(code)))

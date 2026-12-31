@@ -159,3 +159,16 @@ test('avis : une lecture en panne devient inconnue après 15 minutes', async () 
   now += 600;
   assert.equal(alerts.view(), null);
 });
+
+test('ski de fond : un centre inconnu le dit, et un message garde sa date', async () => {
+  const nordic = { 'Mont Grand-Fonds': { kind: 'dated', stated: NOW - 3600, read: NOW, runs: { open: 14, total: 15, groomed: 14 }, traced: null, doubt: false, notes: [] },
+    'Centre éducatif Saint-Aubin': { kind: null, stated: null, read: NOW, runs: null, traced: null, doubt: false, notes: ['Fermé – Glacé'] } };
+  const client = await connect(await serve({ ...full, ski: { view: () => ({ now: NOW, hour: NOW, weather: false, nordic, hills: Array.from({ length: 10 }, () => ({ runs: null })) }) } }));
+  const { ski_de_fond: centres } = await call(client, 'ski');
+  const find = (name) => centres.find(({ nom }) => nom === name).conditions;
+  assert.deepEqual([find('Mont Grand-Fonds').pistes, find('Mont Grand-Fonds').conditions_evaluees_a], [{ ouvertes: 14, total: 15, damees: 14 }, '2026-12-24 07:20']);
+  assert.deepEqual([find('Centre éducatif Saint-Aubin').messages_du_centre, find('Centre éducatif Saint-Aubin').date.etat, find('Parc du Mont-Sainte-Anne').etat], [['Fermé – Glacé'], 'inconnu', 'inconnu']);
+  const down = await call(await connect(await serve()), 'ski');
+  assert.ok(down.ski_de_fond.every(({ conditions }) => conditions.etat === 'inconnu'));
+  await client.close();
+});

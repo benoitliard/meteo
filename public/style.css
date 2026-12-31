@@ -512,6 +512,7 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
 #power :is(p + p, .roads) { margin-top: 8px; }
 #power .spot p + p { margin-top: 0; }
 #ski > p + p { margin-top: 10px; }
+#ski h3 { margin: 24px 0 8px; }
 
 /* Téléphone : une seule colonne, du plus utile au moins utile, comme sur Météo simple. */
 @media (max-width: 999px) {

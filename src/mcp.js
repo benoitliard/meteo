@@ -11,6 +11,7 @@ import { bansAt } from '../public/fires.js';
 import { STATIONS } from '../public/gaugelist.js';
 import { ICE_LIFE, iceWords } from '../public/cover.js';
 import { parseHills } from '../public/hills.js';
+import { CENTRES, nordicNow } from '../public/nordic.js';
 import { OLD_WATER, currentState } from '../public/current.js';
 import { directionName } from '../public/format.js';
 import { tideState } from '../public/tide.js';
@@ -225,14 +226,22 @@ export function createMcp({ config, store, forecast = null, roads = null, models
 
   function hills() {
     const view = ski?.view();
-    const { hour, weather, hills: list } = view ? parseHills(JSON.stringify(view)) : {};
+    const { hour, weather, hills: list, nordic } = view ? parseHills(JSON.stringify(view)) : {};
     return {
       montagnes: !view ? unknown('la météo des montagnes ne se charge pas') : !list ? 'hors saison (de la mi-novembre à la fin d’avril)' : list.map((one) => ({
         nom: one.name, distance_km: round(one.away, 0), meteo: !weather ? unknown('la météo des montagnes ne se charge pas')
           : { prevu_a: when(hour), temperature_c: round(one.temp), vent_kmh: round(one.wind, 0), neige_a_venir_3_jours_cm: one.soon ?? unknown('prévision incomplète'), neige_a_venir_7_jours_cm: one.later ?? unknown('prévision incomplète'), ...(one.ground ? { neige_au_sol: { cm: one.ground.cm, mesuree_a_km: one.ground.km } } : {}) },
         pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, lu_a: when(one.runs.t), neige_24_h_cm: one.runs.snow, couverture: one.runs.cover } : unknown('voir le site de la montagne'), site: one.url,
       })),
-      sources: 'Environnement Canada, lu par meteosimple.org et Open-Meteo (CC-BY 4.0) ; sites des stations de ski',
+      ski_de_fond: view && !list ? 'hors saison (de la mi-novembre à la fin d’avril)' : CENTRES.map(({ name, away, url }) => {
+        const one = nordicNow(nordic?.[name], clock());
+        return { nom: name, distance_km: round(away, 0), conditions: !one ? unknown('rien de lisible ou de récent : voir le site du centre') : {
+          pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, ...(one.runs.groomed === null ? {} : { damees: one.runs.groomed }) } : unknown('le centre ne donne pas de compte fiable'),
+          ...(one.traced ? { dernier_tracage: when(one.traced).slice(0, 10) } : {}), ...(one.notes.length ? { messages_du_centre: one.notes } : {}), ...(one.doubt ? { attention: 'la page du centre se contredit' } : {}),
+          ...(one.kind === 'dated' ? { conditions_evaluees_a: when(one.stated) } : one.kind === 'edited' ? { page_modifiee_a: when(one.stated) } : { date: unknown('le centre ne date pas ce message') }), lu_a: when(one.read) }, site: url };
+      }),
+      note: 'Ski de fond : cite les messages du centre comme ses mots, avec leur date. Les conditions de la Sépaq sont sur https://www.sepaq.com/fr/conditions-neige.',
+      sources: 'Environnement Canada, lu par meteosimple.org et Open-Meteo (CC-BY 4.0) ; sites des stations de ski et des centres de ski de fond',
     };
   }
 
@@ -297,7 +306,7 @@ export function createMcp({ config, store, forecast = null, roads = null, models
       z.object({ route: z.string().regex(/^\d{1,3}$/).optional().describe('Numéro de la route, par exemple 138, 362 ou 381. Sans lui : toutes les routes.') })],
     ['essence', 'Essence et bornes', 'Prix de l’essence relevés à 7 h à moins de 30 km de Baie-Saint-Paul, du moins cher au plus cher, et bornes de recharge du Circuit électrique.', fuel],
     ['curiosites', 'Ciel, aurores et modèles', 'Ciel de cette nuit : nuages et planètes visibles à l’œil nu. Chances d’aurores boréales des trois prochaines nuits. Température et précipitations selon quatre modèles.', extras],
-    ['ski', 'Ski', 'Montagnes de ski à moins de 120 km de Baie-Saint-Paul : température, vent, neige à venir et pistes ouvertes.', hills],
+    ['ski', 'Ski', 'Montagnes de ski à moins de 120 km de Baie-Saint-Paul : température, vent, neige à venir et pistes ouvertes. Aussi les centres de ski de fond autour : pistes ouvertes, messages du centre et date de l’information.', hills],
     ['feux', 'Interdictions de feu', 'Interdictions provinciales liées aux feux de forêt à Baie-Saint-Paul : feux à ciel ouvert et accès à la forêt.', fireBans],
     ['historique', 'Relevé', 'Mesures passées de la station du centre : température, humidité, vent, pression et total de pluie. Aussi, « tombe_autour » : la neige au sol et l’eau vraiment tombées depuis 24 et 48 heures aux stations d’Environnement Canada proches. Pour savoir combien il est tombé.', record,
       z.object({ heures: z.union([24, 48, 168, 720].map((n) => z.literal(n))).default(24).describe('Période : 24 h, 48 h, 168 h (7 jours) ou 720 h (30 jours).') })],
