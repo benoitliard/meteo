@@ -528,6 +528,31 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
   #weather > .side > #curious { order: 9; }
   #weather > .side > #curious + .card { order: 10; }
 }
+/* Tendance sur 14 jours : une colonne de 56 px par jour, comme le dessin */
+#fortnight .strip { position: relative; margin: 0 calc(-1 * var(--side)); padding: 10px var(--side) 4px; overflow-x: auto; scrollbar-width: thin; }
+#fortnight .strip:focus-visible { outline-offset: -2px; }
+#fortnight ul { display: flex; }
+#fortnight li { flex: 0 0 56px; height: 342px; text-align: center; line-height: 1.3; }
+#fortnight li > :is(.soft, b) { display: block; }
+#fortnight li .soft { font-size: 15px; color: var(--soft); }
+#fortnight li b { font-size: 18px; }
+.trend { position: absolute; top: 62px; left: var(--side); }
+.trend path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.trend .high { stroke: #d9622b; }
+.trend .low { stroke: var(--water); }
+.trend .band { padding: 0; stroke: none; opacity: .16; }
+.trend .band.high { fill: #d9622b; }
+.trend .band.low { fill: var(--water); }
+.trend text { font-size: 17px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+.trend .thin { font-weight: 400; }
+.trend .cold { fill: var(--water); }
+.trend .soft { font-size: 14px; font-weight: 400; fill: var(--soft); }
+.trend .fallen { font-size: 13px; }
+.trend .rain { fill: var(--water); }
+.trend .snow { fill: var(--shore); }
+#fortnight .keys .high { height: 3px; vertical-align: 4px; background: #d9622b; }
+#fortnight .keys .low { height: 3px; vertical-align: 4px; background: var(--water); }
+#fortnight .keys .snow { background: var(--shore); border: 0; }
 /* Ce qui est tombé */
 .fallen :is(th, td) { padding-block: 8px; vertical-align: top; font-weight: 400; }
 .fallen th { line-height: 1.3; white-space: normal; }

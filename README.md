@@ -14,7 +14,7 @@ Pour les autres villes du Québec, il y a **[meteosimple.org](https://meteosimpl
 
 ## Ce que l'app montre
 
-- **Météo :** mesures de la station locale, vent en montagne et au quai, prévisions et avis officiels d'Environnement Canada, relevé jusqu'à 30 jours.
+- **Météo :** mesures de la station locale, vent en montagne et au quai, prévisions et avis officiels d'Environnement Canada, tendance sur 14 jours, relevé jusqu'à 30 jours.
 - **Carte :** radar, neige à venir, vent, sentiers de motoneige (tracés seulement, en hiver), routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores, profondeur du fleuve et ciel noir (pollution lumineuse).
 - **Rivières :** niveaux, seuils d'alerte et caméras de la Ville, stations de Saint-Urbain et de Clermont, et notifications si tu les actives.
 - **Fleuve :** marées, courant, température de l'eau, glaces et météo maritime.
