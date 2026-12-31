@@ -44,7 +44,7 @@ main { scroll-margin-top: 9999px; } /* l'adresse #radar vise sa page : le naviga
 /* Les onglets restent en haut. Leur fond couvre toute la largeur, et un bloc visé s'arrête dessous. */
 #tabs { position: sticky; z-index: 3; top: 0; border-image: linear-gradient(var(--ground), var(--ground)) fill 0 / 0 / 0 100vmax; }
 html { scroll-padding-top: calc(58px + env(safe-area-inset-top)); }
-#tabs a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 clamp(6px, 3vw, 16px); color: var(--soft); text-decoration: none; border-radius: 13px; }
+#tabs a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 clamp(4px, 7.3vw - 19.4px, 16px); color: var(--soft); text-decoration: none; white-space: nowrap; border-radius: 13px; } /* « Saint-Laurent » tient sur une ligne dès 320 px */
 #tabs a:first-child { margin-inline-start: -4px; }
 #tabs a[aria-current] { color: var(--ink); font-weight: 700; background: var(--page); }
 #menu { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-block: 0; margin-inline: auto -10px; border: 0; background: none; color: var(--ink); cursor: pointer; }
@@ -299,6 +299,17 @@ th:first-child, td:first-child { padding-inline-start: 0; text-align: start; fon
 #water-temp dd:not(.when) { font-size: 26px; font-weight: 700; line-height: 1.2; }
 #marine dt, #water-temp dt { font-size: 15px; color: var(--soft); }
 #marine h3 { margin-top: 24px; }
+.title { padding: 8px 4px 0; }
+.title h1 { font-size: 30px; line-height: 1.15; }
+.zones > li { padding: 14px 0; border-top: 1px solid var(--line); }
+.zones > li:last-child { padding-bottom: 0; }
+#marine-warnings .zones > li:first-child { padding-top: 0; border: 0; }
+.zones :is(p, details) { margin-top: 6px; }
+.zones summary { padding-block: 8px; }
+.zones .flag { font-weight: 700; }
+#zones .when + .zones { margin-top: 14px; }
+#zones .apart { margin: 28px 0 12px; }
+#buoys .source { margin-top: 14px; }
 
 /* Radar */
 /* Une seule ligne, qui défile sur un téléphone. */
@@ -450,6 +461,7 @@ button.github { width: 100%; padding: 0; font: inherit; font-weight: 700; text-a
   main, #tabs, #river-alerts { max-width: 1120px; }
   #fleuve { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   #fleuve > :not(.side) { grid-column: 1 / -1; }
+  #zones .zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
   /* Mesures d'un côté, prévisions de l'autre. Chaque colonne avance seule ; le HTML garde l'ordre du téléphone. */
   #weather { display: flow-root; }
   #weather > * { margin-bottom: 16px; }

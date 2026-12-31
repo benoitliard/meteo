@@ -62,6 +62,11 @@ const TABS = [['radar', 'Radar'], ['temperature', 'Température'], ['satellite',
 const inSeason = ([name]) => (name !== 'ski' || isSkiSeason(seconds())) && (name !== 'spring' || isSpring(new Date())) && (name !== 'trails' || isSledSeason(new Date()));
 const tabOf = (name) => TABS.find(([tab, , kinds]) => tab === name || kinds?.some(([kind]) => kind === name))[0];
 const lastKind = { neige: 'snowfall', fleuve: 'current' }; // un onglet rouvre la dernière sorte choisie
+/** La même carte sert à l'onglet Saint-Laurent, avec ces couches seulement. L'ordre est celui de Météo simple. */
+const RIVER_KINDS = [['waves', 'Vagues'], ['current', 'Courant'], ['ice', 'Glaces'], ['water', 'Eau'], ['wind', 'Vent'], ['depth', 'Profondeur']];
+const RIVER_BOUNDS = [-71.3, 46.8, -66.75, 49.8]; // de Québec à Matane : au-delà, la grille des vagues s'arrête
+const places = { radar: { mode: 'radar', camera: null }, river: { mode: 'waves', camera: null } }; // chaque onglet retrouve sa couche et sa vue
+let place = 'radar'; // onglet où se trouve la carte
 const ENERGY = [['gas', 'Prix de l’essence'], ['sites', 'Bornes de recharge']];
 const over = { gas: false, sites: false }; // cases cochées par-dessus les routes
 const WIDEST = VIEWS.length - 1;
@@ -371,11 +376,36 @@ const LINKS = { '#radar/glaces': 'ice', '#radar/profondeur': 'depth', '#radar/sk
 let visible = false;
 export function show(value) {
   visible = value;
-  if (visible) { ui ??= build(); if (LINKS[location.hash]) pick(LINKS[location.hash]); } else { enlarge(false); halt(); }
+  if (visible) { ui ??= build(); settle(location.hash.split('/')[0] === '#fleuve' ? 'river' : 'radar'); if (LINKS[location.hash]) pick(LINKS[location.hash]); } else { enlarge(false); halt(); }
+  aimCamera();
   activate();
   view(visible);
+  times.setActive(visible && place === 'radar'); // l'onglet Saint-Laurent n'offre pas le radar
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
+
+/** Déplace la carte dans l'onglet ouvert : une seule carte en mémoire, une seule lecture par couche. */
+function settle(next) {
+  if (next === place) return;
+  enlarge(false);
+  if (aimed === place) places[place].camera = { center: map.map.getCenter(), zoom: map.map.getZoom() };
+  places[place].mode = mode;
+  place = next;
+  const river = place === 'river';
+  $(river ? 'river-map' : 'radar').prepend($('radar-card'));
+  ui.tabs.hidden = ui.page.hidden = river;
+  ui.head.hidden = !river;
+  changeMode(places[place].mode);
+}
+let aimed = null; // onglet pour lequel la carte est cadrée
+/** Cadre la carte quand elle est à l'écran : cachée, elle n'a pas de taille. */
+function aimCamera() {
+  if (!map || !visible || aimed === place) return;
+  aimed = place;
+  map.map.resize();
+  const { camera } = places[place];
+  if (camera) map.map.jumpTo(camera); else map.map.fitBounds(place === 'river' ? RIVER_BOUNDS : boxOf(VIEWS[0]), { duration: 0 });
+}
 
 function build() {
   const canvas = el('div', { class: 'map' });
@@ -424,9 +454,13 @@ function build() {
   const rows = [
     ...TABS.filter(([, , kinds]) => kinds).map(([tab, text, kinds]) => row(tab, text, ...kinds.map(([name, kind]) =>
       choice('radio', { name: `kind-${tab}`, value: name, ...(name === lastKind[tab] ? { checked: '' } : {}) }, kind, () => changeMode(name))))),
+    el('div', { class: 'layers', 'data-tab': 'river', role: 'radiogroup', 'aria-label': tr('Couche de la carte'), hidden: '' }, ...RIVER_KINDS.map(([name, text]) =>
+      choice('radio', { name: 'river-layer', value: name }, text, () => changeMode(name)))),
     row('roads', 'Ajouter à la carte', ...ENERGY.map(([key, text]) => choice('checkbox', { value: key }, text, ({ checked }) => { over[key] = checked; ui.mode = null; activate(); update(); }))),
   ];
-  $('radar-card').replaceChildren(el('h1', { class: 'sr' }, tr('Carte')),
+  const page = el('h1', { class: 'sr' }, tr('Carte'));
+  const head = el('div', { class: 'head', hidden: '' }, el('h2', {}, tr('Carte'))); // dans l'onglet Saint-Laurent, la page a déjà son titre
+  $('radar-card').replaceChildren(head, page,
     tabs, ...rows,
     birds, signs,
     el('div', { class: 'map-head' }, el('div', {}, time, status, spot), full),
@@ -439,7 +473,7 @@ function build() {
   drawFull(full);
   document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !document.querySelector('dialog[open]')) enlarge(false); });
   loadMap(canvas);
-  return { tabs, rows, birds, signs, canvas, spinner, closer, wider, locate, spot, full, time, status, button, slider, controls, legend, keys, list, all };
+  return { page, head, tabs, rows, birds, signs, canvas, spinner, closer, wider, locate, spot, full, time, status, button, slider, controls, legend, keys, list, all };
 }
 
 let me = null; // point bleu : position de l'appareil, jamais envoyée
@@ -489,7 +523,7 @@ function enlarge(next) {
   for (const other of aside) other.inert = large;
   if (!large) aside = [];
   drawFull(ui.full);
-  card.querySelector('.layers input:checked').parentElement.scrollIntoView({ block: 'nearest', inline: 'center' }); // en grand, les couches tiennent sur une ligne qui défile
+  card.querySelector('.layers:not([hidden]) input:checked').parentElement.scrollIntoView({ block: 'nearest', inline: 'center' }); // en grand, les couches tiennent sur une ligne qui défile
   if (visible) ui.full.focus({ preventScroll: true });
 }
 
@@ -517,6 +551,7 @@ async function loadMap(container) {
     });
     ready.map.on('moveend', () => { matchZoom(); update(); });
     map = { ...ready, particles, label, pin };
+    aimCamera();
   } catch (error) {
     console.warn('Carte :', error);
     mapFailed = true;
@@ -537,14 +572,17 @@ function changeMode(name) {
   halt();
   mode = name;
   const tab = tabOf(name);
-  if (tab !== name) lastKind[tab] = name;
+  if (tab !== name && place === 'radar') lastKind[tab] = name;
   const input = ui.tabs.querySelector(`input[value="${tab}"]`);
-  input.checked = true;
-  input.parentElement.scrollIntoView({ block: 'nearest', inline: 'center' }); // sur un téléphone, la ligne dépasse
+  if (input) input.checked = true;
   for (const row of ui.rows) {
-    row.hidden = row.dataset.tab !== tab;
-    for (const one of row.querySelectorAll('[type=radio]')) one.checked = one.value === lastKind[row.dataset.tab];
+    const river = row.dataset.tab === 'river';
+    row.hidden = place === 'river' ? !river : row.dataset.tab !== tab;
+    for (const one of row.querySelectorAll('[type=radio]')) one.checked = one.value === (river ? mode : lastKind[row.dataset.tab]);
   }
+  // Sur un téléphone, la ligne dépasse. Elle seule défile : la page reste où elle est.
+  const chosen = $('radar-card').querySelector('.layers:not([hidden]) input:checked')?.parentElement;
+  if (chosen) { const [one, line] = [chosen, chosen.parentElement].map((node) => node.getBoundingClientRect()); chosen.parentElement.scrollLeft += one.left + one.width / 2 - line.left - line.width / 2; }
   activate();
   if (mode === 'radar') matchZoom();
   update();
@@ -624,7 +662,11 @@ let aim = null; // zoom en cours de lecture
 async function matchZoom() {
   if (!map || mode !== 'radar' || shown === null) return;
   const next = levelFor(map.view());
-  if (next === zoom) { zoomFailed = false; return; }
+  if (next === zoom) {
+    zoomFailed = false;
+    if (aim !== null) { loading?.abort(new Error('zoom revenu')); loading = null; aim = null; update(); } // la vue est revenue : l'autre zoom ne sert plus
+    return;
+  }
   if (next === aim) return;
   aim = next;
   stop();

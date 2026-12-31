@@ -17,7 +17,7 @@ Pour les autres villes du Québec, il y a **[meteosimple.org](https://meteosimpl
 - **Météo :** mesures de la station locale, vent en montagne et au quai, prévisions et avis officiels d'Environnement Canada, tendance sur 14 jours, relevé jusqu'à 30 jours.
 - **Carte :** radar, neige à venir, vent, sentiers de motoneige (tracés seulement, en hiver), routes et caméras, essence, bornes de recharge, feux et fumée, pannes, séismes, aurores, profondeur du fleuve et ciel noir (pollution lumineuse).
 - **Rivières :** niveaux, seuils d'alerte et caméras de la Ville, stations de Saint-Urbain et de Clermont, et notifications si tu les actives.
-- **Fleuve :** marées, courant, température de l'eau, glaces et météo maritime.
+- **Saint-Laurent :** carte du fleuve (vagues, courant, glaces, eau, vent, profondeur), marées, courant, température de l'eau, glaces, bouées, avertissements et météo maritime de toutes les zones, de Montréal au golfe.
 - **Autour de toi :** neige et eau tombées depuis 24 et 48 heures, ski alpin et ski de fond, planètes visibles, oiseaux, coulée des érables (estimation) et signes du printemps.
 - **Quatre langues :** français, anglais, espagnol et arabe.
 

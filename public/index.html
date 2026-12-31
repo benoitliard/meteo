@@ -54,7 +54,7 @@
   <a href="#meteo">Météo</a>
   <a href="#radar">Carte</a>
   <a href="#rivieres">Rivières</a>
-  <a href="#fleuve">Fleuve</a>
+  <a href="#fleuve">Saint-Laurent</a>
   <button id="menu" type="button" popovertarget="about" aria-label="Menu : langue, sources et licences"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </nav>
 <div id="river-alerts" role="status"></div>
@@ -163,13 +163,16 @@
   </div>
 </main>
 <main id="fleuve" hidden>
-  <h1 class="sr">Fleuve</h1>
+  <div class="title"><h1>Le Saint-Laurent</h1><p class="when">De Montréal au golfe</p></div>
   <div id="marine-alerts" role="status"></div>
   <div class="side">
+  <section id="marine-warnings" class="card"></section>
+  <div id="river-map"></div>
   <section id="wharf" class="card"></section>
   <div class="head"><h2>Marées</h2></div>
   <div id="tides-notice" role="status"></div>
   <div id="tide-stations"></div>
+  <section id="buoys" class="card"></section>
   </div>
   <div class="side">
   <section id="current" class="card"></section>
@@ -177,6 +180,7 @@
   <section id="ice" class="card"></section>
   <section id="marine" class="card"></section>
   </div>
+  <section id="zones" class="card"></section>
   <div class="about">
     <p><strong>Ce produit ne doit pas être utilisé pour la navigation.</strong></p>
     <p>Une prédiction de marée ne tient pas compte de la météo. Le vent et la pression peuvent changer la hauteur réelle.</p>
@@ -253,6 +257,7 @@
       <summary>Courant et température de l’eau</summary>
       <p>Courant : modèle STLE200 de Pêches et Océans Canada, publié par l’<a href="https://ogsl.ca/" rel="noopener">Observatoire global du Saint-Laurent</a>. <a href="https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada" rel="noopener">Licence du gouvernement ouvert – Canada</a>.</p>
       <p>Température mesurée : Service hydrographique du Canada, station 03100.</p>
+      <p>Bouées : Pêches et Océans Canada, par l’Observatoire global du Saint-Laurent. Ton navigateur les lit directement, quand tu descends jusqu’à leur liste : l’Observatoire voit alors ton adresse IP.</p>
       <p>Température prévue : modèle CIOPS-East, Environnement et Changement climatique Canada.</p>
     </details>
     <details>

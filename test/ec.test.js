@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import { amountUrl, amountsAt, createOutlook, dayWindow, keysFor, needed, outlookUrl, planDays, parseAmount, parsePrecipitation, planHour, runOf } from '../public/amounts.js';
 import {
   ALERT_CHECK, FORECAST_LIFE, MARINE_CHECK, activeAlerts, marineForecast, parseAlerts, parseCity, parseMarine, parseTimes,
-  hazardOf, radarUrl, skyOf, upcoming, verified,
+  INLAND, RIVER, countWarnings, hazardOf, parseZones, radarUrl, skyOf, upcoming, verified, zonesOf,
 } from '../public/ec.js';
+import { nearestTown, parseBuoys } from '../public/buoys.js';
 import { tint, typesOf } from '../public/nextradar.js';
 import { createAppServer } from '../src/app.js';
 
@@ -23,7 +24,7 @@ test('la CSP ne permet que les sources prévues', async () => {
   app.close();
   const csp = response.headers.get('content-security-policy');
   assert.match(csp, /^default-src 'self';/);
-  assert.deepEqual(csp.match(/https?:[^ ;]+/g).filter((source) => !source.endsWith('.weather.gc.ca')), ['https://www.earthquakescanada.nrcan.gc.ca', 'https://www.quebec511.info']);
+  assert.deepEqual(csp.match(/https?:[^ ;]+/g).filter((source) => !source.endsWith('.weather.gc.ca')), ['https://www.earthquakescanada.nrcan.gc.ca', 'https://erddap.ogsl.ca', 'https://www.quebec511.info']);
   assert.match(csp, /; media-src https:\/\/www\.quebec511\.info;/); // la vidéo des caméras, et rien d'autre de ce site
   assert.doesNotMatch(csp, /unsafe|\*/);
 });
@@ -154,6 +155,44 @@ test('un bulletin maritime vieux ou absent en hiver ne paraît pas actuel', () =
   assert.equal(marineForecast(data, data.issued + 86401), null);
   const winter = parseMarine('{"properties":{"lastUpdated":"2026-12-24T08:00:00Z","regularForecast":{"locations":[]},"warnings":{"locations":[]}}}');
   assert.deepEqual([winter.wind, winter.note, winter.next], [null, null, []]);
+});
+
+test('zones du fleuve : d’amont en aval, et un avertissement inconnu ne passe jamais pour une absence', () => {
+  const zones = parseZones(fixture('ec-zones.json')); // réponse du 31 décembre 2026
+  const now = at('2026-12-31T16:45:00Z');
+  const river = zonesOf(zones, RIVER, now);
+  assert.deepEqual(river.map(({ id }) => id), ['m0000049', 'm0000091', 'm0000199']);
+  assert.equal(zonesOf(zones, INLAND, now).length, 1);
+  assert.match(river[1].wind, /noeuds/);
+  const ids = river.map(({ id }) => id);
+  assert.deepEqual(countWarnings(zones, ids), { list: [['Avertissement de coups de vent', 1]], silent: 0 });
+  assert.equal(countWarnings(zones, RIVER).silent, RIVER.length - 3); // zones absentes de la réponse
+  const late = zonesOf(zones, RIVER, now + 2 * 86400);
+  assert.deepEqual(late.map(({ wind, warnings }) => [wind, warnings.length]), [[null, 1]]); // l'avertissement reste, pas le vieux vent
+  assert.throws(() => parseZones('{"features":[]}'));
+});
+
+test('zones du fleuve : un avertissement sans bulletin compte, une zone illisible reste inconnue', () => {
+  const now = at('2026-12-31T16:45:00Z');
+  const { features } = JSON.parse(fixture('ec-zones.json'));
+  const change = (id, properties) => parseZones(JSON.stringify({ features: features.map((one) => (one.id === id ? { id, properties: properties(one.properties) } : one)) }));
+  const warned = parseZones(JSON.stringify({ features })).find(({ id, warnings }) => RIVER.includes(id) && warnings.length).id;
+  const mute = change(warned, (all) => ({ ...all, regularForecast: { ...all.regularForecast, locations: [] } }));
+  assert.equal(countWarnings(mute, [warned]).list.length, 1);
+  assert.equal(zonesOf(mute, [warned], now)[0].wind, null);
+  assert.equal(countWarnings(change(warned, () => ({})), [warned]).silent, 1);
+  assert.equal(countWarnings(change(warned, (all) => ({ ...all, warnings: undefined })), [warned]).silent, 1);
+  assert.notEqual(change('m0000049', (all) => ({ ...all, area: null })).find(({ id }) => id === 'm0000049').zone, "Beauport à L'Isle-aux-Coudres");
+});
+
+test('bouées : une valeur impossible est écartée, et la ville la plus proche est nommée', () => {
+  const columnNames = ['station_id', 'time', 'longitude', 'latitude', 'WSPD_01', 'GSPD_01', 'WDIR_01', 'DRYT_01', 'TE90_01', 'VTDH_01', 'VMXL_01'];
+  const rows = [['IML-10', '2026-10-25T09:00:00Z', -60.5, 48, null, null, null, null, 8.13, 1.5, 2.7], ['PMZA-RIKI', '2026-10-23T05:00:00Z', -68.5833, 48.6667, 5, 500, 301, 4.7, null, 0.3, 0.5]];
+  const [first, second] = parseBuoys(JSON.stringify({ table: { columnNames, rows } }));
+  assert.deepEqual([first.id, first.wind, first.gust, first.waves], ['PMZA-RIKI', 18, null, 0.3]);
+  assert.equal(second.water, 8.13);
+  assert.deepEqual(nearestTown(first.at), { name: 'Rimouski', km: 25 });
+  assert.throws(() => parseBuoys(JSON.stringify({ table: { columnNames: ['x'], rows } })));
 });
 
 test('ne demande au radar que les heures qu’il offre', () => {

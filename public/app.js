@@ -2,8 +2,8 @@
 const TABS = { '#meteo': 'weather', '#radar': 'radar', '#rivieres': 'rivers', '#fleuve': 'fleuve' };
 // module -> [onglet, boîte où dire qu'il manque]
 const BLOCKS = {
-  station: ['#meteo', 'station-state'], forecast: ['#meteo', 'forecast'], fortnightpanel: ['#meteo', 'fortnight'], mountain: ['#meteo', 'mountain'], fallpanel: ['#meteo', 'fallen'], power: ['#meteo', 'power'], night: ['#meteo', 'night'], ski: ['#meteo', 'ski'], quakepanel: ['#meteo', 'quakes'], sappanel: ['#meteo', 'sap'], springpanel: ['#meteo', 'spring'], curious: ['#meteo', 'curious'], radar: ['#radar', 'radar-card'],
-  rivers: ['#rivieres', 'rivers-summary'], gauges: ['#rivieres', 'gauges'], wharf: ['#fleuve', 'wharf'], tides: ['#fleuve', 'tide-stations'], water: ['#fleuve', 'current'], ice: ['#fleuve', 'ice'], marine: ['#fleuve', 'marine'],
+  station: ['#meteo', 'station-state'], forecast: ['#meteo', 'forecast'], fortnightpanel: ['#meteo', 'fortnight'], mountain: ['#meteo', 'mountain'], fallpanel: ['#meteo', 'fallen'], power: ['#meteo', 'power'], night: ['#meteo', 'night'], ski: ['#meteo', 'ski'], quakepanel: ['#meteo', 'quakes'], sappanel: ['#meteo', 'sap'], springpanel: ['#meteo', 'spring'], curious: ['#meteo', 'curious'], radar: ['#radar #fleuve', 'radar-card'], // la même carte sert aux deux onglets
+  rivers: ['#rivieres', 'rivers-summary'], gauges: ['#rivieres', 'gauges'], wharf: ['#fleuve', 'wharf'], tides: ['#fleuve', 'tide-stations'], water: ['#fleuve', 'current'], ice: ['#fleuve', 'ice'], marine: ['#fleuve', 'marine'], zones: ['#fleuve', 'zones'], buoypanel: ['#fleuve', 'buoys'],
 };
 const $ = (id) => document.getElementById(id);
 let tr = (text) => text; // sans le module de langue, l'app reste en français
@@ -13,8 +13,9 @@ const warmers = new Map();
 // « #rivieres/station » vise une carte
 const currentTab = () => Object.keys(TABS).find((tab) => location.hash.split('/')[0] === tab) ?? '#meteo';
 
+const isHere = (name) => BLOCKS[name][0].split(' ').includes(currentTab());
 function show(name) {
-  try { views.get(name)?.(BLOCKS[name][0] === currentTab()); } catch (error) { console.warn(`Bloc ${name} :`, error); }
+  try { views.get(name)?.(isHere(name)); } catch (error) { console.warn(`Bloc ${name} :`, error); }
 }
 
 function showTab() {
@@ -35,6 +36,8 @@ function missing(name) {
   button.textContent = tr('Recharger l’app');
   button.addEventListener('click', () => location.reload());
   $(BLOCKS[name][1]).replaceChildren(text, button);
+  if (name === 'zones') $('marine-warnings').textContent = tr('Impossible de vérifier les avertissements maritimes.');
+  if (name === 'radar') { const card = document.createElement('div'); card.className = 'card'; card.append(text.cloneNode(true)); $('river-map').replaceChildren(card); }
   if (name === 'rivers') $('river-alerts').textContent = tr('Impossible de vérifier l’état des rivières.');
 }
 
@@ -56,8 +59,7 @@ async function warmTabs() {
   if (warming || document.hidden || navigator.connection?.saveData) return;
   warming = true;
   const names = [...warmers.keys()];
-  const here = (name) => BLOCKS[name][0] === currentTab();
-  for (const name of [...names.filter(here), ...names.filter((name) => !here(name))]) {
+  for (const name of [...names.filter(isHere), ...names.filter((name) => !isHere(name))]) {
     if (document.hidden) break; // la suite attend le retour de la personne
     try { await warmers.get(name)?.(); } catch (error) { console.warn(`Préchargement ${name} :`, error); }
   }

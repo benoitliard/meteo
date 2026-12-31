@@ -150,12 +150,15 @@ export function hourNow(city, now) {
 
 /** Bulletin maritime de la zone. Vents en nœuds, dans le texte officiel. En hiver, la zone peut n'avoir aucun bulletin. */
 export function parseMarine(text) {
-  const { area, lastUpdated, regularForecast, extendedForecast, warnings } = JSON.parse(text).properties;
+  const data = marineOf(JSON.parse(text).properties);
+  return { ...data, zone: data.zone ?? "Beauport à L'Isle-aux-Coudres" };
+}
+function marineOf({ area, lastUpdated, regularForecast, extendedForecast, warnings }) {
   if (!Array.isArray(regularForecast?.locations)) throw new Error('réponse inattendue');
   const place = regularForecast.locations[0];
   const now = place?.weatherCondition;
   return {
-    zone: officialOf(area?.value) ?? "Beauport à L'Isle-aux-Coudres",
+    zone: officialOf(area?.value),
     issued: seconds(regularForecast.issuedDatetimeUTC) ?? seconds(lastUpdated),
     note: officialOf(place?.statusStatement),
     period: officialOf(now?.periodOfCoverage),
@@ -176,6 +179,42 @@ export const marineForecast = (data, now) => (data && data.issued !== null && no
 
 /** Au-delà d'une heure, un avertissement maritime n'est plus affirmé. */
 export const MARINE_CHECK = 60 * MINUTE;
+
+/** Zones du fleuve et du golfe, d'amont en aval, puis les autres eaux du sud du Québec : les mêmes que dans Météo simple. */
+export const ZONES_URL = `${API}/marineweather-realtime/items?f=json&limit=300&skipGeometry=true&bbox=-80,44.9,-56,63`;
+const idsOf = (...list) => list.map((n) => `m${String(n).padStart(7, '0')}`);
+export const RIVER = idsOf(49, 77, 75, 168, 91, 110, 199, 198, 141, 150, 13, 17, 18, 2, 5);
+export const INLAND = idsOf(88, 56, 73, 101);
+/** Une zone illisible n'abîme pas les autres : elle reste, avec des avertissements inconnus. */
+export function parseZones(text) {
+  const { features } = JSON.parse(text);
+  if (!Array.isArray(features)) throw new Error('réponse inattendue');
+  const zones = features.filter(({ id }) => RIVER.includes(id) || INLAND.includes(id)).map(({ id, properties }) => {
+    try {
+      const zone = marineOf(properties);
+      return { id, ...zone, zone: zone.zone ?? id };
+    } catch { return { id, zone: id, issued: null, warnings: null, ...SILENT }; }
+  });
+  if (!zones.length) throw new Error('aucune zone');
+  return zones;
+}
+const SILENT = { wind: null, weather: null, air: null, next: [] };
+/** Zones à montrer, dans l'ordre demandé : un bulletin récent, ou un avertissement même sans bulletin. Un vieux bulletin est effacé. */
+export const zonesOf = (zones, ids, now) => ids.flatMap((id) => zones.filter((zone) => zone.id === id)).flatMap((zone) => {
+  if (marineForecast(zone, now) && (zone.wind || zone.weather || zone.air)) return [zone];
+  return zone.warnings?.length ? [{ ...zone, issued: null, ...SILENT }] : [];
+});
+/** Avertissements des zones `ids`, réunis par nom : [nom, nombre de zones], le plus étendu d'abord. `silent` : zones absentes ou illisibles, qui ne permettent pas de dire « aucun ». */
+export function countWarnings(zones, ids) {
+  const counts = new Map();
+  let silent = 0;
+  for (const id of ids) {
+    const warnings = zones.find((zone) => zone.id === id)?.warnings;
+    if (!warnings) silent += 1;
+    for (const name of new Set((warnings ?? []).map((one) => one.name))) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return { list: [...counts].sort((a, b) => b[1] - a[1]), silent };
+}
 
 export const FRAMES = 10; // environ une heure, par pas de 6 min
 
