@@ -982,6 +982,8 @@ export const ARABIC = {
   'événement lié à une activité humaine': 'حدث مرتبط بنشاط بشري',
   'Voir Séismes Canada': 'زيارة موقع الزلازل في كندا',
   'La liste des séismes est indisponible pour le moment.': 'تعذّر تحميل الزلازل.',
+  'Liste arrêtée le {date}. Un séisme plus récent peut manquer.': 'توقفت القائمة في {date}. قد ينقص زلزال أحدث.',
+  'Nombre de dynamitages inconnu pour le moment.': 'عدد التفجيرات غير معروف حاليًا.',
   'Repère : {town}, à {km} km.': 'المعلم: {town}، على بعد {km} كم.',
   'Profondeur : {km} km.': 'العمق: {km} كم.',
   'Des gens l’ont ressenti.': 'شعر به الناس.',

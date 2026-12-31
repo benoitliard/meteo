@@ -1,0 +1,243 @@
+<?xml version='1.0' encoding='utf-8'?>
+<q:quakeml xmlns:q="http://quakeml.org/xmlns/quakeml/1.2" xmlns="http://quakeml.org/xmlns/bed/1.2">
+  <eventParameters publicID="smi:local/34cad564-3111-4a8c-bdf2-47f43c816b14">
+    <event publicID="smi:local/ca2026zmlk">
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <description>
+        <text>161 km SSW of Haines Junction, YT/161 km SSO de Haines Junction, YT</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026zmlk">
+        <time>
+          <value>2026-12-25T15:46:36.000000Z</value>
+        </time>
+        <latitude>
+          <value>59.4946</value>
+        </latitude>
+        <longitude>
+          <value>-138.9554</value>
+        </longitude>
+        <depth>
+          <value>12.82</value>
+        </depth>
+        <depthType>other</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-25T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026zmlk">
+        <mag>
+          <value>4.19</value>
+        </mag>
+        <type>ML</type>
+      </magnitude>
+    </event>
+    <event publicID="smi:local/ca2026zcza">
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <description>
+        <text>10 km NNE of La Malbaie, QC/10 km NNE de La Malbaie, QC</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026zcza">
+        <time>
+          <value>2026-12-20T12:38:58.000000Z</value>
+        </time>
+        <latitude>
+          <value>47.7365</value>
+        </latitude>
+        <longitude>
+          <value>-70.111</value>
+        </longitude>
+        <depth>
+          <value>10.38</value>
+        </depth>
+        <depthType>constrained by direct phases</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-21T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026zcza">
+        <mag>
+          <value>1.51</value>
+        </mag>
+        <type>MwN</type>
+      </magnitude>
+    </event>
+    <event publicID="smi:local/ca2026zkot">
+      <type>fluid injection</type>
+      <typeCertainty>suspected</typeCertainty>
+      <description>
+        <text>Suspected industry-related event, 71 km NE of Grande Cache, AB/Événement lié à l'industrie soupçonné, 71 km NE de Grande Cache, AB</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026zkot">
+        <time>
+          <value>2026-12-24T15:28:02.000000Z</value>
+        </time>
+        <latitude>
+          <value>54.3843</value>
+        </latitude>
+        <longitude>
+          <value>-118.4362</value>
+        </longitude>
+        <depth>
+          <value>1.0</value>
+        </depth>
+        <depthType>operator assigned</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-24T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026zkot">
+        <mag>
+          <value>2.25</value>
+        </mag>
+        <type>MLy</type>
+      </magnitude>
+    </event>
+    <event publicID="smi:local/ca2026zitk">
+      <type>fluid injection</type>
+      <typeCertainty>suspected</typeCertainty>
+      <description>
+        <text>Suspected industry-related event, 56 km SSE of Grande Prairie, AB/Événement lié à l'industrie soupçonné, 56 km SSE de Grande Prairie, AB</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026zitk">
+        <time>
+          <value>2026-12-23T15:48:11.000000Z</value>
+        </time>
+        <latitude>
+          <value>54.7038</value>
+        </latitude>
+        <longitude>
+          <value>-118.4599</value>
+        </longitude>
+        <depth>
+          <value>0.82</value>
+        </depth>
+        <depthType>constrained by direct phases</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-23T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026zitk">
+        <mag>
+          <value>1.68</value>
+        </mag>
+        <type>MLy</type>
+      </magnitude>
+    </event>
+    <event publicID="smi:local/ca2026zkey">
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <description>
+        <text>11 km WSW of Saint-Pascal, QC/11 km OSO de Saint-Pascal, QC</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026zkey">
+        <time>
+          <value>2026-12-24T10:34:13.000000Z</value>
+        </time>
+        <latitude>
+          <value>47.5102</value>
+        </latitude>
+        <longitude>
+          <value>-69.9459</value>
+        </longitude>
+        <depth>
+          <value>8.8</value>
+        </depth>
+        <depthType>constrained by direct phases</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-24T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026zkey">
+        <mag>
+          <value>0.56</value>
+        </mag>
+        <type>MwN</type>
+      </magnitude>
+    </event>
+    <event publicID="smi:local/ca2026zjus">
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <description>
+        <text>37 km NNE of Wenatchee, WA/37 km NNE de Wenatchee, WA</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026zjus">
+        <time>
+          <value>2026-12-24T05:27:08.000000Z</value>
+        </time>
+        <latitude>
+          <value>47.7076</value>
+        </latitude>
+        <longitude>
+          <value>-120.0489</value>
+        </longitude>
+        <depth>
+          <value>10.0</value>
+        </depth>
+        <depthType>operator assigned</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-24T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026zjus">
+        <mag>
+          <value>1.88</value>
+        </mag>
+        <type>ML</type>
+      </magnitude>
+    </event>
+    <event publicID="smi:local/ca2026yxjw">
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <description>
+        <text>11 km NW of La Pocatière, QC/11 km NO de La Pocatière, QC</text>
+        <type>earthquake name</type>
+      </description>
+      <origin publicID="smi:local/ca2026yxjw">
+        <time>
+          <value>2026-12-17T12:06:06.000000Z</value>
+        </time>
+        <latitude>
+          <value>47.4514</value>
+        </latitude>
+        <longitude>
+          <value>-70.123</value>
+        </longitude>
+        <depth>
+          <value>16.24</value>
+        </depth>
+        <depthType>constrained by direct phases</depthType>
+        <timeFixed>false</timeFixed>
+        <epicenterFixed>false</epicenterFixed>
+        <creationInfo>
+          <creationTime>2026-12-17T00:00:00.000000Z</creationTime>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:local/ca2026yxjw">
+        <mag>
+          <value>1.01</value>
+        </mag>
+        <type>MwN</type>
+      </magnitude>
+    </event>
+  </eventParameters>
+</q:quakeml>

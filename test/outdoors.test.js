@@ -1,5 +1,6 @@
 // Ciel ce soir, ski, neige à venir, vagues, fumée et feux. Aucun appel réseau.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { SMOKE, airAt, packAir } from '../public/airmap.js';
 import { FALLEN_LIFE, currentFallen, parseFallen, riseOf } from '../public/fallen.js';
@@ -15,7 +16,8 @@ import { createBans, parseBans } from '../src/bans.js';
 import { FALLEN_URL, createFallen } from '../src/fallen.js';
 import { rainfalls } from '../src/curious.js';
 import { nightAt, planetsOf } from '../src/night.js';
-import { currentQuakes, nearHome, parseQuakes } from '../public/quakes.js';
+import { QUAKES_LONGEST, currentQuakes, nearHome, parseQuakeCopy, parseQuakes, quakesEnd, quakesOld } from '../public/quakes.js';
+import { FEED_URL, createQuakeFeed, quakeRows } from '../src/quakes.js';
 import { VERSION_URL, createOutages, parseOutages, parseVersion } from '../src/outages.js';
 import { AMOUNTS_URL, parseAmounts, SITES, believable, createSki, parseSki, runsIn, skiHour, snowWithin, stateIn } from '../src/ski.js';
 
@@ -262,7 +264,30 @@ test('séismes : les dynamitages sont comptés à part', () => {
 });
 test('séismes : une réponse vide, illisible ou vieille ne devient jamais « aucun séisme »', () => {
   for (const body of ['', '#EventID|Time', '<html></html>']) assert.throws(() => parseQuakes(body, NOW));
-  assert.equal(currentQuakes({ t: NOW - 13 * 3600, list: [] }, NOW), null);
+  const old = { t: NOW - 13 * 3600, list: [] };
+  assert.deepEqual([quakesOld(old, NOW), quakesEnd(old, NOW)], [true, old.t]); // la page dit alors la date d'arrêt
+  assert.deepEqual([quakesOld({ t: NOW - 3600 }, NOW), quakesEnd({ t: NOW - 3600 }, NOW)], [false, NOW]);
+  assert.equal(currentQuakes({ t: NOW - QUAKES_LONGEST, list: [] }, NOW), null);
+});
+test('séismes : la copie de secours garde la date du flux et se dit sans dynamitages', async () => {
+  const xml = readFileSync(new URL('./fixtures/quakes.xml', import.meta.url), 'utf8');
+  const stopped = Date.parse('2026-12-28T03:40:03Z') / 1000;
+  let now = stopped + 4 * 86400;
+  let headers = { 'content-type': 'text/xml', 'last-modified': 'Mon, 28 Dec 2026 03:40:03 GMT' };
+  const feed = createQuakeFeed({ log: quiet, clock: () => now, fetcher: async (url) => { assert.equal(url, FEED_URL); return new Response(xml, { headers }); } });
+  assert.equal(feed.view(), null);
+  await feed.refresh();
+  const data = parseQuakeCopy(JSON.stringify(feed.view()));
+  assert.deepEqual([data.t, data.partial, quakesOld(data, now)], [stopped, true, true]);
+  const malbaie = data.list.find(({ t }) => t === Date.parse('2026-12-20T12:38:58Z') / 1000);
+  assert.deepEqual([malbaie.town, malbaie.km, malbaie.magnitude, malbaie.human], ['La Malbaie', 10, 1.51, null]);
+  assert.ok(data.list.every(({ at: [lon] }) => lon > -81)); // le Yukon et l'Alberta restent dehors
+  for (const bad of ['', '<html></html>', xml.replaceAll('<latitude>', '<x>')]) assert.throws(() => quakeRows(bad));
+  headers = { 'content-type': 'text/xml' }; // sans date, la nouvelle lecture est refusée
+  await feed.refresh();
+  assert.equal(feed.view().t, stopped);
+  now = stopped + QUAKES_LONGEST;
+  assert.equal(feed.view(), null);
 });
 test('pannes : un signal pour tout le Québec, seulement quand il y en a beaucoup', () => {
   assert.deepEqual([0, 9999, 10000, 49999, 50000, 199999, 200000, 1100000].map(provinceTone), [null, null, 'yellow', 'yellow', 'orange', 'orange', 'red', 'red']);

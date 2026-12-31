@@ -6,7 +6,8 @@ import { HOME } from './map.js';
 const DAY = 86400;
 export const NEAR = 100; // km
 export const BLAST_NEAR = 50; // km : plus loin, ce sont surtout les carrières de Québec
-const LIFE = 12 * 3600; // s : une liste plus vieille ne dit plus « aucun séisme »
+const LIFE = 12 * 3600; // s : une liste plus vieille dit sa date d'arrêt, et ne dit plus « aucun séisme »
+export const QUAKES_LONGEST = 10 * DAY; // une liste plus vieille n'est plus montrée
 /** Un an : assez pour trouver le dernier séisme ressenti et les dynamitages, qui sont rares. */
 export const quakesUrl = (now = Date.now() / 1000) => `https://www.earthquakescanada.nrcan.gc.ca/fdsnws/event/1/query?${new URLSearchParams({
   format: 'text', minlatitude: '44', maxlatitude: '63', minlongitude: '-80', maxlongitude: '-56', starttime: new Date((now - 365 * DAY) * 1000).toISOString().slice(0, 10),
@@ -31,7 +32,16 @@ export function parseQuakes(text, now = Date.now() / 1000) {
   // Le reste ne sert pas : la copie gardée sur l'appareil reste petite.
   return { t: now, list: list.filter(({ t, away }) => away <= NEAR || now - t < 30 * DAY).sort((a, b) => b.t - a.t) };
 }
-export const currentQuakes = (data, now) => (data && now - data.t < LIFE ? data.list : null);
+/** Copie de secours de notre serveur : { t, rows }. Sans les dynamitages : `partial`. */
+export function parseQuakeCopy(text) {
+  const { t, rows } = JSON.parse(text);
+  if (!Number.isFinite(t) || !Array.isArray(rows)) throw new Error('copie des séismes illisible');
+  return { ...parseQuakes(rows.join('\n'), t), partial: true };
+}
+export const currentQuakes = (data, now) => (data && now - data.t < QUAKES_LONGEST ? data.list : null);
+export const quakesOld = (data, now) => now - data.t >= LIFE;
+/** Fin des 30 jours comptés : maintenant, ou la date où une vieille liste s'arrête. */
+export const quakesEnd = (data, now) => (quakesOld(data, now) ? data.t : now);
 /** Les 30 derniers jours. */
 export const lately = (list, now) => list.filter(({ t }) => now - t < 30 * DAY);
 /** Autour de Baie-Saint-Paul : { recent, strongest, felt, blasts }. `blasts` et `felt` : sur un an. */

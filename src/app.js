@@ -26,7 +26,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
 };
 
-export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null, ski = null, bans = null, outages = null, aurora = null, provincial = null, fallen = null, fortnight = null) {
+export function createAppServer(config, store, log = console, push = null, forecast = null, currents = null, roads = null, models = null, air = null, mcp = null, curious = null, energy = null, ski = null, bans = null, outages = null, aurora = null, provincial = null, fallen = null, fortnight = null, quakes = null) {
   // Seuls les fichiers présents dans public/ sont servis : aucun chemin ne vient du client.
   const files = new Set(readdirSync(PUBLIC));
   // Empreinte des fichiers au démarrage. La page garde la sienne : une app restée ouverte sait qu'elle est dépassée.
@@ -87,6 +87,10 @@ export function createAppServer(config, store, log = console, push = null, forec
     if (route === 'GET /api/fortnight') {
       const view = fortnight?.view(url.searchParams.get('lang') ?? 'fr');
       return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune tendance pour le moment.' });
+    }
+    if (route === 'GET /api/quakes') {
+      const view = quakes?.view();
+      return view ? json(res, 200, view) : json(res, 404, { error: 'Aucune copie des séismes pour le moment.' });
     }
     if (route === 'GET /api/bans') {
       const view = bans?.view();

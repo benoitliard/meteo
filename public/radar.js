@@ -19,10 +19,10 @@ import { locale, shown as fit, tr } from './lang.js';
 import { HOME, VIEWS, boxOf, levelFor } from './map.js';
 import { tint, typesOf } from './nextradar.js';
 import { currentOutages, customers, outageFeatures, outagesNear } from './outages.js';
-import { currentQuakes, lately, nearHome, quakeFeatures } from './quakes.js';
+import { currentQuakes, lately, nearHome, quakeFeatures, quakesEnd, quakesOld } from './quakes.js';
 import { SIGNS, WEEKS, bestDays, isSpring, oneIn as signIn, signAt, signsAt } from './spring.js';
 import { daysText, signName } from './springpanel.js';
-import { createQuakes, openQuakes, quakeLink, quakeList, quakesNear } from './quakepanel.js';
+import { createQuakes, openQuakes, quakeLink, quakeList, quakesNear, quakesNotice } from './quakepanel.js';
 import { createOutages, nearText, openOutages, outageList, siteLink } from './power.js';
 import { openRoad, openSheet, roadsLegend, roadsList, summary } from './roadpanel.js';
 import { ROADS_OLD, parseRoads, roadFeatures, roadsNow } from './roads.js';
@@ -505,7 +505,7 @@ async function loadMap(container) {
       if (isEnergy()) { const keys = map.energyAt(point); if (keys.length) { openEnergy(energy.state.data, keys, tr(keys.every((key) => key.startsWith('gas')) ? 'Essence' : keys.every((key) => key.startsWith('sites')) ? 'Bornes' : 'Essence et bornes')); return; } }
       if (mode === 'roads') { openRoad(roadsNow(roads.state.data, seconds()), map.roadsAt(point), seconds()); return; }
       if (mode === 'ski') { if (hills.state.data?.hills) openHills(hills.state.data.hills, map.energyAt(point)); return; }
-      if (mode === 'quakes') { const list = currentQuakes(quakes.state.data, seconds()); if (list) openQuakes(lately(list, seconds()), map.quakesAt(point)); return; }
+      if (mode === 'quakes') { const list = currentQuakes(quakes.state.data, seconds()); if (list) openQuakes(lately(list, quakesEnd(quakes.state.data, seconds())), map.quakesAt(point)); return; }
       if (mode === 'trails') { if (sleds.state.data) openTrails(sleds.state.data.trails, map.trailsAt(point)); return; }
       if (mode === 'outages') { const list = currentOutages(outages.state.data, seconds()); if (list) openOutages(list, map.outagesAt(point)); return; }
       if (mode === 'smoke') { const keys = map.firesAt(point); if (keys.length) { openFires(keys); return; } }
@@ -800,7 +800,7 @@ function updateQuakes() {
   const now = seconds();
   const { data, failing, loading } = quakes.state;
   const all = currentQuakes(data, now);
-  const list = all && lately(all, now);
+  const list = all && lately(all, quakesEnd(data, now));
   clearLayers();
   setQuakes(list && `séismes ${data.t}`, list && quakeFeatures(list));
   const missing = !list && (failing || data);
@@ -809,8 +809,10 @@ function updateQuakes() {
   setLabel(tr('Carte des séismes et des dynamitages'));
   paint(ui.status, () => {
     if (!list) return [missing ? trouble(quakes, 'séismes', tr('La liste des séismes est indisponible pour le moment.')) : el('p', { class: 'when' }, '\u00a0')];
-    return [el('p', { class: 'wind-now' }, quakesNear(nearHome(all, now))),
-      el('p', { class: 'when' }, `${tr('Dynamitages et mines : {n}.', { n: number(list.length - natural) })} ${tr('Liste lue {when}.', { when: whenText(data.t, now) })}`)];
+    const old = quakesOld(data, now);
+    const near = nearHome(all, quakesEnd(data, now));
+    return [...quakesNotice(data, now), ...(old && !near.recent.length ? [] : [el('p', { class: 'wind-now' }, quakesNear(near))]),
+      el('p', { class: 'when' }, [data.partial ? tr('Nombre de dynamitages inconnu pour le moment.') : tr('Dynamitages et mines : {n}.', { n: number(list.length - natural) }), !old && tr('Liste lue {when}.', { when: whenText(data.t, now) })].filter(Boolean).join(' '))];
   });
   paint(ui.list, () => (list?.length ? [quakeList([...list].sort((a, b) => a.away - b.away).slice(0, LISTED))] : []));
   ui.all.hidden = !list?.length;

@@ -1038,6 +1038,8 @@ export const TEXTS = {
   'événement lié à une activité humaine': ['event linked to human activity', 'evento ligado a una actividad humana'],
   'Voir Séismes Canada': ['See Earthquakes Canada', 'Ver Terremotos Canadá'],
   'La liste des séismes est indisponible pour le moment.': ['Earthquakes will not load.', 'Los terremotos no se cargan.'],
+  'Liste arrêtée le {date}. Un séisme plus récent peut manquer.': ['List stopped on {date}. A more recent earthquake may be missing.', 'Lista detenida el {date}. Puede faltar un terremoto más reciente.'],
+  'Nombre de dynamitages inconnu pour le moment.': ['Number of blasts unknown right now.', 'Número de voladuras desconocido por ahora.'],
   'Repère : {town}, à {km} km.': ['Landmark: {town}, {km} km away.', 'Referencia: {town}, a {km} km.'],
   'Profondeur : {km} km.': ['Depth: {km} km.', 'Profundidad: {km} km.'],
   'Des gens l’ont ressenti.': ['People felt it.', 'Hubo personas que lo sintieron.'],
