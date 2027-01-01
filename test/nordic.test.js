@@ -32,6 +32,40 @@ test('Mont Grand-Fonds : les pistes, les damées et l’heure du bulletin', () =
   assert.throws(() => FONDS.parse('', NOW));
 });
 
+test('Mont Grand-Fonds : en fin de journée, les pistes sont une prévision pour le lendemain', () => {
+  const now = at('2027-01-01T21:00:00Z');
+  const heading = /Conditions du [^<]*/.exec(PAGES[FONDS.centre])[0];
+  const planned = (day) => read(FONDS, swap(heading, `Conditions prévues pour le ${day}`), now); // titre réel du 1er janvier 2027
+  const found = planned('2 janvier 2027');
+  assert.deepEqual([found.kind, found.stated, found.runs.open], ['planned', at('2027-01-02T05:00:00Z'), 14]);
+  const seen = (hours) => nordicNow({ ...found, read: now + hours * 3600 }, now + hours * 3600) !== null;
+  assert.deepEqual([seen(0), seen(31), seen(32)], [true, true, false]); // caché dès que le jour prévu finit
+  assert.throws(() => planned('2 février 2027'));
+});
+
+test('Mont Grand-Fonds : le ski alpin aussi est une prévision en fin de journée', async () => {
+  let now = at('2027-01-01T21:00:00Z');
+  let title = 'Conditions prévues pour le 2 janvier 2027';
+  const ski = createSki({ log: quiet, clock: () => now, fetcher: async (url) => {
+    if (url !== FONDS.url) throw new Error('panne');
+    return new Response(`${title} Neige 24h : 3 cm <h2>Ski Alpin</h2> Pistes (12 / 27)`, { headers: { 'content-type': 'text/html' } });
+  } });
+  const fonds = () => parseHills(JSON.stringify(ski.view())).hills.find(({ name }) => name === 'Mont Grand-Fonds').runs;
+  await ski.refresh();
+  assert.deepEqual([fonds().open, fonds().planned, fonds().snow], [12, at('2027-01-02T05:00:00Z'), null]);
+  title = 'Conditions du samedi 2 janvier 2027 à 7h';
+  now = at('2027-01-02T13:00:00Z');
+  await ski.refresh();
+  assert.deepEqual([fonds().planned, fonds().snow], [null, 3]);
+});
+
+test('ski de fond : la page de la Ville passe par le Worker quand il existe', async () => {
+  const asked = [];
+  const ski = createSki({ log: quiet, clock: () => NOW, worker: 'https://relais.test', fetcher: async (url) => { asked.push(url); throw new Error('panne'); } });
+  await ski.refresh();
+  assert.ok(asked.includes('https://relais.test/etats-des-sites') && !asked.includes(AUBIN.url) && asked.includes(FONDS.url));
+});
+
 test('Sentier des Caps : les fiches comptent, et une fiche illisible annule tout', () => {
   const found = read(CAPS);
   assert.deepEqual([found.runs, found.stated], [{ open: 5, total: 8, groomed: null }, at('2026-12-30T15:14:53Z')]);

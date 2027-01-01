@@ -36,17 +36,28 @@ function page(body, now) {
 }
 const state = (found) => ({ kind: null, stated: null, runs: null, traced: null, doubt: false, notes: [], ...found });
 
-/** Bulletin daté, avec chaque piste ouverte ou fermée, damée ou non. */
-export function grandFonds(body, now) {
-  const date = /Conditions du \p{L}+ (\d{1,2})(?:er)? (\p{L}+) (\d{4}) à (\d{1,2}) ?h ?(\d{2})?/u.exec(body);
+/** Mont Grand-Fonds : en fin de journée, la page donne ses prévisions du lendemain, pour ses deux skis. Minuit du jour prévu, ou null. */
+export function plannedDay(body, now) {
+  if (!/Conditions prévues/i.test(body)) return null;
+  const date = /Conditions prévues pour le (?:\p{L}+ )?(\d{1,2})(?:er)? (\p{L}+) (\d{4})/iu.exec(body);
   const month = MONTHS.indexOf(date?.[2].toLowerCase());
   if (month < 0) throw changed();
-  const stated = quebecTime(Number(date[3]), month + 1, Number(date[1]), Number(date[4]), Number(date[5] ?? 0));
-  if (stated > now + 3600) throw new Error('bulletin daté du futur');
+  const t = quebecTime(Number(date[3]), month + 1, Number(date[1]), 0);
+  if (t > now + 2 * DAY) throw new Error('prévision trop lointaine');
+  return t;
+}
+/** Bulletin daté (`dated`) ou prévision (`planned`), avec chaque piste ouverte ou fermée, damée ou non. */
+export function grandFonds(body, now) {
+  const planned = plannedDay(body, now);
+  const date = /Conditions du \p{L}+ (\d{1,2})(?:er)? (\p{L}+) (\d{4}) à (\d{1,2}) ?h ?(\d{2})?/u.exec(body);
+  const month = MONTHS.indexOf(date?.[2].toLowerCase());
+  if (planned === null && month < 0) throw changed();
+  const stated = planned ?? quebecTime(Number(date[3]), month + 1, Number(date[1]), Number(date[4]), Number(date[5] ?? 0));
+  if (planned === null && stated > now + 3600) throw new Error('bulletin daté du futur');
   const items = between(body, '>Ski de fond</h2>', '>Refuges<').split('<li').slice(1).filter((item) => /Piste \d/.test(item));
   const open = items.filter((item) => /mgf_opening-open\b/.test(item));
   if (items.length < 5 || items.some((item) => /mgf_opening-open\b/.test(item) === /mgf_opening-close\b/.test(item))) throw changed();
-  return state({ kind: 'dated', stated, runs: { open: open.length, total: items.length, groomed: open.filter((item) => item.includes('mgfIcon-dameuse')).length } });
+  return state({ kind: planned === null ? 'dated' : 'planned', stated, runs: { open: open.length, total: items.length, groomed: open.filter((item) => item.includes('mgfIcon-dameuse')).length } });
 }
 
 /** Une fiche par piste, « OUVERT » ou « FERMÉ ». Leurs longueurs se recoupent : aucun total de km. */
@@ -109,10 +120,11 @@ export function saintAubin(body) {
 }
 
 const wordpress = (site, id) => `https://${site}/wp-json/wp/v2/pages/${id}?_fields=modified_gmt,content`;
+/** `relay` : chemin du Worker, qui lit le site de la Ville à la place du serveur. */
 export const NORDIC_SITES = [
   { centre: 'Mont Grand-Fonds', url: 'https://montgrandfonds.com/fr/live', type: 'text/html', parse: grandFonds },
   { centre: 'Sentier des Caps de Charlevoix', url: wordpress('www.sentierdescaps.com', 2905), type: 'application/json', parse: caps },
   { centre: 'Les Vallons des Éboulements', url: wordpress('vallonsdeseboulements.com', 32), type: 'application/json', parse: vallons },
   { centre: 'Les Sources Joyeuses', url: wordpress('lessourcesjoyeuses.com', 10), type: 'application/json', parse: sources },
-  { centre: 'Centre éducatif Saint-Aubin', url: 'https://www.baiesaintpaul.com/loisirs-culture-et-vie-collective/installations-recreatives-et-plein-air/etats-des-sites', type: 'text/html', parse: saintAubin },
+  { centre: 'Centre éducatif Saint-Aubin', url: 'https://www.baiesaintpaul.com/loisirs-culture-et-vie-collective/installations-recreatives-et-plein-air/etats-des-sites', relay: '/etats-des-sites', type: 'text/html', parse: saintAubin },
 ];

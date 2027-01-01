@@ -5,7 +5,7 @@
 // Mont-Sainte-Anne, Stoneham, le Massif du Sud, Saint-Raymond et le Mont Orignal : seulement un lien.
 import { COVERS, MOUNTAINS, RUNS_FRESH, isSkiSeason } from '../public/hills.js';
 import { CENTRES, nordicNow } from '../public/nordic.js';
-import { NORDIC_SITES } from './nordic.js';
+import { NORDIC_SITES, plannedDay } from './nordic.js';
 import { download } from './rivers.js';
 
 const HOUR = 3600;
@@ -18,7 +18,7 @@ const AMOUNTS_LIFE = 3 * HOUR; // plus vieux, « à partir de maintenant » devi
 const AFTER = /(\d{1,3}) ?\/ ?(\d{1,3})/;
 export const SITES = [
   { mountain: 'Le Massif de Charlevoix', url: 'https://www.lemassif.com/fr', at: 'Pistes ouvertes</div>', reach: 300, count: AFTER },
-  { mountain: 'Mont Grand-Fonds', url: 'https://montgrandfonds.com/fr/live', at: 'Ski Alpin', reach: 1500, count: /Pistes \((\d{1,3}) ?\/ ?(\d{1,3})\)/ },
+  { mountain: 'Mont Grand-Fonds', url: 'https://montgrandfonds.com/fr/live', at: 'Ski Alpin', reach: 1500, planned: plannedDay, count: /Pistes \((\d{1,3}) ?\/ ?(\d{1,3})\)/ },
   { mountain: 'Le Relais', url: 'https://www.skirelais.com/', at: 'Pistes de jour</span>', reach: 200, count: AFTER },
   { mountain: 'Mont Édouard', url: 'https://www.montedouard.com/fr/conditions-de-montagne', at: 'Secteur Alpin</strong>', reach: 600, count: /(\d{1,3}) ?\/ ?(\d{1,3}) pistes ouvertes/ },
   { mountain: 'Mont-Bélu', url: 'https://www.montbelu.com/conditions', at: '<strong>Pistes</strong>', reach: 120, count: AFTER, snow: /(\d{1,3}(?:[.,]\d)?) ?cm \/ 24 h/i },
@@ -106,10 +106,10 @@ export function snowWithin({ time, snow }, now, days) {
 }
 
 /** `fallen` : la neige et l'eau mesurées autour (createFallen). */
-export function createSki({ fallen = null, fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
+export function createSki({ fallen = null, worker = '', fetcher = fetch, log = console, clock = () => Math.floor(Date.now() / 1000) } = {}) {
   let weather = null; // { at, places }
   let amounts = null; // { at, found }
-  const runs = new Map(); // montagne -> { open, total, t, snow, cover }
+  const runs = new Map(); // montagne -> { open, total, t, snow, cover, planned: minuit du jour prévu, ou null }
   const nordic = new Map(); // centre de ski de fond -> état lu sur son site
   async function refresh() {
     const now = clock();
@@ -126,8 +126,8 @@ export function createSki({ fallen = null, fetcher = fetch, log = console, clock
     } catch (error) { fail('neige à venir', error); }
     // Une page illisible garde l'ancien compte, qui finit par expirer.
     const pages = new Map(); // le Mont Grand-Fonds a ses deux skis sur la même page
-    const read = async ({ url, type = 'text/html' }) => {
-      if (!pages.has(url)) pages.set(url, (await download(fetcher, url, { timeout: 30_000, limit: 3_000_000, type })).toString('utf8'));
+    const read = async ({ url, relay = null, type = 'text/html' }) => {
+      if (!pages.has(url)) pages.set(url, (await download(fetcher, worker && relay ? worker + relay : url, { timeout: worker && relay ? 65_000 : 30_000, limit: 3_000_000, type })).toString('utf8'));
       return pages.get(url);
     };
     for (const site of isReading(now) ? SITES : []) {
@@ -135,7 +135,8 @@ export function createSki({ fallen = null, fetcher = fetch, log = console, clock
         const body = await read(site);
         const found = runsIn(body, site);
         if (!found) throw new Error('compte introuvable');
-        runs.set(site.mountain, { ...found, t: clock(), ...stateIn(body, site) });
+        const planned = site.planned?.(body, clock()) ?? null;
+        runs.set(site.mountain, { ...found, t: clock(), planned, ...(planned === null ? stateIn(body, site) : { snow: null, cover: null }) }); // une prévision ne dit rien de la neige tombée
       } catch (error) { log.error(`Ski (${site.mountain}) :`, error.message); } // relu à la prochaine heure, sans insister
     }
     for (const site of isReading(now) ? NORDIC_SITES : []) {
@@ -161,7 +162,7 @@ export function createSki({ fallen = null, fetcher = fetch, log = console, clock
       const now = clock();
       if (!isSkiSeason(now)) return { now, hour: null, weather: false, hills: null, nordic: {} };
       const places = weather && now - weather.at < LIFE ? weather.places : null;
-      const fresh = (last) => last && now - last.t < RUNS_FRESH;
+      const fresh = (last) => last && now - last.t < RUNS_FRESH && (last.planned === null || now - last.planned < DAY);
       const centres = Object.fromEntries(CENTRES.flatMap(({ name }) => { const one = nordicNow(nordic.get(name), now); return one ? [[name, one]] : []; }));
       if (!places && ![...runs.values()].some(fresh) && !Object.keys(centres).length) return null;
       const shared = amounts && now - amounts.at < AMOUNTS_LIFE ? amounts.found : new Map();

@@ -6,7 +6,7 @@ import { HOME } from './map.js';
 const HOUR = 3600;
 export const NORDIC_READ = 12 * HOUR; // plus vieille, notre lecture ne vaut plus rien
 /** Âge permis selon la date que le centre donne. Au plus 6 jours : l'app nomme le jour de la semaine. */
-export const NORDIC_LIFE = { dated: 36 * HOUR, edited: 6 * 24 * HOUR };
+export const NORDIC_LIFE = { dated: 36 * HOUR, edited: 6 * 24 * HOUR, planned: 24 * HOUR }; // `planned` : jusqu'à la fin du jour prévu
 export const SEPAQ_SNOW = 'https://www.sepaq.com/fr/conditions-neige';
 
 /** De la plus proche à la plus lointaine. */

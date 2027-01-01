@@ -1,6 +1,7 @@
 const SITE = 'https://www.baiesaintpaul.com';
 const SOURCE_URL = `${SITE}/securite/surveillance-hydrometeo/stations-hydrometriques-et-cameras`;
 const WEATHER_URL = `${SITE}/securite/surveillance-hydrometeo/stations-meteorologiques`;
+const SITES_URL = `${SITE}/loisirs-culture-et-vie-collective/installations-recreatives-et-plein-air/etats-des-sites`;
 const DATA_KEY = 'latest_hydro_data';
 /** Liste fixe : aucune adresse d'image ne vient du client ni de la page. */
 const CAMERA_IDS = [1, 2, 3, 7] as const;
@@ -425,6 +426,7 @@ export default {
     if (pathname === '/avis') return relay(ALERTS);
     // Deux minutes de cache : la Ville reçoit peu de demandes, même si cette adresse est très appelée.
     if (pathname === '/stations-meteo') return relay(WEATHER_URL, { cacheEverything: true, cacheTtlByStatus: { '200-299': 120, '300-599': 0 } });
+    if (pathname === '/etats-des-sites') return relay(SITES_URL, { cacheEverything: true, cacheTtlByStatus: { '200-299': 600, '300-599': 0 } });
     const ice = ICE_PATH.exec(pathname);
     if (ice) return relay(ICE + (ice[1] ?? ''));
     if (pathname === '/geomet') {

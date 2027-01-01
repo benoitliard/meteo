@@ -231,14 +231,14 @@ export function createMcp({ config, store, forecast = null, roads = null, models
       montagnes: !view ? unknown('la météo des montagnes ne se charge pas') : !list ? 'hors saison (de la mi-novembre à la fin d’avril)' : list.map((one) => ({
         nom: one.name, distance_km: round(one.away, 0), meteo: !weather ? unknown('la météo des montagnes ne se charge pas')
           : { prevu_a: when(hour), temperature_c: round(one.temp), vent_kmh: round(one.wind, 0), neige_a_venir_3_jours_cm: one.soon ?? unknown('prévision incomplète'), neige_a_venir_7_jours_cm: one.later ?? unknown('prévision incomplète'), ...(one.ground ? { neige_au_sol: { cm: one.ground.cm, mesuree_a_km: one.ground.km } } : {}) },
-        pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, lu_a: when(one.runs.t), neige_24_h_cm: one.runs.snow, couverture: one.runs.cover } : unknown('voir le site de la montagne'), site: one.url,
+        pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, lu_a: when(one.runs.t), ...(one.runs.planned ? { prevision_pour_le: when(one.runs.planned).slice(0, 10), attention: 'pistes prévues ouvertes ce jour-là, pas l’état actuel' } : { neige_24_h_cm: one.runs.snow, couverture: one.runs.cover }) } : unknown('voir le site de la montagne'), site: one.url,
       })),
       ski_de_fond: view && !list ? 'hors saison (de la mi-novembre à la fin d’avril)' : CENTRES.map(({ name, away, url }) => {
         const one = nordicNow(nordic?.[name], clock());
         return { nom: name, distance_km: round(away, 0), conditions: !one ? unknown('rien de lisible ou de récent : voir le site du centre') : {
           pistes: one.runs ? { ouvertes: one.runs.open, total: one.runs.total, ...(one.runs.groomed === null ? {} : { damees: one.runs.groomed }) } : unknown('le centre ne donne pas de compte fiable'),
           ...(one.traced ? { dernier_tracage: when(one.traced).slice(0, 10) } : {}), ...(one.notes.length ? { messages_du_centre: one.notes } : {}), ...(one.doubt ? { attention: 'la page du centre se contredit' } : {}),
-          ...(one.kind === 'dated' ? { conditions_evaluees_a: when(one.stated) } : one.kind === 'edited' ? { page_modifiee_a: when(one.stated) } : { date: unknown('le centre ne date pas ce message') }), lu_a: when(one.read) }, site: url };
+          ...(one.kind === 'planned' ? { prevision_pour_le: when(one.stated).slice(0, 10), attention: 'pistes prévues ouvertes ce jour-là, pas l’état actuel' } : one.kind === 'dated' ? { conditions_evaluees_a: when(one.stated) } : one.kind === 'edited' ? { page_modifiee_a: when(one.stated) } : { date: unknown('le centre ne date pas ce message') }), lu_a: when(one.read) }, site: url };
       }),
       note: 'Ski de fond : cite les messages du centre comme ses mots, avec leur date. Les conditions de la Sépaq sont sur https://www.sepaq.com/fr/conditions-neige.',
       sources: 'Environnement Canada, lu par meteosimple.org et Open-Meteo (CC-BY 4.0) ; sites des stations de ski et des centres de ski de fond',

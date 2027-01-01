@@ -138,6 +138,13 @@ test('relaie la page des stations météo de la Ville', async () => {
   assert.deepEqual(asked, [['https://www.baiesaintpaul.com/securite/surveillance-hydrometeo/stations-meteorologiques', 120]]);
 });
 
+test('relaie l’état des sites de la Ville, avec dix minutes de cache', async () => {
+  const asked = [];
+  globalThis.fetch = async (url, init) => { asked.push([url, init.cf.cacheTtlByStatus['200-299']]); return page('<p>sentiers</p>'); };
+  assert.equal(await (await get('/etats-des-sites')).text(), '<p>sentiers</p>');
+  assert.deepEqual(asked, [['https://www.baiesaintpaul.com/loisirs-culture-et-vie-collective/installations-recreatives-et-plein-air/etats-des-sites', 600]]);
+});
+
 test('le pont vers GeoMet accepte les demandes de l’app, et rien d’autre', async () => {
   const t = Date.parse('2026-12-28T12:00:00Z') / 1000;
   const urls = [TIMES_URL, radarUrl(t, '-8039137,5824191,-7659137,6204191'), NEXT_TIMES_URL, nextUrl(t - 360, t, '-8039137,5824191,-7659137,6204191'), outlookUrl(`chance ${t}`),
